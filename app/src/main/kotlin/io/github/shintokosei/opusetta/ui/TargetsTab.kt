@@ -1,8 +1,10 @@
 package io.github.shintokosei.opusetta.ui
 
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -11,12 +13,14 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Android
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material3.Icon as M3Icon
 import androidx.compose.material3.MaterialTheme
@@ -24,12 +28,19 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text as M3Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import io.github.shintokosei.opusetta.data.AppIconCache
 import io.github.shintokosei.opusetta.data.HookState
 import io.github.shintokosei.opusetta.data.InstalledAppItem
 import io.github.shintokosei.opusetta.model.Identifiers
@@ -143,16 +154,32 @@ fun TargetsTab(
             ) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.Top,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Column(modifier = Modifier.weight(1f)) {
+                    AppRealIcon(
+                        packageName = app.packageName,
+                        contentDescription = app.label,
+                        engine = engine,
+                    )
+
+                    Column(
+                        modifier = Modifier.weight(1f),
+                        verticalArrangement = Arrangement.spacedBy(2.dp),
+                    ) {
                         if (engine == UiEngine.MIUIX) {
                             Text(
                                 text = app.label,
                                 style = MiuixTheme.textStyles.headline2,
                                 fontWeight = FontWeight.SemiBold,
                                 color = MiuixTheme.colorScheme.onBackground,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                            Text(
+                                text = app.packageName,
+                                style = MiuixTheme.textStyles.body2,
+                                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
                             )
@@ -164,62 +191,75 @@ fun TargetsTab(
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
                             )
+                            M3Text(
+                                text = app.packageName,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
                         }
-                        DualBodyText(engine = engine, text = app.packageName, secondary = true)
                     }
 
-                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        if (isReloading) {
-                            DualBadge(
-                                engine = engine,
-                                text = s.hotReloadingBadge,
-                                containerColor = statusColors.warnContainer,
-                                contentColor = statusColors.warn,
-                            )
-                        } else if (isStale && primaryTarget != null) {
-                            DualBadge(
-                                engine = engine,
-                                text = "${s.staleBadge} · ${primaryTarget.pid}",
-                                containerColor = statusColors.warnContainer,
-                                contentColor = statusColors.warn,
-                            )
-                        } else if (isRunning) {
-                            DualBadge(
-                                engine = engine,
-                                text = "${s.runningBadge} · ${primaryTarget.pid}",
-                                containerColor = statusColors.okContainer,
-                                contentColor = statusColors.ok,
-                            )
-                        } else if (inScope) {
-                            DualBadge(
-                                engine = engine,
-                                text = s.scopedBadge,
-                                containerColor = if (engine == UiEngine.MIUIX) {
-                                    MiuixTheme.colorScheme.primaryContainer
-                                } else {
-                                    MaterialTheme.colorScheme.primaryContainer
-                                },
-                                contentColor = if (engine == UiEngine.MIUIX) {
-                                    MiuixTheme.colorScheme.onPrimaryContainer
-                                } else {
-                                    MaterialTheme.colorScheme.onPrimaryContainer
-                                },
-                            )
-                        }
-                        if (override != null && !override.enabled) {
-                            DualBadge(
-                                engine = engine,
-                                text = s.pausedBadge,
-                                containerColor = statusColors.warnContainer,
-                                contentColor = statusColors.warn,
-                            )
-                        } else if (override != null && !override.inheritGlobal) {
-                            DualBadge(
-                                engine = engine,
-                                text = s.overrideBadge,
-                                containerColor = statusColors.okContainer,
-                                contentColor = statusColors.ok,
-                            )
+                    val hasStatusBadge = isReloading || (isStale && primaryTarget != null) || isRunning || inScope
+                    val hasOverrideBadge = override != null && (!override.enabled || !override.inheritGlobal)
+                    if (hasStatusBadge || hasOverrideBadge) {
+                        Column(
+                            horizontalAlignment = Alignment.End,
+                            verticalArrangement = Arrangement.spacedBy(4.dp),
+                        ) {
+                            if (isReloading) {
+                                DualBadge(
+                                    engine = engine,
+                                    text = s.hotReloadingBadge,
+                                    containerColor = statusColors.warnContainer,
+                                    contentColor = statusColors.warn,
+                                )
+                            } else if (isStale && primaryTarget != null) {
+                                DualBadge(
+                                    engine = engine,
+                                    text = "${s.staleBadge} · ${primaryTarget.pid}",
+                                    containerColor = statusColors.warnContainer,
+                                    contentColor = statusColors.warn,
+                                )
+                            } else if (isRunning) {
+                                DualBadge(
+                                    engine = engine,
+                                    text = "${s.runningBadge} · ${primaryTarget.pid}",
+                                    containerColor = statusColors.okContainer,
+                                    contentColor = statusColors.ok,
+                                )
+                            } else if (inScope) {
+                                DualBadge(
+                                    engine = engine,
+                                    text = s.scopedBadge,
+                                    containerColor = if (engine == UiEngine.MIUIX) {
+                                        MiuixTheme.colorScheme.primaryContainer
+                                    } else {
+                                        MaterialTheme.colorScheme.primaryContainer
+                                    },
+                                    contentColor = if (engine == UiEngine.MIUIX) {
+                                        MiuixTheme.colorScheme.onPrimaryContainer
+                                    } else {
+                                        MaterialTheme.colorScheme.onPrimaryContainer
+                                    },
+                                )
+                            }
+                            if (override != null && !override.enabled) {
+                                DualBadge(
+                                    engine = engine,
+                                    text = s.pausedBadge,
+                                    containerColor = statusColors.warnContainer,
+                                    contentColor = statusColors.warn,
+                                )
+                            } else if (override != null && !override.inheritGlobal) {
+                                DualBadge(
+                                    engine = engine,
+                                    text = s.overrideBadge,
+                                    containerColor = statusColors.okContainer,
+                                    contentColor = statusColors.ok,
+                                )
+                            }
                         }
                     }
                 }
@@ -284,6 +324,62 @@ fun TargetsTab(
                     )
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun AppRealIcon(
+    packageName: String,
+    contentDescription: String,
+    engine: UiEngine,
+) {
+    val context = LocalContext.current
+    val iconPx = with(LocalDensity.current) { 42.dp.roundToPx().coerceIn(72, 192) }
+    val iconBitmap by produceState(
+        initialValue = AppIconCache.get(packageName),
+        key1 = packageName,
+        key2 = iconPx,
+    ) {
+        if (value == null) {
+            value = AppIconCache.load(context, packageName, iconPx)
+        }
+    }
+
+    val shape = RoundedCornerShape(10.dp)
+    if (iconBitmap != null) {
+        Image(
+            bitmap = iconBitmap!!,
+            contentDescription = contentDescription,
+            contentScale = ContentScale.Fit,
+            modifier = Modifier
+                .size(42.dp)
+                .clip(shape),
+        )
+    } else {
+        val placeholderBg = if (engine == UiEngine.MIUIX) {
+            MiuixTheme.colorScheme.surfaceContainerHigh
+        } else {
+            MaterialTheme.colorScheme.surfaceContainerHigh
+        }
+        val placeholderTint = if (engine == UiEngine.MIUIX) {
+            MiuixTheme.colorScheme.onSurfaceVariantSummary
+        } else {
+            MaterialTheme.colorScheme.onSurfaceVariant
+        }
+        Box(
+            modifier = Modifier
+                .size(42.dp)
+                .clip(shape)
+                .background(placeholderBg),
+            contentAlignment = Alignment.Center,
+        ) {
+            M3Icon(
+                imageVector = Icons.Rounded.Android,
+                contentDescription = contentDescription,
+                tint = placeholderTint,
+                modifier = Modifier.size(24.dp),
+            )
         }
     }
 }

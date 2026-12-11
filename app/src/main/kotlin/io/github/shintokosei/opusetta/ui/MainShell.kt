@@ -681,7 +681,6 @@ private fun HomeTabsStage(
                                 state = pagerState,
                                 flingBehavior = pagerFling,
                                 overscrollEffect = null,
-                                userScrollEnabled = selectedTab != 1,
                                 modifier = Modifier.fillMaxSize(),
                             ) { page ->
                                 when (page) {
@@ -997,7 +996,6 @@ private fun HomeTabsStage(
                 HorizontalPager(
                     state = pagerState,
                     overscrollEffect = null,
-                    userScrollEnabled = selectedTab != 1,
                     modifier = Modifier.fillMaxSize(),
                 ) { page ->
                     when (page) {

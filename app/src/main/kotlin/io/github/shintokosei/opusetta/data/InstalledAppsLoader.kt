@@ -3,6 +3,14 @@ package io.github.shintokosei.opusetta.data
 import android.content.Context
 import android.content.pm.ApplicationInfo
 import android.content.pm.PackageManager
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.drawable.Drawable
+import android.util.LruCache
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asImageBitmap
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import io.github.shintokosei.opusetta.model.ModuleConfig
 
 data class InstalledAppItem(
@@ -37,5 +45,46 @@ object InstalledAppsLoader {
                     .thenBy { it.label.lowercase() },
             )
             .toList()
+    }
+}
+
+object AppIconCache {
+    private val cache = LruCache<String, ImageBitmap>(160)
+
+    fun get(packageName: String): ImageBitmap? = cache.get(packageName)
+
+    suspend fun load(context: Context, packageName: String, sizePx: Int): ImageBitmap? {
+        cache.get(packageName)?.let { return it }
+        return withContext(Dispatchers.IO) {
+            cache.get(packageName)?.let { return@withContext it }
+            val image = runCatching {
+                val drawable = context.packageManager.getApplicationIcon(packageName)
+                renderDrawable(drawable, sizePx).asImageBitmap()
+            }.getOrNull()
+            if (image != null) cache.put(packageName, image)
+            image
+        }
+    }
+
+    private fun renderDrawable(drawable: Drawable, sizePx: Int): Bitmap {
+        val size = sizePx.coerceIn(64, 192)
+        val bitmap = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(bitmap)
+        val oldBounds = drawable.copyBounds()
+        val iw = drawable.intrinsicWidth
+        val ih = drawable.intrinsicHeight
+        if (iw > 0 && ih > 0 && iw != ih) {
+            val scale = minOf(size.toFloat() / iw, size.toFloat() / ih)
+            val w = (iw * scale).toInt().coerceAtLeast(1)
+            val h = (ih * scale).toInt().coerceAtLeast(1)
+            val left = (size - w) / 2
+            val top = (size - h) / 2
+            drawable.setBounds(left, top, left + w, top + h)
+        } else {
+            drawable.setBounds(0, 0, size, size)
+        }
+        drawable.draw(canvas)
+        drawable.bounds = oldBounds
+        return bitmap
     }
 }
