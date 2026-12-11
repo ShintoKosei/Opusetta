@@ -1,0 +1,79 @@
+# Opusetta
+
+<img src="assets/icon/Opusetta-icon.svg" align="right" width="96" height="96" alt="Opusetta Logo" />
+
+**面向 Android 的 LSPosed（API 102）设备地区与环境伪装模块**
+
+**简体中文** · [English](README.en.md)
+
+基于最新 `libxposed` API 102 构建的现代化 Android 设备环境守卫模块。针对 TargetApp 等对地区与环境信号敏感的客户端，提供电信/SIM、语言与时区、GPS/融合定位（含微漂移）、设备型号（`Build.*`）、确定性 `ANDROID_ID`、Wi-Fi 信息净化与合成、非计费网络及代理/VPN 痕迹隐藏，并配备启动前断网熔断守卫、本机 IP 与防封体检及双 UI 引擎（Miuix / Material 3 Expressive）。
+
+![Android](https://img.shields.io/badge/Android-io.github.shintokosei.opusetta-DB7656?logo=android&logoColor=white)
+![LSPosed](https://img.shields.io/badge/libxposed-API%20102-3482FF)
+![License](https://img.shields.io/badge/License-GPLv3-blue)
+
+<br clear="right" />
+
+---
+
+## 核心特性
+
+- **7 组细粒度设备环境 Hook（支持按应用独立覆写）**：覆盖电信/SIM（ISO / MCC+MNC / 运营商 / 基站）、语言与时区（`Locale` / `LocaleList` / `TimeZone` / `ZoneId`）、GPS 与 GMS 融合定位（支持定时随机微漂移并隐藏 `isMock`）、设备型号（`Build.*`）、确定性 `ANDROID_ID`、Wi-Fi 信息净化与城市级附近热点合成、以及非计费网络与 TUN/VPN 传输标记隐藏。
+- **启动前断网熔断守卫（Pre-Launch Guard）**：在目标应用进程启动及 Activity 呈现前同步核验系统原始地区基线、受限国家/地区列表与代理状态，检测到高风险环境泄露时自动熔断拦截，避免真实环境意外暴露。
+- **实时热重载与一键作用域管理**：依托 `libxposed` API 102 服务通道，配置修改后支持对运行中的目标进程即时热重载（修改 `Build.*` 机型需重启目标应用）；内置已安装应用扫描与 TargetApp 系应用一键申请作用域。
+- **本机 IP 与防封体检 + 多源地图选点**：并行探测 TargetApp 出口连通性、IPv4/IPv6 双栈、IPPure/IPInfo 多库风险评分与系统 DNS，并支持出口 IP 与伪装地区自动联动；内置高德 / 百度 / 谷歌 / OpenStreetMap 四源免 API Key 瓦片选点器，自动完成 WGS-84 / GCJ-02 / BD-09 坐标纠偏。
+- **多地区预设与 JSON 配置管理**：内置多洲常用地区与运营商预设，支持置顶、自定义/覆写地区与机型、完整 JSON 导出/导入备份及按需诊断日志导出。
+- **双 UI 引擎、动态取色与预测性返回**：支持 **Miuix**（含液态玻璃与实时高斯模糊）与 **Material 3 Expressive** 双界面引擎实时切换，内置莫奈 HCT 动态取色（Spec 2021 / Spec 2025）、10 种调色板样式及多种预测性返回动画。
+
+---
+
+## 快速使用
+
+1. **下载安装包**：前往 [Releases](../../releases) 页面，下载正式签名版 `Opusetta-v*-release.apk`（调试或排查日志可选 `Opusetta-v*-debug.apk`）。
+2. **在 LSPosed 中激活**：安装 APK 后打开支持 `libxposed` API 102 的 LSPosed 管理器，启用 **Opusetta** 并勾选目标应用（如 `com.example.target`）。
+3. **选择地区并体检**：打开 Opusetta，在「主页」执行 **本机 IP 体检** 并选择与出口 IP 一致的伪装地区，按需在「设置」中配置启动前熔断守卫与按应用覆写后，重启目标应用即可生效。
+
+---
+
+## 从源码构建
+
+### 克隆仓库
+```powershell
+git clone https://github.com/ShintoKosei/Opusetta.git
+```
+
+### 环境要求
+- **JDK**：JDK 21（推荐 Eclipse Temurin）
+- **Android SDK**：API 37.2（`compileSdk = 37.2`，`minSdk = 27`，`targetSdk = 36`）
+
+### 构建与测试 Android APK（`io.github.shintokosei.opusetta`）
+```powershell
+.\gradlew.bat testDebugUnitTest assembleDebug assembleRelease --no-daemon --console=plain
+```
+- Debug APK：`app/build/outputs/apk/debug/app-debug.apk`
+- Release APK：`app/build/outputs/apk/release/app-release.apk`
+
+> **Release 签名说明**：本地构建 Release 时，可在项目根目录放置未纳入 Git 跟踪的 `keystore.properties`（包含 `storeFile`、`storePassword`、`keyAlias`、`keyPassword`），或通过环境变量 `ANDROID_KEYSTORE_PATH`、`ANDROID_KEYSTORE_PASSWORD`、`ANDROID_KEY_ALIAS`、`ANDROID_KEY_PASSWORD` 注入；未配置时自动回退至 Debug 签名以便本地验证。
+
+---
+
+## 隐私、安全与免责声明
+
+- **纯本地运行与设备侧隔离**：Opusetta 仅在您勾选的目标应用进程内改写设备侧系统信号，不设自有后端服务器，也不收集或上传任何遥测数据。
+- **有限的网络访问用途**：模块管理界面仅在您主动触发「出口 IP 检测 / 本机 IP 体检」或浏览「定位」地图瓦片时发起只读网络请求；目标应用是否可用仍取决于您自身的出口 IP 信誉。
+- **配置与发布安全**：配置导入/导出完全由系统文件选择器（SAF）在本地完成；发布流水线通过 GitHub Actions 加密 Secrets 完成签名并附带 `SHA256SUMS.txt` 与 SLSA 构建溯源证明。
+- **免责声明**：本项目仅供 Android 系统机制研究、隐私保护测试与个人学习交流使用，严禁用于任何违反当地法律法规或侵害第三方权益的用途。使用本模块修改设备环境信息可能违反目标服务的使用条款，因使用本项目引发的任何账号风控、功能受限、封禁或其他直接或间接后果，均由使用者自行承担，开发者与贡献者不承担任何责任。
+
+---
+
+## 致谢与开源许可
+
+本项目使用了以下开源项目：
+
+- [libxposed/api](https://github.com/libxposed/api) — Modern Xposed API 102 & Service（Apache-2.0）
+- [compose-miuix-ui/miuix](https://github.com/compose-miuix-ui/miuix) — Miuix KMP UI / Blur / Glass / Nav 组件库（Apache-2.0）
+- [AndroidX Jetpack Compose & Material 3](https://developer.android.com/jetpack/compose) — 声明式 UI 框架（Apache-2.0）
+- [jordond/MaterialKolor](https://github.com/jordond/MaterialKolor) — HCT 动态调色板算法（MIT）
+- [mozilla/twemoji-colr](https://github.com/mozilla/twemoji-colr) — 使用了此矢量字体（CC-BY 4.0 / Apache-2.0）
+
+本项目基于 **GNU General Public License v3.0 (GPL-3.0)** 开源发布，完整条款请参阅 [LICENSE](LICENSE)。

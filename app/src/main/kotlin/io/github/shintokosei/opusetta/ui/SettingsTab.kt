@@ -1,0 +1,1713 @@
+package io.github.shintokosei.opusetta.ui
+
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.calculateEndPadding
+import androidx.compose.foundation.layout.calculateStartPadding
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.requiredSize
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.systemBars
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.rounded.Link
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Card as M3Card
+import androidx.compose.material3.CardDefaults as M3CardDefaults
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon as M3Icon
+import androidx.compose.material3.IconButton as M3IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Scaffold as M3Scaffold
+import androidx.compose.material3.Text as M3Text
+import androidx.compose.material3.TopAppBar as M3TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import io.github.shintokosei.opusetta.BuildConfig
+import io.github.shintokosei.opusetta.R
+import io.github.shintokosei.opusetta.model.Identifiers
+import io.github.shintokosei.opusetta.model.ModuleConfig
+import io.github.shintokosei.opusetta.model.PredictiveBackStyle
+import io.github.shintokosei.opusetta.model.ThemeMode
+import io.github.shintokosei.opusetta.model.UiEngine
+import io.github.shintokosei.opusetta.model.UiLanguage
+import top.yukonga.miuix.kmp.basic.BasicComponent
+import top.yukonga.miuix.kmp.basic.ButtonDefaults
+import top.yukonga.miuix.kmp.basic.Card
+import top.yukonga.miuix.kmp.basic.CardColors
+import top.yukonga.miuix.kmp.basic.CardDefaults
+import top.yukonga.miuix.kmp.basic.Icon
+import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
+import top.yukonga.miuix.kmp.basic.Scaffold
+import top.yukonga.miuix.kmp.basic.SmallTitle
+import top.yukonga.miuix.kmp.basic.Text
+import top.yukonga.miuix.kmp.basic.TextButton
+import top.yukonga.miuix.kmp.basic.TopAppBarDefaults as MiuixTopAppBarDefaults
+import top.yukonga.miuix.kmp.basic.VerticalScrollBar
+import top.yukonga.miuix.kmp.basic.rememberScrollBarAdapter
+import top.yukonga.miuix.kmp.blur.BlurColors
+import top.yukonga.miuix.kmp.blur.BlurDefaults
+import top.yukonga.miuix.kmp.blur.LayerBackdrop
+import top.yukonga.miuix.kmp.blur.ProgressiveBlur
+import top.yukonga.miuix.kmp.blur.layerBackdrop
+import top.yukonga.miuix.kmp.blur.progressiveTextureBlur
+import top.yukonga.miuix.kmp.blur.rememberLayerBackdrop
+import top.yukonga.miuix.kmp.blur.textureBlur
+import top.yukonga.miuix.kmp.glass.GlassIconButton
+import top.yukonga.miuix.kmp.glass.GlassTopAppBar
+import top.yukonga.miuix.kmp.glass.GlassTopAppBarDefaults
+import top.yukonga.miuix.kmp.icon.MiuixIcons
+import top.yukonga.miuix.kmp.icon.symbol.Back
+import top.yukonga.miuix.kmp.interfaces.ExperimentalScrollBarApi
+import top.yukonga.miuix.kmp.layout.DialogMotion
+import top.yukonga.miuix.kmp.material.isRuntimeShaderSupported
+import top.yukonga.miuix.kmp.squircle.LocalSquircleEnabled
+import top.yukonga.miuix.kmp.symbol.rememberSymbolPainter
+import top.yukonga.miuix.kmp.theme.LocalDismissState
+import top.yukonga.miuix.kmp.theme.MiuixTheme
+import top.yukonga.miuix.kmp.utils.PressFeedbackType
+import top.yukonga.miuix.kmp.utils.overScrollVertical
+import top.yukonga.miuix.kmp.utils.scrollEndHaptic
+import top.yukonga.miuix.kmp.window.WindowDialog
+
+@Composable
+fun SettingsTab(
+    config: ModuleConfig,
+    controller: AppController,
+    s: Strings,
+    contentPadding: PaddingValues,
+    onExportClick: () -> Unit,
+    onImportClick: () -> Unit,
+    onPushRoute: (AppRoute) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val engine = config.uiEngine
+    val g = config.guard
+    val features = config.features
+
+    LazyColumn(
+        modifier = modifier.fillMaxSize(),
+        contentPadding = contentPadding,
+    ) {
+        // 1. Rules & Modules (Subpage entries)
+        item(key = "sec_rules_subpages") {
+            Spacer(Modifier.height(10.dp))
+            DualSectionTitle(engine = engine, text = s.sectionPreLaunchGuard)
+            DualGroupCard(engine = engine) {
+                DualArrowRow(
+                    engine = engine,
+                    title = s.sectionPreLaunchGuard,
+                    summary = if (g.enabled) {
+                        "${s.enabledLabel} · ${Identifiers.formatCountryList(g.normalizedBlockedCountries, s.isEn)}"
+                    } else {
+                        s.settingsRulesSummary
+                    },
+                    onClick = { onPushRoute(AppRoute.Guard) },
+                )
+                DualArrowRow(
+                    engine = engine,
+                    title = s.sectionHookGroups,
+                    summary = "${features.activeGroupCount()} / 7 · ${s.settingsHooksSummary}",
+                    onClick = { onPushRoute(AppRoute.Hooks) },
+                )
+                DualArrowRow(
+                    engine = engine,
+                    title = s.sectionIdentity,
+                    summary = s.settingsIdentitySummary,
+                    onClick = { onPushRoute(AppRoute.Identity) },
+                )
+            }
+        }
+
+        // 2. Appearance (Level 1 strictly keeps: Theme Mode, Theme Settings, Hide Launcher Icon)
+        item(key = "sec_appearance") {
+            DualSectionTitle(engine = engine, text = s.sectionAppearance)
+            DualGroupCard(engine = engine) {
+                DualDropdownRow(
+                    engine = engine,
+                    title = s.themeModeTitle,
+                    items = listOf(s.themeSystem, s.themeLight, s.themeDark),
+                    selectedIndex = when (config.themeMode) {
+                        ThemeMode.SYSTEM -> 0
+                        ThemeMode.LIGHT -> 1
+                        ThemeMode.DARK -> 2
+                    },
+                    onSelectedIndexChange = { idx ->
+                        val mode = when (idx) {
+                            1 -> ThemeMode.LIGHT
+                            2 -> ThemeMode.DARK
+                            else -> ThemeMode.SYSTEM
+                        }
+                        controller.setThemeMode(mode)
+                    },
+                )
+                DualArrowRow(
+                    engine = engine,
+                    title = s.themeSettingsTitle,
+                    summary = s.themeSettingsSummary,
+                    onClick = { onPushRoute(AppRoute.Theme) },
+                )
+                DualSwitchRow(
+                    engine = engine,
+                    title = s.hideLauncherTitle,
+                    summary = s.hideLauncherSummary,
+                    checked = controller.launcherIconHidden,
+                    onCheckedChange = controller::toggleLauncherIconHidden,
+                )
+            }
+        }
+
+        // 3. Configuration Backup / Import / Reset
+        item(key = "sec_backup") {
+            DualSectionTitle(engine = engine, text = s.sectionBackup)
+            DualGroupCard(engine = engine) {
+                DualArrowRow(
+                    engine = engine,
+                    title = s.exportJsonTitle,
+                    summary = s.exportJsonSummary,
+                    onClick = onExportClick,
+                )
+                DualArrowRow(
+                    engine = engine,
+                    title = s.importJsonTitle,
+                    summary = s.importJsonSummary,
+                    onClick = onImportClick,
+                )
+                DualArrowRow(
+                    engine = engine,
+                    title = s.resetConfigTitle,
+                    summary = s.resetConfigSummary,
+                    onClick = { controller.showResetConfirm = true },
+                )
+            }
+        }
+
+        // 4. Other (About Opusetta)
+        item(key = "sec_other") {
+            DualSectionTitle(engine = engine, text = s.sectionOther)
+            DualGroupCard(engine = engine) {
+                DualArrowRow(
+                    engine = engine,
+                    title = s.aboutTitle,
+                    summary = "v${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})",
+                    onClick = { onPushRoute(AppRoute.About) },
+                )
+            }
+            Spacer(Modifier.height(16.dp))
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun SubpageScaffold(
+    title: String,
+    config: ModuleConfig,
+    isDark: Boolean,
+    s: Strings,
+    onBack: () -> Unit,
+    content: @Composable (PaddingValues, Modifier) -> Unit,
+) {
+    val layoutDirection = LocalLayoutDirection.current
+    if (config.uiEngine == UiEngine.MIUIX) {
+        val anyGlass = config.liquidGlassEnabled || config.glassBlurEnabled
+        val backdrop = rememberLayerBackdrop(backgroundColor = MiuixTheme.colorScheme.surface)
+        val effectiveBackdrop = if (anyGlass) backdrop else null
+        val chrome = GlassChromeConfig(
+            backdrop = effectiveBackdrop,
+            liquidGlass = config.liquidGlassEnabled,
+            gaussianBlur = config.glassBlurEnabled,
+            isDark = isDark,
+        )
+        val glassStyle = chrome.resolveGlassStyle()
+        val scrollBehavior = MiuixScrollBehavior()
+        val density = LocalDensity.current
+        val topInset = WindowInsets.statusBars.getTop(density)
+
+        CompositionLocalProvider(
+            LocalGlassBackdrop provides effectiveBackdrop,
+            LocalGlassChrome provides chrome,
+        ) {
+            Scaffold(
+                containerColor = MiuixTheme.colorScheme.surface,
+                topBar = {
+                    val btnBackdrop = rememberLayerBackdrop()
+                    Box {
+                        if (config.glassBlurEnabled) {
+                            Box(
+                                modifier = Modifier
+                                    .matchParentSize()
+                                    .layout { measurable, constraints ->
+                                        // Flush collapsed height + 4.dp so stationary first cards never blur!
+                                        val h = (topInset + MiuixTopAppBarDefaults.CollapsedHeight.toPx() + 4.dp.toPx()).toInt()
+                                        val p = measurable.measure(constraints.copy(minHeight = h, maxHeight = h))
+                                        layout(constraints.maxWidth, constraints.maxHeight) { p.placeRelative(0, 0) }
+                                    }
+                                    .layerBackdrop(btnBackdrop)
+                                    .progressiveTextureBlur(
+                                        backdrop = backdrop,
+                                        shape = RectangleShape,
+                                        gradient = ProgressiveBlur.Top.copy(curve = 0.5f),
+                                        blurRadius = GlassTopAppBarDefaults.ProgressiveBlurRadius.value,
+                                        colors = BlurColors(
+                                            blendColors = listOf(
+                                                top.yukonga.miuix.kmp.blur.BlendColorEntry(
+                                                    MiuixTheme.colorScheme.surface.copy(alpha = 0.35f),
+                                                ),
+                                            ),
+                                        ),
+                                    ),
+                            )
+                        }
+                        GlassTopAppBar(
+                            title = title,
+                            expandable = false,
+                            progressiveBlur = false,
+                            titleBlurRadius = 0.dp,
+                            style = glassStyle,
+                            backdrop = if (config.glassBlurEnabled) effectiveBackdrop else null,
+                            backgroundAlpha = if (config.glassBlurEnabled) ({ 0f }) else ({ 1f }),
+                            scrollBehavior = scrollBehavior,
+                            navigationIcon = {
+                                GlassIconButton(
+                                    onClick = onBack,
+                                    inheritTopBarMaterial = !config.glassBlurEnabled,
+                                    backdrop = if (config.glassBlurEnabled) btnBackdrop else effectiveBackdrop,
+                                ) {
+                                    Icon(
+                                        painter = rememberSymbolPainter(MiuixIcons.Symbol.Back),
+                                        contentDescription = s.close,
+                                        tint = MiuixTheme.colorScheme.onBackground,
+                                        modifier = Modifier.size(24.dp),
+                                    )
+                                }
+                            },
+                        )
+                    }
+                },
+            ) { innerPadding ->
+                val listModifier = Modifier
+                    .fillMaxSize()
+                    .then(if (anyGlass) Modifier.layerBackdrop(backdrop) else Modifier)
+                    .scrollEndHaptic()
+                    .overScrollVertical(onOffsetChanged = { scrollBehavior.state.overscrollOffset = it })
+                    .nestedScroll(scrollBehavior.nestedScrollConnection)
+                val navBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+                val cp = PaddingValues(
+                    start = innerPadding.calculateStartPadding(layoutDirection),
+                    top = innerPadding.calculateTopPadding() + 10.dp,
+                    end = innerPadding.calculateEndPadding(layoutDirection),
+                    bottom = innerPadding.calculateBottomPadding() + navBottom + 20.dp,
+                )
+                content(cp, listModifier)
+            }
+        }
+    } else {
+        val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior()
+        M3Scaffold(
+            modifier = Modifier
+                .fillMaxSize()
+                .nestedScroll(scrollBehavior.nestedScrollConnection),
+            containerColor = MaterialTheme.colorScheme.background,
+            topBar = {
+                M3TopAppBar(
+                    title = { M3Text(title) },
+                    navigationIcon = {
+                        M3IconButton(onClick = onBack) {
+                            M3Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = s.close)
+                        }
+                    },
+                    scrollBehavior = scrollBehavior,
+                )
+            },
+        ) { innerPadding ->
+            val cp = PaddingValues(
+                start = innerPadding.calculateStartPadding(layoutDirection),
+                top = innerPadding.calculateTopPadding() + 8.dp,
+                end = innerPadding.calculateEndPadding(layoutDirection),
+                bottom = innerPadding.calculateBottomPadding() + 20.dp,
+            )
+            content(cp, Modifier.fillMaxSize())
+        }
+    }
+}
+
+@Composable
+fun SettingsGuardPage(
+    config: ModuleConfig,
+    controller: AppController,
+    isDark: Boolean,
+    s: Strings,
+    onBack: () -> Unit,
+) {
+    val engine = config.uiEngine
+    val g = config.guard
+    SubpageScaffold(s.sectionPreLaunchGuard, config, isDark, s, onBack) { cp, listModifier ->
+        LazyColumn(modifier = listModifier, contentPadding = cp) {
+            item(key = "guard_list") {
+                DualGroupCard(engine = engine) {
+                    DualSwitchRow(
+                        engine = engine,
+                        title = s.guardEnabledTitle,
+                        summary = s.guardEnabledSummary,
+                        checked = g.enabled,
+                        onCheckedChange = { v -> controller.updateGuard { it.copy(enabled = v) } },
+                    )
+                    DualSwitchRow(
+                        engine = engine,
+                        title = s.guardSystemTitle,
+                        summary = s.guardSystemSummary,
+                        checked = g.checkSystemSignals,
+                        enabled = g.enabled,
+                        onCheckedChange = { v -> controller.updateGuard { it.copy(checkSystemSignals = v) } },
+                    )
+                    DualSwitchRow(
+                        engine = engine,
+                        title = s.guardStrictRawTitle,
+                        summary = s.guardStrictRawSummary,
+                        checked = g.strictRawSystem,
+                        enabled = g.enabled,
+                        onCheckedChange = { v -> controller.updateGuard { it.copy(strictRawSystem = v) } },
+                    )
+                    DualSwitchRow(
+                        engine = engine,
+                        title = s.guardExitIpTitle,
+                        summary = s.guardExitIpSummary,
+                        checked = g.checkExitIp,
+                        enabled = g.enabled,
+                        onCheckedChange = { v -> controller.updateGuard { it.copy(checkExitIp = v) } },
+                    )
+                    DualSwitchRow(
+                        engine = engine,
+                        title = s.guardRiskyIpTitle,
+                        summary = s.guardRiskyIpSummary,
+                        checked = g.blockRiskyIp,
+                        enabled = g.enabled && g.checkExitIp,
+                        onCheckedChange = { v -> controller.updateGuard { it.copy(blockRiskyIp = v) } },
+                    )
+                    DualSwitchRow(
+                        engine = engine,
+                        title = s.guardMismatchIpTitle,
+                        summary = s.guardMismatchIpSummary,
+                        checked = g.blockMismatchIp,
+                        enabled = g.enabled && g.checkExitIp,
+                        onCheckedChange = { v -> controller.updateGuard { it.copy(blockMismatchIp = v) } },
+                    )
+                    DualSwitchRow(
+                        engine = engine,
+                        title = s.guardNonTunProxyTitle,
+                        summary = s.guardNonTunProxySummary,
+                        checked = g.blockNonTunHttpProxy,
+                        enabled = g.enabled,
+                        onCheckedChange = { v -> controller.updateGuard { it.copy(blockNonTunHttpProxy = v) } },
+                    )
+                    DualArrowRow(
+                        engine = engine,
+                        title = s.guardCountriesTitle,
+                        summary = Identifiers.formatCountryList(g.normalizedBlockedCountries, s.isEn).ifBlank { s.disabledLabel },
+                        onClick = { controller.showGuardCountriesDialog = true },
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun SettingsHooksPage(
+    config: ModuleConfig,
+    controller: AppController,
+    isDark: Boolean,
+    s: Strings,
+    onBack: () -> Unit,
+) {
+    val engine = config.uiEngine
+    val features = config.features
+    val driftSecOptions = listOf(1, 2, 3, 5, 10, 15, 30)
+    val driftMeterOptions = listOf(2, 5, 10, 15, 25, 50)
+    val wifiCountOptions = (3..12).toList()
+
+    SubpageScaffold(s.sectionHookGroups, config, isDark, s, onBack) { cp, listModifier ->
+        LazyColumn(modifier = listModifier, contentPadding = cp) {
+            item(key = "hooks_list") {
+                DualGroupCard(engine = engine) {
+                    DualSwitchRow(
+                        engine = engine,
+                        title = s.hookTelephonyTitle,
+                        summary = s.hookTelephonySummary,
+                        checked = features.telephony,
+                        enabled = config.masterEnabled,
+                        onCheckedChange = { v -> controller.updateFeatures { it.copy(telephony = v) } },
+                    )
+                    DualSwitchRow(
+                        engine = engine,
+                        title = s.hookLocaleTitle,
+                        summary = s.hookLocaleSummary,
+                        checked = features.localeTimezone,
+                        enabled = config.masterEnabled,
+                        onCheckedChange = { v -> controller.updateFeatures { it.copy(localeTimezone = v) } },
+                    )
+                    DualSwitchRow(
+                        engine = engine,
+                        title = s.hookLocationTitle,
+                        summary = s.hookLocationSummary,
+                        checked = features.location,
+                        enabled = config.masterEnabled,
+                        onCheckedChange = { v -> controller.updateFeatures { it.copy(location = v) } },
+                    )
+                    DualSwitchRow(
+                        engine = engine,
+                        title = s.hookDriftTitle,
+                        summary = s.hookDriftSummary,
+                        checked = features.gpsDrift,
+                        enabled = config.masterEnabled && features.location,
+                        onCheckedChange = { v -> controller.updateFeatures { it.copy(gpsDrift = v) } },
+                    )
+                    AnimatedVisibility(
+                        visible = features.location && features.gpsDrift,
+                        enter = expandVertically(animationSpec = spring(stiffness = Spring.StiffnessMediumLow)) + fadeIn(),
+                        exit = shrinkVertically(animationSpec = spring(stiffness = Spring.StiffnessMediumLow)) + fadeOut(),
+                    ) {
+                        Column {
+                            DualDropdownRow(
+                                engine = engine,
+                                title = s.hookDriftIntervalTitle,
+                                items = driftSecOptions.map { "${it}s" },
+                                selectedIndex = driftSecOptions.indexOf(features.gpsDriftSeconds).coerceAtLeast(2),
+                                onSelectedIndexChange = { idx ->
+                                    controller.updateFeatures { it.copy(gpsDriftSeconds = driftSecOptions[idx]) }
+                                },
+                            )
+                            DualDropdownRow(
+                                engine = engine,
+                                title = s.hookDriftRadiusTitle,
+                                items = driftMeterOptions.map { "±${it}m" },
+                                selectedIndex = driftMeterOptions.indexOf(features.gpsDriftMeters).coerceAtLeast(1),
+                                onSelectedIndexChange = { idx ->
+                                    controller.updateFeatures { it.copy(gpsDriftMeters = driftMeterOptions[idx]) }
+                                },
+                            )
+                        }
+                    }
+                    DualSwitchRow(
+                        engine = engine,
+                        title = s.hookWifiTitle,
+                        summary = s.hookWifiSummary,
+                        checked = features.wifiSanitize,
+                        enabled = config.masterEnabled,
+                        onCheckedChange = { v -> controller.updateFeatures { it.copy(wifiSanitize = v) } },
+                    )
+                    AnimatedVisibility(
+                        visible = features.wifiSanitize,
+                        enter = expandVertically(animationSpec = spring(stiffness = Spring.StiffnessMediumLow)) + fadeIn(),
+                        exit = shrinkVertically(animationSpec = spring(stiffness = Spring.StiffnessMediumLow)) + fadeOut(),
+                    ) {
+                        Column {
+                            DualSwitchRow(
+                                engine = engine,
+                                title = s.hookFakeWifiTitle,
+                                summary = s.hookFakeWifiSummary,
+                                checked = features.fakeNearbyWifi,
+                                enabled = config.masterEnabled,
+                                onCheckedChange = { v -> controller.updateFeatures { it.copy(fakeNearbyWifi = v) } },
+                            )
+                            AnimatedVisibility(
+                                visible = features.fakeNearbyWifi,
+                                enter = expandVertically(animationSpec = spring(stiffness = Spring.StiffnessMediumLow)) + fadeIn(),
+                                exit = shrinkVertically(animationSpec = spring(stiffness = Spring.StiffnessMediumLow)) + fadeOut(),
+                            ) {
+                                Column {
+                                    DualDropdownRow(
+                                        engine = engine,
+                                        title = s.nearbyWifiCountTitle,
+                                        items = wifiCountOptions.map { "$it APs" },
+                                        selectedIndex = wifiCountOptions.indexOf(features.nearbyWifiCount).coerceAtLeast(3),
+                                        onSelectedIndexChange = { idx ->
+                                            controller.updateFeatures { it.copy(nearbyWifiCount = wifiCountOptions[idx]) }
+                                        },
+                                    )
+                                    val eff = config.effectiveFor(ModuleConfig.RECOMMENDED_PACKAGE)
+                                    val firstSsid = Identifiers.generateNearbyWifi(
+                                        eff.region.iso,
+                                        eff.region.city,
+                                        eff.wifiSeed,
+                                        1,
+                                    ).firstOrNull()?.ssid.orEmpty()
+                                    DualArrowRow(
+                                        engine = engine,
+                                        title = s.wifiViewRowTitle,
+                                        summary = if (firstSsid.isNotBlank()) "$firstSsid · ${features.nearbyWifiCount} APs" else "${features.nearbyWifiCount} APs",
+                                        onClick = { controller.showWifiPreviewDialog = true },
+                                    )
+                                }
+                            }
+                        }
+                    }
+                    DualSwitchRow(
+                        engine = engine,
+                        title = s.hookUnmeteredTitle,
+                        summary = s.hookUnmeteredSummary,
+                        checked = features.unmeteredNetwork,
+                        enabled = config.masterEnabled,
+                        onCheckedChange = { v -> controller.updateFeatures { it.copy(unmeteredNetwork = v) } },
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun SettingsIdentityPage(
+    config: ModuleConfig,
+    controller: AppController,
+    isDark: Boolean,
+    s: Strings,
+    onBack: () -> Unit,
+) {
+    val engine = config.uiEngine
+    val features = config.features
+    val allDevices = config.allDevices
+    val deviceLabels = listOf(s.deviceAutoMatch) + allDevices.map { d ->
+        if (d.custom) "${d.displayName} (${s.customTag})" else d.displayName
+    }
+    val selectedDeviceIdx = if (config.activeDeviceId.isBlank()) {
+        0
+    } else {
+        (allDevices.indexOfFirst { it.id == config.activeDeviceId } + 1).coerceAtLeast(0)
+    }
+    val effective = config.effectiveFor(ModuleConfig.RECOMMENDED_PACKAGE)
+
+    SubpageScaffold(s.sectionIdentity, config, isDark, s, onBack) { cp, listModifier ->
+        LazyColumn(modifier = listModifier, contentPadding = cp) {
+            item(key = "identity_build") {
+                DualGroupCard(engine = engine) {
+                    DualSwitchRow(
+                        engine = engine,
+                        title = s.hookBuildTitle,
+                        summary = s.hookBuildSummary,
+                        checked = features.deviceBuild,
+                        enabled = config.masterEnabled,
+                        onCheckedChange = { v -> controller.updateFeatures { it.copy(deviceBuild = v) } },
+                    )
+                    AnimatedVisibility(
+                        visible = features.deviceBuild,
+                        enter = expandVertically(animationSpec = spring(stiffness = Spring.StiffnessMediumLow)) + fadeIn(),
+                        exit = shrinkVertically(animationSpec = spring(stiffness = Spring.StiffnessMediumLow)) + fadeOut(),
+                    ) {
+                        Column {
+                            DualDropdownRow(
+                                engine = engine,
+                                title = s.deviceModelTitle,
+                                items = deviceLabels,
+                                selectedIndex = selectedDeviceIdx,
+                                wide = true,
+                                onSelectedIndexChange = { idx ->
+                                    val nextId = if (idx <= 0) "" else allDevices[idx - 1].id
+                                    controller.setActiveDevice(nextId)
+                                },
+                            )
+                            DualArrowRow(
+                                engine = engine,
+                                title = s.customDeviceAdd,
+                                summary = "${config.customDevices.size} ${s.customTag}",
+                                onClick = {
+                                    controller.editingDevice = null
+                                    controller.showDeviceDialog = true
+                                },
+                            )
+                        }
+                    }
+                }
+            }
+            item(key = "identity_android_id") {
+                DualGroupCard(engine = engine) {
+                    DualSwitchRow(
+                        engine = engine,
+                        title = s.hookAndroidIdTitle,
+                        summary = s.hookAndroidIdSummary,
+                        checked = features.androidId,
+                        enabled = config.masterEnabled,
+                        onCheckedChange = { v -> controller.updateFeatures { it.copy(androidId = v) } },
+                    )
+                    AnimatedVisibility(
+                        visible = features.androidId,
+                        enter = expandVertically(animationSpec = spring(stiffness = Spring.StiffnessMediumLow)) + fadeIn(),
+                        exit = shrinkVertically(animationSpec = spring(stiffness = Spring.StiffnessMediumLow)) + fadeOut(),
+                    ) {
+                        Column {
+                            DualArrowRow(
+                                engine = engine,
+                                title = s.androidIdSeedTitle,
+                                summary = config.customAndroidIdSeed.ifBlank { s.androidIdSeedAuto },
+                                onClick = { controller.showSeedDialog = true },
+                            )
+                            DualArrowRow(
+                                engine = engine,
+                                title = s.androidIdRegenerateTitle,
+                                summary = Identifiers.deriveAndroidId(effective.androidIdSeed),
+                                onClick = { controller.regenerateAndroidId() },
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun SettingsThemePage(
+    config: ModuleConfig,
+    controller: AppController,
+    isDark: Boolean,
+    s: Strings,
+    onBack: () -> Unit,
+) {
+    val engine = config.uiEngine
+    SubpageScaffold(s.themeSettingsTitle, config, isDark, s, onBack) { cp, listModifier ->
+        LazyColumn(modifier = listModifier, contentPadding = cp) {
+            item(key = "theme_list") {
+                DualGroupCard(engine = engine) {
+                    // Top: Language selector (moved inside Theme Settings top!)
+                    DualDropdownRow(
+                        engine = engine,
+                        title = s.languageTitle,
+                        items = listOf("简体中文", "English"),
+                        selectedIndex = if (config.language == UiLanguage.ZH) 0 else 1,
+                        onSelectedIndexChange = { idx ->
+                            controller.setLanguage(if (idx == 0) UiLanguage.ZH else UiLanguage.EN)
+                        },
+                    )
+                    DualDropdownRow(
+                        engine = engine,
+                        title = s.uiEngineTitle,
+                        items = listOf(s.uiEngineMiuix, s.uiEngineM3e),
+                        selectedIndex = if (config.uiEngine == UiEngine.MIUIX) 0 else 1,
+                        onSelectedIndexChange = { idx ->
+                            controller.setUiEngine(if (idx == 0) UiEngine.MIUIX else UiEngine.M3E)
+                        },
+                    )
+                    if (config.uiEngine == UiEngine.MIUIX) {
+                        DualSwitchRow(
+                            engine = engine,
+                            title = s.liquidGlassTitle,
+                            summary = s.liquidGlassSummary,
+                            checked = config.liquidGlassEnabled,
+                            onCheckedChange = controller::setLiquidGlassEnabled,
+                        )
+                        DualSwitchRow(
+                            engine = engine,
+                            title = s.glassBlurTitle,
+                            summary = s.glassBlurSummary,
+                            checked = config.glassBlurEnabled,
+                            onCheckedChange = controller::setGlassBlurEnabled,
+                        )
+                    }
+                    DualSwitchRow(
+                        engine = engine,
+                        title = s.showNavBadgeTitle,
+                        summary = s.showNavBadgeSummary,
+                        checked = config.showNavBadge,
+                        onCheckedChange = controller::setShowNavBadge,
+                    )
+                    DualSwitchRow(
+                        engine = engine,
+                        title = s.monetTitle,
+                        summary = s.monetSummary,
+                        checked = config.monetEnabled,
+                        onCheckedChange = controller::setMonetEnabled,
+                    )
+                    DualDropdownRow(
+                        engine = engine,
+                        title = s.seedColorTitle,
+                        items = s.seedNames,
+                        selectedIndex = config.seedColorIndex,
+                        onSelectedIndexChange = controller::setSeedColorIndex,
+                    )
+                    DualDropdownRow(
+                        engine = engine,
+                        title = s.paletteStyleTitle,
+                        items = s.paletteStyleNames,
+                        selectedIndex = config.paletteStyleIndex,
+                        onSelectedIndexChange = controller::setPaletteStyleIndex,
+                    )
+                    DualDropdownRow(
+                        engine = engine,
+                        title = s.colorSpecTitle,
+                        summary = s.colorSpecSummary,
+                        items = listOf("Spec 2021", "Spec 2025"),
+                        selectedIndex = config.colorSpecIndex,
+                        onSelectedIndexChange = controller::setColorSpecIndex,
+                    )
+                    val pbIdx = PredictiveBackStyle.entries.indexOf(config.predictiveBackStyle).coerceAtLeast(1)
+                    DualDropdownRow(
+                        engine = engine,
+                        title = s.predictiveBackTitle,
+                        summary = s.predictiveBackSummary,
+                        items = s.pbNames,
+                        selectedIndex = pbIdx,
+                        onSelectedIndexChange = { idx ->
+                            controller.setPredictiveBackStyle(PredictiveBackStyle.entries[idx])
+                        },
+                    )
+                }
+            }
+        }
+    }
+}
+
+/**
+ * Strictly aligned to InstallerX Revived's MiuixAboutPage:
+ * - Animated AGSL BgEffectBackground (API 33+)
+ * - Backgroundless SVG icon colored via dynamic theme / textureBlur mask
+ * - Scrolling header fade/scale & compact glass top bar
+ * - About Card (Source Code, Open Source Licenses, Get Updates modal sheet with GitHub & Telegram t.me/NL8525)
+ * - Debug Card (Save Log File toggle & animated Export Logs item)
+ */
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalScrollBarApi::class)
+@Composable
+fun SettingsAboutPage(
+    config: ModuleConfig,
+    controller: AppController,
+    isDark: Boolean,
+    isWide: Boolean,
+    s: Strings,
+    onBack: () -> Unit,
+    onOpenLicenses: () -> Unit,
+    onExportLogsClick: () -> Unit,
+) {
+    val engine = config.uiEngine
+    val layoutDirection = LocalLayoutDirection.current
+    val lazyListState = rememberLazyListState()
+    var logoHeightPx by remember { mutableIntStateOf(0) }
+    val scrollProgress by remember {
+        derivedStateOf {
+            if (logoHeightPx <= 0) 0f
+            else if (lazyListState.firstVisibleItemIndex > 0) 1f
+            else (lazyListState.firstVisibleItemScrollOffset.toFloat() / logoHeightPx).coerceIn(0f, 1f)
+        }
+    }
+
+    val blurSupported = config.glassBlurEnabled && isRuntimeShaderSupported()
+    val backdrop = if (blurSupported) rememberLayerBackdrop() else null
+    val topBarBackdrop = if (blurSupported) rememberLayerBackdrop() else null
+    val surface = MiuixTheme.colorScheme.surface
+    val primary = if (engine == UiEngine.MIUIX) MiuixTheme.colorScheme.primary else MaterialTheme.colorScheme.primary
+    val logoBlend = remember(isDark) { AboutBlendTokens.logoBlend(isDark) }
+    val cardBlend = remember(isDark) {
+        if (isDark) AboutBlendTokens.OverlayExtraThinDark else AboutBlendTokens.PuredRegularLight
+    }
+
+    val horizontalSafe = WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal).asPaddingValues()
+    val navBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+    val density = LocalDensity.current
+    var logoHeightDp by remember { mutableStateOf(300.dp) }
+
+    Scaffold(
+        containerColor = surface,
+        topBar = {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .windowInsetsPadding(WindowInsets.systemBars.only(WindowInsetsSides.Top))
+                    .height(MiuixTopAppBarDefaults.CollapsedHeight)
+                    .pointerInput(Unit) { detectTapGestures { } },
+            ) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(MiuixTopAppBarDefaults.SmallTopAppBarCenterHeight),
+                ) {
+                    GlassIconButton(
+                        onClick = onBack,
+                        backdrop = topBarBackdrop,
+                        modifier = Modifier
+                            .align(Alignment.CenterStart)
+                            .padding(start = MiuixTopAppBarDefaults.NavigationIconPadding),
+                    ) {
+                        Icon(
+                            painter = rememberSymbolPainter(MiuixIcons.Symbol.Back),
+                            contentDescription = s.close,
+                            tint = MiuixTheme.colorScheme.onSurface,
+                            modifier = Modifier.size(22.dp),
+                        )
+                    }
+                    Text(
+                        text = s.aboutShortTitle,
+                        modifier = Modifier
+                            .align(Alignment.Center)
+                            .padding(horizontal = MiuixTopAppBarDefaults.NavigationIconPadding * 2 + GlassTopAppBarDefaults.ButtonSize)
+                            .graphicsLayer { alpha = scrollProgress },
+                        color = MiuixTheme.colorScheme.onSurface,
+                        fontSize = MiuixTheme.textStyles.title3.fontSize,
+                        fontWeight = FontWeight.Medium,
+                        maxLines = 1,
+                        softWrap = false,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            }
+        },
+    ) { innerPadding ->
+        val listContentPadding = PaddingValues(
+            start = horizontalSafe.calculateStartPadding(layoutDirection),
+            top = innerPadding.calculateTopPadding(),
+            end = horizontalSafe.calculateEndPadding(layoutDirection),
+            bottom = innerPadding.calculateBottomPadding() + navBottom,
+        )
+        val logoPaddingTop = innerPadding.calculateTopPadding() + 40.dp
+
+        Box(modifier = Modifier.fillMaxSize().then(topBarBackdrop?.let { Modifier.layerBackdrop(it) } ?: Modifier)) {
+            BgEffectBackground(
+                isDark = isDark,
+                isWide = isWide,
+                dynamicBackground = true,
+                modifier = Modifier.fillMaxSize(),
+                bgModifier = backdrop?.let { Modifier.layerBackdrop(it) } ?: Modifier,
+                alpha = { 1f - scrollProgress },
+            ) {
+                // Sticky animated SVG logo + title + version header (InstallerX-Revived MiuixAboutPage layout)
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(
+                            top = logoPaddingTop + 52.dp,
+                            start = listContentPadding.calculateStartPadding(layoutDirection),
+                            end = listContentPadding.calculateEndPadding(layoutDirection),
+                        )
+                        .onSizeChanged { size -> with(density) { logoHeightDp = size.height.toDp() } },
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    Box(
+                        contentAlignment = Alignment.Center,
+                        modifier = Modifier
+                            .size(88.dp)
+                            .graphicsLayer {
+                                val p = ((scrollProgress - 0.35f) / 0.15f).coerceIn(0f, 1f)
+                                alpha = 1f - p
+                                scaleX = 1f - p * 0.05f
+                                scaleY = 1f - p * 0.05f
+                            },
+                    ) {
+                        Image(
+                            painter = painterResource(R.drawable.ic_launcher_foreground),
+                            contentDescription = s.appName,
+                            colorFilter = ColorFilter.tint(primary),
+                            modifier = Modifier
+                                .requiredSize(160.dp)
+                                .then(
+                                    if (backdrop != null) {
+                                        Modifier.textureBlur(
+                                            backdrop = backdrop,
+                                            shape = RoundedCornerShape(16.dp),
+                                            blurRadius = 200f,
+                                            noiseCoefficient = BlurDefaults.NoiseCoefficient,
+                                            colors = BlurColors(blendColors = logoBlend),
+                                            contentBlendMode = BlendMode.DstIn,
+                                            enabled = true,
+                                        )
+                                    } else {
+                                        Modifier
+                                    },
+                                ),
+                        )
+                    }
+                    Text(
+                        modifier = Modifier
+                            .padding(top = 12.dp, bottom = 5.dp)
+                            .graphicsLayer {
+                                val p = ((scrollProgress - 0.20f) / 0.15f).coerceIn(0f, 1f)
+                                alpha = 1f - p
+                                scaleX = 1f - p * 0.05f
+                                scaleY = 1f - p * 0.05f
+                            }
+                            .then(
+                                if (backdrop != null) {
+                                    Modifier.textureBlur(
+                                        backdrop = backdrop,
+                                        shape = RoundedCornerShape(16.dp),
+                                        blurRadius = 150f,
+                                        noiseCoefficient = BlurDefaults.NoiseCoefficient,
+                                        colors = BlurColors(blendColors = logoBlend),
+                                        contentBlendMode = BlendMode.DstIn,
+                                        enabled = true,
+                                    )
+                                } else {
+                                    Modifier
+                                },
+                            ),
+                        text = s.appName,
+                        color = primary,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 35.sp,
+                    )
+                    Text(
+                        modifier = Modifier
+                            .padding(horizontal = 24.dp)
+                            .graphicsLayer {
+                                val p = ((scrollProgress - 0.05f) / 0.15f).coerceIn(0f, 1f)
+                                alpha = 1f - p
+                                scaleX = 1f - p * 0.05f
+                                scaleY = 1f - p * 0.05f
+                            },
+                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                        text = "v${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})",
+                        fontSize = 14.sp,
+                        textAlign = TextAlign.Center,
+                    )
+                }
+
+                // Scrollable About + Debug cards (no unbound MiuixScrollBehavior consuming upward drags)
+                LazyColumn(
+                    state = lazyListState,
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .scrollEndHaptic()
+                        .overScrollVertical(),
+                    contentPadding = listContentPadding,
+                    overscrollEffect = null,
+                ) {
+                    item(key = "logo_spacer") {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(logoHeightDp + 52.dp + (logoPaddingTop - listContentPadding.calculateTopPadding()) + 126.dp)
+                                .onSizeChanged { logoHeightPx = it.height },
+                        )
+                    }
+                    item(key = "about_cards") {
+                        Column(
+                            modifier = Modifier
+                                .fillParentMaxHeight()
+                                .padding(bottom = listContentPadding.calculateBottomPadding()),
+                        ) {
+                            SmallTitle(s.aboutHeaderSection)
+                            val cardModifier = Modifier
+                                .padding(horizontal = 12.dp)
+                                .padding(bottom = 12.dp)
+                                .then(
+                                    if (backdrop != null) {
+                                        Modifier.textureBlur(
+                                            backdrop = backdrop,
+                                            shape = RoundedCornerShape(16.dp),
+                                            blurRadius = 60f,
+                                            noiseCoefficient = BlurDefaults.NoiseCoefficient,
+                                            colors = BlurColors(blendColors = cardBlend),
+                                            enabled = true,
+                                        )
+                                    } else {
+                                        Modifier
+                                    },
+                                )
+                            val cardColors = CardDefaults.defaultColors(
+                                if (backdrop != null) Color.Transparent else MiuixTheme.colorScheme.surfaceContainer,
+                                Color.Transparent,
+                            )
+                            Card(modifier = cardModifier, cornerRadius = 16.dp, colors = cardColors) {
+                                DualArrowRow(
+                                    engine = UiEngine.MIUIX,
+                                    title = s.aboutSourceTitle,
+                                    summary = s.aboutSourceSummary,
+                                    onClick = { controller.openUrl("https://github.com/ShintoKosei/Opusetta") },
+                                )
+                                DualArrowRow(
+                                    engine = UiEngine.MIUIX,
+                                    title = s.aboutLicensesTitle,
+                                    summary = s.aboutLicensesSummary,
+                                    onClick = onOpenLicenses,
+                                )
+                                DualArrowRow(
+                                    engine = UiEngine.MIUIX,
+                                    title = s.aboutReleasesTitle,
+                                    summary = s.aboutReleasesSummary,
+                                    onClick = { controller.showUpdateSheet = true },
+                                )
+                            }
+
+                            SmallTitle(s.sectionDebug)
+                            Card(modifier = cardModifier, cornerRadius = 16.dp, colors = cardColors) {
+                                DualSwitchRow(
+                                    engine = UiEngine.MIUIX,
+                                    title = s.saveLogsTitle,
+                                    summary = s.saveLogsSummary,
+                                    checked = config.enableFileLogging,
+                                    onCheckedChange = controller::setEnableFileLogging,
+                                )
+                                AnimatedVisibility(
+                                    visible = config.enableFileLogging,
+                                    enter = fadeIn() + expandVertically(),
+                                    exit = fadeOut() + shrinkVertically(),
+                                ) {
+                                    BasicComponent(
+                                        title = s.exportLogsTitle,
+                                        summary = s.exportLogsSummary,
+                                        onClick = onExportLogsClick,
+                                    )
+                                }
+                            }
+                            Spacer(modifier = Modifier.height(12.dp))
+                        }
+                    }
+                }
+
+                VerticalScrollBar(
+                    adapter = rememberScrollBarAdapter(lazyListState),
+                    modifier = Modifier
+                        .align(Alignment.CenterEnd)
+                        .fillMaxHeight(),
+                    trackPadding = listContentPadding,
+                )
+            }
+        }
+    }
+
+    // "获取更新" modal dialog matching InstallerX-Revived MiuixUpdateDialog (WindowDialog)
+    AboutUpdateDialog(
+        engine = engine,
+        liquidGlass = config.liquidGlassEnabled,
+        show = controller.showUpdateSheet,
+        s = s,
+        onDismiss = { controller.showUpdateSheet = false },
+        onOpenUrl = controller::openUrl,
+    )
+}
+
+@Composable
+private fun AboutUpdateDialog(
+    engine: UiEngine,
+    liquidGlass: Boolean,
+    show: Boolean,
+    s: Strings,
+    onDismiss: () -> Unit,
+    onOpenUrl: (String) -> Unit,
+) {
+    if (engine == UiEngine.MIUIX) {
+        WindowDialog(
+            show = show,
+            onDismissRequest = onDismiss,
+            title = s.aboutReleasesTitle,
+            motion = if (liquidGlass) DialogMotion.Glass else DialogMotion.Default,
+        ) {
+            val dismiss = LocalDismissState.current
+            Column {
+                Card(
+                    modifier = Modifier.padding(bottom = 12.dp),
+                    colors = CardColors(
+                        color = MiuixTheme.colorScheme.secondaryVariant,
+                        contentColor = MiuixTheme.colorScheme.onSurface,
+                    ),
+                ) {
+                    BasicComponent(
+                        title = "GitHub",
+                        onClick = {
+                            onOpenUrl("https://github.com/ShintoKosei/Opusetta/releases")
+                            dismiss?.invoke() ?: onDismiss()
+                        },
+                        endActions = {
+                            M3Icon(
+                                imageVector = Icons.Rounded.Link,
+                                contentDescription = "GitHub",
+                                tint = MiuixTheme.colorScheme.onSurfaceVariantActions,
+                                modifier = Modifier.size(20.dp),
+                            )
+                        },
+                    )
+                    BasicComponent(
+                        title = "Telegram",
+                        onClick = {
+                            onOpenUrl("https://t.me/NL8525")
+                            dismiss?.invoke() ?: onDismiss()
+                        },
+                        endActions = {
+                            M3Icon(
+                                imageVector = Icons.Rounded.Link,
+                                contentDescription = "Telegram",
+                                tint = MiuixTheme.colorScheme.onSurfaceVariantActions,
+                                modifier = Modifier.size(20.dp),
+                            )
+                        },
+                    )
+                }
+                TextButton(
+                    modifier = Modifier.fillMaxWidth(),
+                    onClick = { dismiss?.invoke() ?: onDismiss() },
+                    text = s.cancel,
+                )
+            }
+        }
+    } else if (show) {
+        AlertDialog(
+            onDismissRequest = onDismiss,
+            shape = RoundedCornerShape(28.dp),
+            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+            title = { M3Text(s.aboutReleasesTitle, style = MaterialTheme.typography.headlineSmall) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    M3Card(
+                        shape = RoundedCornerShape(18.dp),
+                        colors = M3CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHighest),
+                    ) {
+                        Column {
+                            UpdateLinkRow(
+                                title = "GitHub",
+                                onClick = {
+                                    onOpenUrl("https://github.com/ShintoKosei/Opusetta/releases")
+                                    onDismiss()
+                                },
+                            )
+                            UpdateLinkRow(
+                                title = "Telegram",
+                                onClick = {
+                                    onOpenUrl("https://t.me/NL8525")
+                                    onDismiss()
+                                },
+                            )
+                        }
+                    }
+                    DualActionButton(
+                        engine = engine,
+                        text = s.cancel,
+                        primary = false,
+                        modifier = Modifier.fillMaxWidth(),
+                        onClick = onDismiss,
+                    )
+                }
+            },
+            confirmButton = {},
+        )
+    }
+}
+
+@Composable
+private fun UpdateLinkRow(title: String, onClick: () -> Unit) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onClick)
+            .padding(horizontal = 18.dp, vertical = 15.dp),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        M3Text(
+            text = title,
+            style = MaterialTheme.typography.titleMedium,
+            fontWeight = FontWeight.Medium,
+            color = MaterialTheme.colorScheme.onSurface,
+        )
+        M3Icon(
+            imageVector = Icons.Rounded.Link,
+            contentDescription = title,
+            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.size(20.dp),
+        )
+    }
+}
+
+private const val APACHE_2_0_FULL_TEXT = """Apache License
+Version 2.0, January 2004
+http://www.apache.org/licenses/
+
+TERMS AND CONDITIONS FOR USE, REPRODUCTION, AND DISTRIBUTION
+
+1. Definitions.
+
+"License" shall mean the terms and conditions for use, reproduction, and distribution as defined by Sections 1 through 9 of this document.
+
+"Licensor" shall mean the copyright owner or entity authorized by the copyright owner that is granting the License.
+
+"Legal Entity" shall mean the union of the acting entity and all other entities that control, are controlled by, or are under common control with that entity. For the purposes of this definition, "control" means (i) the power, direct or indirect, to cause the direction or management of such entity, whether by contract or otherwise, or (ii) ownership of fifty percent (50%) or more of the outstanding shares, or (iii) beneficial ownership of such entity.
+
+"You" (or "Your") shall mean an individual or Legal Entity exercising permissions granted by this License.
+
+"Source" form shall mean the preferred form for making modifications, including but not limited to software source code, documentation source, and configuration files.
+
+"Object" form shall mean any form resulting from mechanical transformation or translation of a Source form, including but not limited to compiled object code, generated documentation, and conversions to other media types.
+
+"Work" shall mean the work of authorship, whether in Source or Object form, made available under the License, as indicated by a copyright notice that is included in or attached to the work (an example is provided in the Appendix below).
+
+"Derivative Works" shall mean any work, whether in Source or Object form, that is based on (or derived from) the Work and for which the editorial revisions, annotations, elaborations, or other modifications represent, as a whole, an original work of authorship. For the purposes of this License, Derivative Works shall not include works that remain separable from, or merely link (or bind by name) to the interfaces of, the Work and Derivative Works thereof.
+
+"Contribution" shall mean any work of authorship, including the original version of the Work and any modifications or additions to that Work or Derivative Works thereof, that is intentionally submitted to Licensor for inclusion in the Work by the copyright owner or by an individual or Legal Entity authorized to submit on behalf of the copyright owner. For the purposes of this definition, "submitted" means any form of electronic, verbal, or written communication sent to the Licensor or its representatives, including but not limited to communication on electronic mailing lists, source code control systems, and issue tracking systems that are managed by, or on behalf of, the Licensor for the purpose of discussing and improving the Work, but excluding communication that is conspicuously marked or otherwise designated in writing by the copyright owner as "Not a Contribution."
+
+"Contributor" shall mean Licensor and any individual or Legal Entity on behalf of whom a Contribution has been received by Licensor and subsequently incorporated into the Work.
+
+2. Grant of Copyright License. Subject to the terms and conditions of this License, each Contributor hereby grants to You a perpetual, worldwide, non-exclusive, no-charge, royalty-free, irrevocable copyright license to reproduce, prepare Derivative Works of, publicly display, publicly perform, sublicense, and distribute the Work and such Derivative Works in Source or Object form.
+
+3. Grant of Patent License. Subject to the terms and conditions of this License, each Contributor hereby grants to You a perpetual, worldwide, non-exclusive, no-charge, royalty-free, irrevocable (except as stated in this section) patent license to make, have made, use, offer to sell, sell, import, and otherwise transfer the Work, where such license applies only to those patent claims licensable by such Contributor that are necessarily infringed by their Contribution(s) alone or by combination of their Contribution(s) with the Work to which such Contribution(s) was submitted. If You institute patent litigation against any entity (including a cross-claim or counterclaim in a lawsuit) alleging that the Work or a Contribution incorporated within the Work constitutes direct or contributory patent infringement, then any patent licenses granted to You under this License for that Work shall terminate as of the date such litigation is filed.
+
+4. Redistribution. You may reproduce and distribute copies of the Work or Derivative Works thereof in any medium, with or without modifications, and in Source or Object form, provided that You meet the following conditions:
+
+(a) You must give any other recipients of the Work or Derivative Works a copy of this License; and
+
+(b) You must cause any modified files to carry prominent notices stating that You changed the files; and
+
+(c) You must retain, in the Source form of any Derivative Works that You distribute, all copyright, patent, trademark, and attribution notices from the Source form of the Work, excluding those notices that do not pertain to any part of the Derivative Works; and
+
+(d) If the Work includes a "NOTICE" text file as part of its distribution, then any Derivative Works that You distribute must include a readable copy of the attribution notices contained within such NOTICE file, excluding those notices that do not pertain to any part of the Derivative Works, in at least one of the following places: within a NOTICE text file distributed as part of the Derivative Works; within the Source form or documentation, if provided along with the Derivative Works; or, within a display generated by the Derivative Works, if and wherever such third-party notices normally appear. The contents of the NOTICE file are for informational purposes only and do not modify the License. You may add Your own attribution notices within Derivative Works that You distribute, alongside or as an addendum to the NOTICE text from the Work, provided that such additional attribution notices cannot be construed as modifying the License.
+
+You may add Your own copyright statement to Your modifications and may provide additional or different license terms and conditions for use, reproduction, or distribution of Your modifications, or for any such Derivative Works as a whole, provided Your use, reproduction, and distribution of the Work otherwise complies with the conditions stated in this License.
+
+5. Submission of Contributions. Unless You explicitly state otherwise, any Contribution intentionally submitted for inclusion in the Work by You to the Licensor shall be under the terms and conditions of this License, without any additional terms or conditions. Notwithstanding the above, nothing herein shall supersede or modify the terms of any separate license agreement you may have executed with Licensor regarding such Contributions.
+
+6. Trademarks. This License does not grant permission to use the trade names, trademarks, service marks, or product names of the Licensor, except as required for reasonable and customary use in describing the origin of the Work and reproducing the content of the NOTICE file.
+
+7. Disclaimer of Warranty. Unless required by applicable law or agreed to in writing, Licensor provides the Work (and each Contributor provides its Contributions) on an "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied, including, without limitation, any warranties or conditions of TITLE, NON-INFRINGEMENT, MERCHANTABILITY, or FITNESS FOR A PARTICULAR PURPOSE. You are solely responsible for determining the appropriateness of using the Work and assume any risks associated with Your exercise of permissions under this License.
+
+8. Limitation of Liability. In no event and under no legal theory, whether in tort (including negligence), contract, or otherwise, unless required by applicable law (such as deliberate and grossly negligent acts) or agreed to in writing, shall any Contributor be liable to You for damages, including any direct, indirect, special, incidental, or consequential damages of any character arising as a result of this License or out of the use or inability to use the Work (including but not limited to damages for loss of goodwill, work stoppage, computer failure or malfunction, or any and all other commercial damages or losses), even if such Contributor has been advised of the possibility of such damages.
+
+9. Accepting Warranty or Additional Liability. While redistributing the Work or Derivative Works thereof, You may choose to offer, and charge a fee for, acceptance of support, warranty, indemnity, or other liability obligations and/or rights consistent with this License. However, in accepting such obligations, You may act only on Your own behalf and on Your sole responsibility, not on behalf of any other Contributor, and only if You agree to indemnify, defend, and hold each Contributor harmless for any liability incurred by, or claims asserted against, such Contributor by reason of your accepting any such warranty or additional liability.
+
+END OF TERMS AND CONDITIONS"""
+
+private const val MIT_FULL_TEXT = """MIT License
+
+Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the "Software"), to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE."""
+
+private const val CC_BY_4_0_FULL_TEXT = """Creative Commons Attribution 4.0 International (CC BY 4.0)
+https://creativecommons.org/licenses/by/4.0/legalcode
+
+You are free to:
+- Share — copy and redistribute the material in any medium or format for any purpose, even commercially.
+- Adapt — remix, transform, and build upon the material for any purpose, even commercially.
+
+Under the following terms:
+- Attribution — You must give appropriate credit, provide a link to the license, and indicate if changes were made. You may do so in any reasonable manner, but not in any way that suggests the licensor endorses you or your use.
+- No additional restrictions — You may not apply legal terms or technological measures that legally restrict others from doing anything the license permits.
+
+Notices:
+Twemoji vector artwork is licensed under CC-BY 4.0 by Twitter, Inc. and contributors. Twemoji COLR/CPAL font build scripts and packaging by Mozilla are licensed under Apache License 2.0.
+
+Unless otherwise separately undertaken by the Licensor, to the extent possible, the Licensor offers the Licensed Material as-is and as-available, and makes no representations or warranties of any kind concerning the Licensed Material, whether express, implied, statutory, or other."""
+
+private data class OssLibraryItem(
+    val name: String,
+    val version: String,
+    val author: String,
+    val licenseName: String,
+    val licenseUrl: String,
+    val homepage: String,
+    val licenseText: String,
+)
+
+private val OSS_LIBRARIES = listOf(
+    OssLibraryItem(
+        name = "libxposed API & Service",
+        version = "102.0.0",
+        author = "libxposed contributors",
+        licenseName = "Apache License 2.0",
+        licenseUrl = "https://www.apache.org/licenses/LICENSE-2.0",
+        homepage = "https://github.com/libxposed/api",
+        licenseText = APACHE_2_0_FULL_TEXT,
+    ),
+    OssLibraryItem(
+        name = "Miuix KMP (UI, Blur, Glass & Nav)",
+        version = "0.9.5-rc04",
+        author = "yukonga & compose-miuix-ui",
+        licenseName = "Apache License 2.0",
+        licenseUrl = "https://www.apache.org/licenses/LICENSE-2.0",
+        homepage = "https://github.com/compose-miuix-ui/miuix",
+        licenseText = APACHE_2_0_FULL_TEXT,
+    ),
+    OssLibraryItem(
+        name = "AndroidX Jetpack Compose & Material 3",
+        version = "2026.02.01",
+        author = "The Android Open Source Project",
+        licenseName = "Apache License 2.0",
+        licenseUrl = "https://www.apache.org/licenses/LICENSE-2.0",
+        homepage = "https://developer.android.com/jetpack/compose",
+        licenseText = APACHE_2_0_FULL_TEXT,
+    ),
+    OssLibraryItem(
+        name = "Kotlinx Coroutines",
+        version = "1.11.0",
+        author = "JetBrains s.r.o.",
+        licenseName = "Apache License 2.0",
+        licenseUrl = "https://www.apache.org/licenses/LICENSE-2.0",
+        homepage = "https://github.com/Kotlin/kotlinx.coroutines",
+        licenseText = APACHE_2_0_FULL_TEXT,
+    ),
+    OssLibraryItem(
+        name = "Material Kolor (HCT Dynamic Color)",
+        version = "6.1.0",
+        author = "Jordon de Hoog",
+        licenseName = "MIT License",
+        licenseUrl = "https://opensource.org/licenses/MIT",
+        homepage = "https://github.com/jordond/MaterialKolor",
+        licenseText = MIT_FULL_TEXT,
+    ),
+    OssLibraryItem(
+        name = "Twemoji Mozilla Flag Font",
+        version = "0.7.0",
+        author = "Mozilla & Twitter",
+        licenseName = "CC-BY 4.0 / Apache 2.0",
+        licenseUrl = "https://creativecommons.org/licenses/by/4.0/",
+        homepage = "https://github.com/mozilla/twemoji-colr",
+        licenseText = CC_BY_4_0_FULL_TEXT,
+    ),
+)
+
+@Composable
+fun OpenSourceLicensesPage(
+    config: ModuleConfig,
+    controller: AppController,
+    isDark: Boolean,
+    s: Strings,
+    onBack: () -> Unit,
+) {
+    val engine = config.uiEngine
+    var selectedLib by remember { mutableStateOf<OssLibraryItem?>(null) }
+    var showLicenseDialog by remember { mutableStateOf(false) }
+
+    SubpageScaffold(s.aboutLicensesTitle, config, isDark, s, onBack) { cp, listModifier ->
+        LazyColumn(
+            modifier = listModifier,
+            contentPadding = cp,
+            overscrollEffect = null,
+        ) {
+            items(OSS_LIBRARIES, key = { it.name }) { lib ->
+                OssLibraryCard(
+                    engine = engine,
+                    lib = lib,
+                    onClick = {
+                        selectedLib = lib
+                        showLicenseDialog = true
+                    },
+                )
+            }
+            item { Spacer(Modifier.navigationBarsPadding()) }
+        }
+    }
+
+    selectedLib?.let { lib ->
+        if (engine == UiEngine.MIUIX) {
+            WindowDialog(
+                show = showLicenseDialog,
+                title = lib.name,
+                summary = "${s.licenseLabel}${lib.licenseName}",
+                onDismissRequest = { showLicenseDialog = false },
+                onDismissFinished = { selectedLib = null },
+                motion = if (config.liquidGlassEnabled) DialogMotion.Glass else DialogMotion.Default,
+            ) {
+                val dismissState = LocalDismissState.current
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(max = 420.dp),
+                ) {
+                    LazyColumn(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .weight(1f, fill = false)
+                            .scrollEndHaptic()
+                            .overScrollVertical(),
+                        contentPadding = PaddingValues(bottom = 12.dp),
+                        verticalArrangement = Arrangement.spacedBy(12.dp),
+                        overscrollEffect = null,
+                    ) {
+                        item(key = "license_card") {
+                            CompositionLocalProvider(LocalSquircleEnabled provides false) {
+                                Card(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    colors = CardDefaults.defaultColors(
+                                        color = MiuixTheme.colorScheme.surfaceContainerHighest,
+                                    ),
+                                ) {
+                                    Column(modifier = Modifier.padding(16.dp)) {
+                                        Text(
+                                            text = lib.licenseName,
+                                            style = MiuixTheme.textStyles.title4,
+                                            color = MiuixTheme.colorScheme.primary,
+                                            modifier = Modifier.clickable { controller.openUrl(lib.licenseUrl) },
+                                        )
+                                        Spacer(modifier = Modifier.height(8.dp))
+                                        Text(
+                                            text = lib.licenseText,
+                                            style = MiuixTheme.textStyles.body2,
+                                            color = MiuixTheme.colorScheme.onSurfaceContainer,
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    Spacer(modifier = Modifier.height(24.dp))
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        TextButton(
+                            modifier = Modifier.weight(1f),
+                            onClick = { controller.openUrl(lib.homepage) },
+                            text = s.visitHomepage,
+                        )
+                        TextButton(
+                            modifier = Modifier.weight(1f),
+                            onClick = { dismissState?.invoke() ?: run { showLicenseDialog = false } },
+                            text = s.close,
+                            colors = ButtonDefaults.textButtonColorsPrimary(),
+                        )
+                    }
+                }
+            }
+        } else if (showLicenseDialog) {
+            AlertDialog(
+                onDismissRequest = {
+                    showLicenseDialog = false
+                    selectedLib = null
+                },
+                shape = RoundedCornerShape(28.dp),
+                containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                title = {
+                    Column {
+                        M3Text(lib.name, style = MaterialTheme.typography.headlineSmall)
+                        Spacer(Modifier.height(4.dp))
+                        M3Text(
+                            text = "${s.licenseLabel}${lib.licenseName}",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                },
+                text = {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(max = 420.dp),
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .weight(1f, fill = false)
+                                .clip(RoundedCornerShape(16.dp))
+                                .background(MaterialTheme.colorScheme.surfaceContainerHighest)
+                                .verticalScroll(rememberScrollState())
+                                .padding(14.dp),
+                        ) {
+                            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                M3Text(
+                                    text = lib.licenseName,
+                                    style = MaterialTheme.typography.titleSmall,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier.clickable { controller.openUrl(lib.licenseUrl) },
+                                )
+                                M3Text(
+                                    text = lib.licenseText,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                )
+                            }
+                        }
+                        Spacer(Modifier.height(16.dp))
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        ) {
+                            DualActionButton(
+                                engine = engine,
+                                text = s.visitHomepage,
+                                primary = false,
+                                modifier = Modifier.weight(1f),
+                                onClick = { controller.openUrl(lib.homepage) },
+                            )
+                            DualActionButton(
+                                engine = engine,
+                                text = s.close,
+                                primary = true,
+                                modifier = Modifier.weight(1f),
+                                onClick = {
+                                    showLicenseDialog = false
+                                    selectedLib = null
+                                },
+                            )
+                        }
+                    }
+                },
+                confirmButton = {},
+            )
+        }
+    }
+}
+
+@Composable
+private fun OssLibraryCard(
+    engine: UiEngine,
+    lib: OssLibraryItem,
+    onClick: () -> Unit,
+) {
+    if (engine == UiEngine.MIUIX) {
+        Card(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 12.dp)
+                .padding(bottom = 12.dp),
+            onClick = onClick,
+            pressFeedbackType = PressFeedbackType.Sink,
+            showIndication = true,
+        ) {
+            Column(modifier = Modifier.padding(16.dp)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        text = lib.name,
+                        style = MiuixTheme.textStyles.title2,
+                        overflow = TextOverflow.Ellipsis,
+                        maxLines = 1,
+                        modifier = Modifier
+                            .weight(1f)
+                            .padding(end = 8.dp),
+                    )
+                    Text(
+                        text = lib.version,
+                        style = MiuixTheme.textStyles.headline1,
+                        color = MiuixTheme.colorScheme.secondary,
+                    )
+                }
+                Spacer(modifier = Modifier.height(8.dp))
+                Text(
+                    text = lib.author,
+                    style = MiuixTheme.textStyles.body1,
+                    color = MiuixTheme.colorScheme.onSurface,
+                )
+                Spacer(modifier = Modifier.height(12.dp))
+                Card(
+                    colors = CardDefaults.defaultColors(
+                        color = MiuixTheme.colorScheme.primaryContainer.copy(alpha = 0.2f),
+                        contentColor = MiuixTheme.colorScheme.onSurface,
+                    ),
+                ) {
+                    Box(modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)) {
+                        Text(
+                            text = lib.licenseName,
+                            color = MiuixTheme.colorScheme.primary,
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.SemiBold,
+                        )
+                    }
+                }
+            }
+        }
+    } else {
+        M3Card(
+            onClick = onClick,
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp)
+                .padding(bottom = 12.dp),
+            shape = RoundedCornerShape(24.dp),
+            colors = M3CardDefaults.cardColors(
+                containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+            ),
+        ) {
+            Column(modifier = Modifier.padding(16.dp)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    M3Text(
+                        text = lib.name,
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier
+                            .weight(1f)
+                            .padding(end = 8.dp),
+                    )
+                    M3Text(
+                        text = lib.version,
+                        style = MaterialTheme.typography.labelLarge,
+                        color = MaterialTheme.colorScheme.secondary,
+                    )
+                }
+                Spacer(Modifier.height(6.dp))
+                M3Text(
+                    text = lib.author,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Spacer(Modifier.height(10.dp))
+                DualBadge(
+                    engine = engine,
+                    text = lib.licenseName,
+                    containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.65f),
+                    contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                )
+            }
+        }
+    }
+}

@@ -1,0 +1,165 @@
+package io.github.shintokosei.opusetta
+
+import io.github.shintokosei.opusetta.data.ConfigCodec
+import io.github.shintokosei.opusetta.model.AppOverride
+import io.github.shintokosei.opusetta.model.BuildFingerprint
+import io.github.shintokosei.opusetta.model.HookFeatures
+import io.github.shintokosei.opusetta.model.ModuleConfig
+import io.github.shintokosei.opusetta.model.PreLaunchGuardConfig
+import io.github.shintokosei.opusetta.model.RegionPreset
+import io.github.shintokosei.opusetta.model.ThemeMode
+import io.github.shintokosei.opusetta.model.UiEngine
+import io.github.shintokosei.opusetta.model.UiLanguage
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class ConfigCodecTest {
+    @Test
+    fun roundTripPreservesCustomRegionsDevicesAndPerAppOverrides() {
+        val customRegion = RegionPreset(
+            id = "custom_ch",
+            labelZh = "瑞士 · 苏黎世",
+            labelEn = "Switzerland · Zurich",
+            iso = "ch",
+            locale = "de_CH",
+            timezone = "Europe/Zurich",
+            carrier = "Swisscom",
+            mccMnc = "22801",
+            city = "Zurich",
+            lat = 47.3769,
+            lon = 8.5417,
+            custom = true,
+        )
+        val customDevice = BuildFingerprint(
+            id = "dev_p9",
+            displayName = "Pixel 9",
+            brand = "google",
+            manufacturer = "Google",
+            model = "Pixel 9",
+            device = "tokay",
+            product = "tokay",
+            custom = true,
+        )
+        val cfg = ModuleConfig(
+            masterEnabled = true,
+            activeRegionId = "jp_tyo",
+            ipAutoLink = true,
+            activeDeviceId = customDevice.id,
+            customAndroidIdSeed = "seed-123",
+            features = HookFeatures(wifiSanitize = false, gpsDrift = true),
+            guard = PreLaunchGuardConfig(
+                enabled = true,
+                checkSystemSignals = true,
+                strictRawSystem = true,
+                checkExitIp = true,
+                blockRiskyIp = true,
+                blockMismatchIp = true,
+                blockedCountries = listOf("CN", "HK", "MO", "RU"),
+            ),
+            customRegions = listOf(customRegion),
+            regionOverrides = mapOf(
+                "us_ny" to RegionPreset(
+                    id = "us_ny",
+                    labelZh = "美国 · 纽约自定义",
+                    labelEn = "US · NY Custom",
+                    iso = "us",
+                    locale = "en_US",
+                    timezone = "America/New_York",
+                    carrier = "Verizon",
+                    mccMnc = "311480",
+                    city = "New York",
+                    lat = 40.75,
+                    lon = -73.99,
+                    custom = false,
+                ),
+            ),
+            pinnedRegionIds = listOf("jp_tyo", "us_ny"),
+            customDevices = listOf(customDevice),
+            appOverrides = mapOf(
+                "com.example.target" to AppOverride(
+                    packageName = "com.example.target",
+                    enabled = true,
+                    inheritGlobal = false,
+                    regionId = customRegion.id,
+                    deviceId = "pixel8",
+                    features = HookFeatures(telephony = true, location = false),
+                    guard = PreLaunchGuardConfig(enabled = true, strictRawSystem = false, checkExitIp = true, blockedCountries = listOf("CN")),
+                ),
+                "com.example.target.companion" to AppOverride(
+                    packageName = "com.example.target.companion",
+                    enabled = true,
+                    inheritGlobal = true,
+                ),
+                "com.example.paused" to AppOverride(
+                    packageName = "com.example.paused",
+                    enabled = false,
+                    inheritGlobal = true,
+                ),
+            ),
+            uiEngine = UiEngine.M3E,
+            glassBlurEnabled = false,
+            monetEnabled = false,
+            seedColorIndex = 1,
+            themeMode = ThemeMode.DARK,
+            language = UiLanguage.EN,
+        )
+
+        val encoded = ConfigCodec.encode(cfg, pretty = true)
+        val decoded = ConfigCodec.decode(encoded)
+        assertNotNull(decoded)
+        assertEquals(cfg, decoded)
+
+        val targetAppEff = decoded!!.effectiveFor("com.example.target")
+        assertTrue(targetAppEff.enabled)
+        assertEquals("ch", targetAppEff.region.iso)
+        assertEquals("Pixel 8", targetAppEff.device.model)
+        assertFalse(targetAppEff.features.location)
+        assertEquals(setOf("CN"), targetAppEff.guard.normalizedBlockedCountries)
+        assertFalse(targetAppEff.guard.strictRawSystem)
+
+        val duetEff = decoded.effectiveFor("com.example.target.companion")
+        assertTrue(duetEff.enabled)
+        assertEquals("jp", duetEff.region.iso)
+        assertTrue(duetEff.guard.strictRawSystem)
+        assertEquals(setOf("CN", "HK", "MO", "RU"), duetEff.guard.normalizedBlockedCountries)
+
+        val pausedEff = decoded.effectiveFor("com.example.paused")
+        assertFalse(pausedEff.enabled)
+
+        val otherEff = decoded.effectiveFor("com.other.app")
+        assertTrue(otherEff.enabled)
+        assertEquals("jp", otherEff.region.iso)
+        assertEquals("Pixel 9", otherEff.device.model)
+        assertFalse(otherEff.features.wifiSanitize)
+
+        // Verify pinned sorting and built-in preset override
+        assertEquals("jp_tyo", decoded.sortedRegions[0].id)
+        assertEquals("us_ny", decoded.sortedRegions[1].id)
+        assertTrue(decoded.isRegionModified("us_ny"))
+        assertEquals("Verizon", decoded.findRegion("us_ny").carrier)
+        assertFalse(decoded.glassBlurEnabled)
+    }
+
+    @Test
+    fun legacyV1JsonWithoutGuardFallsBackToDefaults() {
+        val legacyJson = """{"schemaVersion":1,"masterEnabled":true,"activeRegionId":"us_ny"}"""
+        val decoded = ConfigCodec.decode(legacyJson)
+        assertNotNull(decoded)
+        assertTrue(decoded!!.guard.enabled)
+        assertTrue(decoded.guard.checkSystemSignals)
+        assertFalse(decoded.guard.strictRawSystem)
+        assertTrue(decoded.guard.checkExitIp)
+        assertEquals(setOf("CN", "HK", "MO"), decoded.guard.normalizedBlockedCountries)
+    }
+
+    @Test
+    fun invalidJsonReturnsNull() {
+        assertNull(ConfigCodec.decode(null))
+        assertNull(ConfigCodec.decode("not json"))
+        assertNull(ConfigCodec.decode("""{"schemaVersion": 999}"""))
+    }
+}

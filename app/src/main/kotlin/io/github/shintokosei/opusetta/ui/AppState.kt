@@ -1,0 +1,451 @@
+package io.github.shintokosei.opusetta.ui
+
+import android.content.ComponentName
+import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.net.Uri
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Stable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import io.github.libxposed.service.HotReloadResult
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import io.github.shintokosei.opusetta.data.AppLogger
+import io.github.shintokosei.opusetta.data.ConfigRepository
+import io.github.shintokosei.opusetta.data.HookState
+import io.github.shintokosei.opusetta.data.HookStatus
+import io.github.shintokosei.opusetta.data.InstalledAppItem
+import io.github.shintokosei.opusetta.data.InstalledAppsLoader
+import io.github.shintokosei.opusetta.data.IpAudit
+import io.github.shintokosei.opusetta.data.IpAuditReport
+import io.github.shintokosei.opusetta.data.IpGeo
+import io.github.shintokosei.opusetta.data.MapProvider
+import io.github.shintokosei.opusetta.data.RunningTargetInfo
+import io.github.shintokosei.opusetta.model.AppOverride
+import io.github.shintokosei.opusetta.model.BuildFingerprint
+import io.github.shintokosei.opusetta.model.HookFeatures
+import io.github.shintokosei.opusetta.model.Identifiers
+import io.github.shintokosei.opusetta.model.ModuleConfig
+import io.github.shintokosei.opusetta.model.PreLaunchGuardConfig
+import io.github.shintokosei.opusetta.model.PredictiveBackStyle
+import io.github.shintokosei.opusetta.model.RegionPreset
+import io.github.shintokosei.opusetta.model.ThemeMode
+import io.github.shintokosei.opusetta.model.UiEngine
+import io.github.shintokosei.opusetta.model.UiLanguage
+
+enum class SettingsPage { MAIN, GUARD, HOOKS, IDENTITY, THEME, ABOUT }
+
+@Stable
+class AppController(
+    private val context: Context,
+    private val scope: CoroutineScope,
+    val onToast: (String) -> Unit,
+) {
+    var ipResult by mutableStateOf(IpGeo.last)
+        private set
+    var ipBusy by mutableStateOf(false)
+        private set
+    var ipError by mutableStateOf<String?>(null)
+        private set
+
+    var ipAuditReport by mutableStateOf<IpAuditReport?>(null)
+        private set
+    var ipAuditBusy by mutableStateOf(false)
+        private set
+
+    var installedApps by mutableStateOf<List<InstalledAppItem>>(emptyList())
+        private set
+    var appsLoading by mutableStateOf(false)
+        private set
+
+    // Active modal states
+    var showRegionPickerSheet by mutableStateOf(false)
+    var showIpAuditSheet by mutableStateOf(false)
+    var editingRegion by mutableStateOf<RegionPreset?>(null)
+    var showRegionDialog by mutableStateOf(false)
+
+    var editingDevice by mutableStateOf<BuildFingerprint?>(null)
+    var showDeviceDialog by mutableStateOf(false)
+
+    var editingAppPackage by mutableStateOf<InstalledAppItem?>(null)
+    var showAppOverrideDialog by mutableStateOf(false)
+
+    var showSeedDialog by mutableStateOf(false)
+    var showWifiPreviewDialog by mutableStateOf(false)
+    var showGuardCountriesDialog by mutableStateOf(false)
+    var showResetConfirm by mutableStateOf(false)
+    var showDisableMasterConfirm by mutableStateOf(false)
+    var showLicensesDialog by mutableStateOf(false)
+    var showUpdateSheet by mutableStateOf(false)
+    var requestedTabIndex by mutableStateOf<Int?>(null)
+    var mapProvider by mutableStateOf(MapProvider.OSM)
+    var targetsSearchVisible by mutableStateOf(false)
+    var targetsShowSystem by mutableStateOf(false)
+    private var autoScopeRequested = false
+    var launcherIconHidden by mutableStateOf(isLauncherAliasDisabled(context))
+        private set
+
+    private fun isLauncherAliasDisabled(ctx: Context): Boolean = runCatching {
+        val cn = ComponentName(ctx, "io.github.shintokosei.opusetta.MainActivityLauncher")
+        ctx.packageManager.getComponentEnabledSetting(cn) == PackageManager.COMPONENT_ENABLED_STATE_DISABLED
+    }.getOrDefault(false)
+
+    fun toggleLauncherIconHidden(hide: Boolean) {
+        val s = Strings.of(ConfigRepository.config.value.language)
+        val ok = runCatching {
+            val cn = ComponentName(context, "io.github.shintokosei.opusetta.MainActivityLauncher")
+            val newState = if (hide) {
+                PackageManager.COMPONENT_ENABLED_STATE_DISABLED
+            } else {
+                PackageManager.COMPONENT_ENABLED_STATE_ENABLED
+            }
+            context.packageManager.setComponentEnabledSetting(cn, newState, PackageManager.DONT_KILL_APP)
+            true
+        }.getOrDefault(false)
+        if (ok) {
+            launcherIconHidden = hide
+            onToast(if (hide) s.hideLauncherEnabledMsg else s.hideLauncherDisabledMsg)
+        }
+    }
+
+    fun regenerateAndroidId() {
+        val nextSeed = Identifiers.generateRandomSeed("aid")
+        updateConfig { it.copy(customAndroidIdSeed = nextSeed) }
+        val newId = Identifiers.deriveAndroidId(nextSeed)
+        val s = Strings.of(ConfigRepository.config.value.language)
+        onToast(s.androidIdRegeneratedMsg(newId))
+    }
+
+    fun regenerateWifiSeed() {
+        val nextSeed = Identifiers.generateRandomSeed("wifi")
+        updateConfig { it.copy(wifiSeed = nextSeed) }
+        val cfg = ConfigRepository.config.value
+        val region = cfg.findRegion(cfg.activeRegionId)
+        val firstSsid = Identifiers.generateNearbyWifi(region.iso, region.city, nextSeed, 1).firstOrNull()?.ssid ?: "Wi-Fi"
+        val s = Strings.of(cfg.language)
+        onToast(s.wifiRegeneratedMsg(firstSsid))
+    }
+
+    fun applyPickedLocation(wgsLat: Double, wgsLon: Double, cityLabel: String? = null) {
+        val cfg = ConfigRepository.config.value
+        val cur = cfg.findRegion(cfg.activeRegionId)
+        val updated = cur.copy(
+            lat = wgsLat,
+            lon = wgsLon,
+            city = cityLabel?.takeIf { it.isNotBlank() } ?: cur.city,
+        )
+        saveRegionPreset(updated)
+        val s = Strings.of(cfg.language)
+        onToast(s.mapAppliedMsg(wgsLat, wgsLon))
+    }
+
+    fun refreshIpIfStale() {
+        val fresh = IpGeo.last != null && (System.currentTimeMillis() - IpGeo.lastAt) < 60_000L
+        if (fresh) {
+            ipResult = IpGeo.last
+        } else {
+            refreshIp()
+        }
+    }
+
+    fun refreshIp() {
+        if (ipBusy) return
+        ipBusy = true
+        ipError = null
+        scope.launch {
+            val res = withContext(Dispatchers.IO) {
+                IpGeo.query { partial ->
+                    scope.launch(Dispatchers.Main) { ipResult = partial }
+                }
+            }
+            ipResult = res
+            ipBusy = false
+            if (res == null) {
+                ipError = IpGeo.lastError ?: "Unknown error"
+            } else {
+                val cfg = ConfigRepository.config.value
+                if (cfg.ipAutoLink) {
+                    val matched = cfg.findRegionByIso(res.country)
+                    if (matched != null && matched.id != cfg.activeRegionId) {
+                        selectRegion(matched.id)
+                    }
+                }
+            }
+        }
+    }
+
+    fun loadInstalledApps(force: Boolean = false) {
+        if (appsLoading || (!force && installedApps.isNotEmpty())) return
+        appsLoading = true
+        scope.launch {
+            val list = withContext(Dispatchers.IO) { InstalledAppsLoader.load(context) }
+            installedApps = list
+            appsLoading = false
+        }
+    }
+
+    fun updateConfig(transform: (ModuleConfig) -> ModuleConfig) {
+        ConfigRepository.update(context, transform)
+    }
+
+    fun selectRegion(regionId: String) {
+        updateConfig { it.copy(activeRegionId = regionId) }
+    }
+
+    fun saveRegionPreset(preset: RegionPreset) {
+        updateConfig { cfg ->
+            if (cfg.isBuiltInRegion(preset.id)) {
+                val nextOverrides = cfg.regionOverrides.toMutableMap()
+                val def = cfg.builtInDefault(preset.id)
+                val clean = preset.copy(custom = false)
+                if (def != null && clean == def) {
+                    nextOverrides.remove(preset.id)
+                } else {
+                    nextOverrides[preset.id] = clean
+                }
+                cfg.copy(regionOverrides = nextOverrides)
+            } else {
+                val filtered = cfg.customRegions.filterNot { it.id == preset.id }
+                cfg.copy(
+                    customRegions = filtered + preset.copy(custom = true),
+                    activeRegionId = preset.id,
+                )
+            }
+        }
+        val s = Strings.of(ConfigRepository.config.value.language)
+        onToast(s.syncedMsg)
+    }
+
+    fun restoreBuiltInRegion(id: String) {
+        updateConfig { cfg ->
+            if (id !in cfg.regionOverrides) cfg
+            else cfg.copy(regionOverrides = cfg.regionOverrides - id)
+        }
+        val s = Strings.of(ConfigRepository.config.value.language)
+        onToast(s.restoredPresetMsg)
+    }
+
+    fun togglePinRegion(id: String) {
+        updateConfig { cfg ->
+            val next = if (id in cfg.pinnedRegionIds) {
+                cfg.pinnedRegionIds - id
+            } else {
+                listOf(id) + cfg.pinnedRegionIds
+            }
+            cfg.copy(pinnedRegionIds = next)
+        }
+    }
+
+    fun deleteCustomRegion(id: String) {
+        updateConfig { cfg ->
+            val nextCustom = cfg.customRegions.filterNot { it.id == id }
+            val nextPinned = cfg.pinnedRegionIds.filterNot { it == id }
+            val nextActive = if (cfg.activeRegionId == id) ModuleConfig().activeRegionId else cfg.activeRegionId
+            cfg.copy(customRegions = nextCustom, pinnedRegionIds = nextPinned, activeRegionId = nextActive)
+        }
+    }
+
+    fun saveCustomDevice(device: BuildFingerprint) {
+        updateConfig { cfg ->
+            val filtered = cfg.customDevices.filterNot { it.id == device.id }
+            cfg.copy(
+                customDevices = filtered + device.copy(custom = true),
+                activeDeviceId = device.id,
+            )
+        }
+        val s = Strings.of(ConfigRepository.config.value.language)
+        onToast(s.syncedMsg)
+    }
+
+    fun deleteCustomDevice(id: String) {
+        updateConfig { cfg ->
+            val nextCustom = cfg.customDevices.filterNot { it.id == id }
+            val nextActive = if (cfg.activeDeviceId == id) "" else cfg.activeDeviceId
+            cfg.copy(customDevices = nextCustom, activeDeviceId = nextActive)
+        }
+    }
+
+    fun saveAppOverride(override: AppOverride?) {
+        val pkg = editingAppPackage?.packageName ?: return
+        updateConfig { cfg ->
+            val map = cfg.appOverrides.toMutableMap()
+            if (override == null) map.remove(pkg) else map[pkg] = override
+            cfg.copy(appOverrides = map)
+        }
+        val s = Strings.of(ConfigRepository.config.value.language)
+        onToast(s.syncedMsg)
+    }
+
+    fun setMasterEnabled(enabled: Boolean) = updateConfig { it.copy(masterEnabled = enabled) }
+    fun requestMasterToggle(enabled: Boolean) {
+        if (enabled) {
+            setMasterEnabled(true)
+        } else {
+            showDisableMasterConfirm = true
+        }
+    }
+    fun setIpAutoLink(enabled: Boolean) {
+        updateConfig { it.copy(ipAutoLink = enabled) }
+        if (enabled) refreshIp()
+    }
+
+    fun updateFeatures(transform: (HookFeatures) -> HookFeatures) =
+        updateConfig { it.copy(features = transform(it.features)) }
+
+    fun updateGuard(transform: (PreLaunchGuardConfig) -> PreLaunchGuardConfig) =
+        updateConfig { it.copy(guard = transform(it.guard)) }
+
+    fun setActiveDevice(deviceId: String) = updateConfig { it.copy(activeDeviceId = deviceId) }
+    fun setCustomAndroidIdSeed(seed: String) = updateConfig { it.copy(customAndroidIdSeed = seed.trim()) }
+    fun setUiEngine(engine: UiEngine) = updateConfig { it.copy(uiEngine = engine) }
+    fun setLiquidGlassEnabled(enabled: Boolean) = updateConfig { it.copy(liquidGlassEnabled = enabled) }
+    fun setGlassBlurEnabled(enabled: Boolean) = updateConfig { it.copy(glassBlurEnabled = enabled) }
+    fun setShowNavBadge(enabled: Boolean) = updateConfig { it.copy(showNavBadge = enabled) }
+    fun setThemeMode(mode: ThemeMode) = updateConfig { it.copy(themeMode = mode) }
+    fun setMonetEnabled(enabled: Boolean) = updateConfig { it.copy(monetEnabled = enabled) }
+    fun setSeedColorIndex(idx: Int) = updateConfig { it.copy(seedColorIndex = idx) }
+    fun setPaletteStyleIndex(idx: Int) = updateConfig { it.copy(paletteStyleIndex = idx) }
+    fun setColorSpecIndex(idx: Int) = updateConfig { it.copy(colorSpecIndex = idx) }
+    fun setPredictiveBackStyle(style: PredictiveBackStyle) = updateConfig { it.copy(predictiveBackStyle = style) }
+    fun setEnableFileLogging(enabled: Boolean) {
+        updateConfig { it.copy(enableFileLogging = enabled) }
+        AppLogger.append(context, enabled, "Settings", "File logging enabled")
+    }
+    fun setLanguage(lang: UiLanguage) = updateConfig { it.copy(language = lang) }
+
+    fun hotReloadTarget(info: RunningTargetInfo) {
+        val s = Strings.of(ConfigRepository.config.value.language)
+        HookStatus.hotReloadTarget(info) { status, msg ->
+            scope.launch(Dispatchers.Main) {
+                onToast(
+                    if (status == HotReloadResult.Status.SUCCEEDED) {
+                        s.hotReloadSuccessMsg
+                    } else {
+                        s.hotReloadFailMsg(msg ?: status.name)
+                    },
+                )
+            }
+        }
+    }
+
+    fun hotReloadAll() {
+        val s = Strings.of(ConfigRepository.config.value.language)
+        HookStatus.hotReloadAllTargets { ok, fail, lastMsg ->
+            scope.launch(Dispatchers.Main) {
+                if (ok == 0 && fail == 0) {
+                    onToast(s.statusScopeCount(HookStatus.state.value.scope.size, 0))
+                } else if (fail > 0 && ok == 0) {
+                    onToast(s.hotReloadFailMsg(lastMsg))
+                } else {
+                    onToast(s.hotReloadSummaryMsg(ok, fail))
+                }
+            }
+        }
+    }
+
+    fun launchApp(packageName: String) {
+        val s = Strings.of(ConfigRepository.config.value.language)
+        val ok = runCatching {
+            val intent = context.packageManager.getLaunchIntentForPackage(packageName) ?: return@runCatching false
+            intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            context.startActivity(intent)
+            true
+        }.getOrDefault(false)
+        if (!ok) onToast(s.launchAppFailedMsg)
+    }
+
+    fun runIpAudit(config: ModuleConfig, hookState: HookState) {
+        if (ipAuditBusy) return
+        ipAuditBusy = true
+        val isEn = config.language == UiLanguage.EN
+        scope.launch {
+            val report = withContext(Dispatchers.IO) {
+                IpAudit.run(context, config, hookState, isEn)
+            }
+            ipAuditReport = report
+            ipAuditBusy = false
+        }
+    }
+
+    fun openUrl(url: String) {
+        val s = Strings.of(ConfigRepository.config.value.language)
+        val ok = runCatching {
+            val intent = Intent(Intent.ACTION_VIEW, Uri.parse(url)).apply {
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+            context.startActivity(intent)
+            true
+        }.getOrDefault(false)
+        if (!ok) onToast(s.ipAuditOpenBrowserFail)
+    }
+
+    fun ensureTargetAppFamilyScoped(hookState: HookState) {
+        if (autoScopeRequested || !hookState.isActive || !hookState.settled) return
+        val missing = ModuleConfig.RECOMMENDED_PACKAGES.filter { pkg ->
+            pkg !in hookState.scope && runCatching {
+                context.packageManager.getPackageInfo(pkg, 0)
+                true
+            }.getOrDefault(false)
+        }
+        autoScopeRequested = true
+        if (missing.isEmpty()) return
+        val s = Strings.of(ConfigRepository.config.value.language)
+        HookStatus.requestScopeList(missing) { ok, _ ->
+            if (ok) {
+                scope.launch(Dispatchers.Main) { onToast(s.autoScopeTargetAppMsg) }
+            }
+        }
+    }
+
+    fun requestScopeIfNeeded(packageName: String, currentlyScoped: Boolean) {
+        if (currentlyScoped) return
+        toggleScope(packageName, currentlyScoped = false)
+    }
+
+    fun toggleScope(packageName: String, currentlyScoped: Boolean) {
+        val s = Strings.of(ConfigRepository.config.value.language)
+        if (!HookStatus.state.value.serviceBound) {
+            onToast(s.scopeRequiresLsp)
+            return
+        }
+        if (currentlyScoped) {
+            HookStatus.removeScope(packageName) { ok, err ->
+                scope.launch(Dispatchers.Main) {
+                    onToast(if (ok) s.scopeApprovedMsg else (err ?: "Failed"))
+                }
+            }
+        } else {
+            HookStatus.requestScope(packageName) { ok, err ->
+                scope.launch(Dispatchers.Main) {
+                    onToast(if (ok) s.scopeApprovedMsg else (err ?: "Failed"))
+                }
+            }
+        }
+    }
+
+    fun importConfig(raw: String) {
+        val s = Strings.of(ConfigRepository.config.value.language)
+        val res = ConfigRepository.importJson(context, raw)
+        onToast(if (res.isSuccess) s.importedMsg else s.importFailedMsg)
+    }
+
+    fun resetConfig() {
+        val s = Strings.of(ConfigRepository.config.value.language)
+        ConfigRepository.reset(context)
+        onToast(s.resetDoneMsg)
+    }
+}
+
+@Composable
+fun rememberAppController(onToast: (String) -> Unit): AppController {
+    val ctx = androidx.compose.ui.platform.LocalContext.current.applicationContext
+    val scope = rememberCoroutineScope()
+    return remember(ctx) { AppController(ctx, scope, onToast) }
+}
