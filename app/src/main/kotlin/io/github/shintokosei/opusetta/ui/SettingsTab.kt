@@ -50,6 +50,7 @@ import androidx.compose.material.icons.rounded.Link
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card as M3Card
 import androidx.compose.material3.CardDefaults as M3CardDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon as M3Icon
 import androidx.compose.material3.IconButton as M3IconButton
@@ -60,6 +61,7 @@ import androidx.compose.material3.TopAppBar as M3TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -81,6 +83,7 @@ import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -88,6 +91,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.shintokosei.opusetta.BuildConfig
 import io.github.shintokosei.opusetta.R
+import io.github.shintokosei.opusetta.data.UpdateCheckResult
+import io.github.shintokosei.opusetta.model.BuildFingerprint
 import io.github.shintokosei.opusetta.model.Identifiers
 import io.github.shintokosei.opusetta.model.ModuleConfig
 import io.github.shintokosei.opusetta.model.PredictiveBackStyle
@@ -132,6 +137,7 @@ import top.yukonga.miuix.kmp.utils.PressFeedbackType
 import top.yukonga.miuix.kmp.utils.overScrollVertical
 import top.yukonga.miuix.kmp.utils.scrollEndHaptic
 import top.yukonga.miuix.kmp.window.WindowDialog
+import kotlin.math.abs
 
 @Composable
 fun SettingsTab(
@@ -249,10 +255,16 @@ fun SettingsTab(
         item(key = "sec_other") {
             DualSectionTitle(engine = engine, text = s.sectionOther)
             DualGroupCard(engine = engine) {
+                val upd = controller.updateResult
+                val verSummary = if (upd is UpdateCheckResult.Available) {
+                    "v${BuildConfig.VERSION_NAME} · ${s.updateAvailableSummary(upd.latestTag)}"
+                } else {
+                    "v${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})"
+                }
                 DualArrowRow(
                     engine = engine,
                     title = s.aboutTitle,
-                    summary = "v${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})",
+                    summary = verSummary,
                     onClick = { onPushRoute(AppRoute.About) },
                 )
             }
@@ -532,20 +544,22 @@ fun SettingsHooksPage(
                         exit = shrinkVertically(animationSpec = spring(stiffness = Spring.StiffnessMediumLow)) + fadeOut(),
                     ) {
                         Column {
-                            DualDropdownRow(
+                            DualSegmentedSliderRow(
                                 engine = engine,
                                 title = s.hookDriftIntervalTitle,
-                                items = driftSecOptions.map { "${it}s" },
-                                selectedIndex = driftSecOptions.indexOf(features.gpsDriftSeconds).coerceAtLeast(2),
+                                options = driftSecOptions.map { "${it}s" },
+                                selectedIndex = nearestOptionIndex(driftSecOptions, features.gpsDriftSeconds),
+                                enabled = config.masterEnabled,
                                 onSelectedIndexChange = { idx ->
                                     controller.updateFeatures { it.copy(gpsDriftSeconds = driftSecOptions[idx]) }
                                 },
                             )
-                            DualDropdownRow(
+                            DualSegmentedSliderRow(
                                 engine = engine,
                                 title = s.hookDriftRadiusTitle,
-                                items = driftMeterOptions.map { "±${it}m" },
-                                selectedIndex = driftMeterOptions.indexOf(features.gpsDriftMeters).coerceAtLeast(1),
+                                options = driftMeterOptions.map { "±${it}m" },
+                                selectedIndex = nearestOptionIndex(driftMeterOptions, features.gpsDriftMeters),
+                                enabled = config.masterEnabled,
                                 onSelectedIndexChange = { idx ->
                                     controller.updateFeatures { it.copy(gpsDriftMeters = driftMeterOptions[idx]) }
                                 },
@@ -580,11 +594,12 @@ fun SettingsHooksPage(
                                 exit = shrinkVertically(animationSpec = spring(stiffness = Spring.StiffnessMediumLow)) + fadeOut(),
                             ) {
                                 Column {
-                                    DualDropdownRow(
+                                    DualSegmentedSliderRow(
                                         engine = engine,
                                         title = s.nearbyWifiCountTitle,
-                                        items = wifiCountOptions.map { "$it APs" },
-                                        selectedIndex = wifiCountOptions.indexOf(features.nearbyWifiCount).coerceAtLeast(3),
+                                        options = wifiCountOptions.map { "$it APs" },
+                                        selectedIndex = nearestOptionIndex(wifiCountOptions, features.nearbyWifiCount),
+                                        enabled = config.masterEnabled,
                                         onSelectedIndexChange = { idx ->
                                             controller.updateFeatures { it.copy(nearbyWifiCount = wifiCountOptions[idx]) }
                                         },
@@ -670,6 +685,13 @@ fun SettingsIdentityPage(
                                     controller.setActiveDevice(nextId)
                                 },
                             )
+                            DeviceModelPreviewPanel(
+                                engine = engine,
+                                device = effective.device,
+                                isAutoMatched = config.activeDeviceId.isBlank(),
+                                activeRegionLabel = effective.region.displayLabel(s.isEn),
+                                s = s,
+                            )
                             DualArrowRow(
                                 engine = engine,
                                 title = s.customDeviceAdd,
@@ -698,24 +720,171 @@ fun SettingsIdentityPage(
                         enter = expandVertically(animationSpec = spring(stiffness = Spring.StiffnessMediumLow)) + fadeIn(),
                         exit = shrinkVertically(animationSpec = spring(stiffness = Spring.StiffnessMediumLow)) + fadeOut(),
                     ) {
-                        Column {
-                            DualArrowRow(
-                                engine = engine,
-                                title = s.androidIdSeedTitle,
-                                summary = config.customAndroidIdSeed.ifBlank { s.androidIdSeedAuto },
-                                onClick = { controller.showSeedDialog = true },
-                            )
-                            DualArrowRow(
-                                engine = engine,
-                                title = s.androidIdRegenerateTitle,
-                                summary = Identifiers.deriveAndroidId(effective.androidIdSeed),
-                                onClick = { controller.regenerateAndroidId() },
-                            )
-                        }
+                        val seedLabel = config.customAndroidIdSeed.ifBlank { s.androidIdSeedAuto }
+                        val derivedId = Identifiers.deriveAndroidId(effective.androidIdSeed)
+                        DualArrowRow(
+                            engine = engine,
+                            title = s.androidIdSeedTitle,
+                            summary = "$seedLabel · $derivedId",
+                            onClick = { controller.showSeedDialog = true },
+                        )
                     }
                 }
             }
         }
+    }
+}
+
+private fun nearestOptionIndex(options: List<Int>, value: Int): Int {
+    if (options.isEmpty()) return 0
+    val exact = options.indexOf(value)
+    if (exact >= 0) return exact
+    return options.indices.minByOrNull { abs(options[it] - value) } ?: 0
+}
+
+@Composable
+private fun DeviceModelPreviewPanel(
+    engine: UiEngine,
+    device: BuildFingerprint,
+    isAutoMatched: Boolean,
+    activeRegionLabel: String,
+    s: Strings,
+) {
+    val containerBg = if (engine == UiEngine.MIUIX) {
+        MiuixTheme.colorScheme.surfaceContainerHigh
+    } else {
+        MaterialTheme.colorScheme.surfaceContainerHighest
+    }
+    val primaryColor = if (engine == UiEngine.MIUIX) {
+        MiuixTheme.colorScheme.primary
+    } else {
+        MaterialTheme.colorScheme.primary
+    }
+    val secondaryColor = if (engine == UiEngine.MIUIX) {
+        MiuixTheme.colorScheme.onSurfaceVariantSummary
+    } else {
+        MaterialTheme.colorScheme.onSurfaceVariant
+    }
+    val primaryTextColor = if (engine == UiEngine.MIUIX) {
+        MiuixTheme.colorScheme.onBackground
+    } else {
+        MaterialTheme.colorScheme.onSurface
+    }
+    val badgeBg = if (engine == UiEngine.MIUIX) {
+        MiuixTheme.colorScheme.primaryContainer
+    } else {
+        MaterialTheme.colorScheme.primaryContainer
+    }
+    val badgeFg = if (engine == UiEngine.MIUIX) {
+        MiuixTheme.colorScheme.onPrimaryContainer
+    } else {
+        MaterialTheme.colorScheme.onPrimaryContainer
+    }
+
+    val modeTag = when {
+        isAutoMatched -> "${s.deviceAutoMatch} · $activeRegionLabel"
+        device.custom -> s.customTag
+        else -> device.displayName
+    }
+
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 6.dp)
+            .clip(RoundedCornerShape(14.dp))
+            .background(containerBg)
+            .padding(horizontal = 12.dp, vertical = 10.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            if (engine == UiEngine.MIUIX) {
+                Text(
+                    text = s.devicePreviewTitle,
+                    style = MiuixTheme.textStyles.footnote1,
+                    fontWeight = FontWeight.SemiBold,
+                    color = primaryColor,
+                )
+            } else {
+                M3Text(
+                    text = s.devicePreviewTitle,
+                    style = MaterialTheme.typography.labelMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    color = primaryColor,
+                )
+            }
+            DualBadge(
+                engine = engine,
+                text = modeTag,
+                containerColor = badgeBg,
+                contentColor = badgeFg,
+            )
+        }
+
+        if (isAutoMatched || device.custom) {
+            if (engine == UiEngine.MIUIX) {
+                Text(
+                    text = device.displayName,
+                    style = MiuixTheme.textStyles.body2,
+                    fontWeight = FontWeight.SemiBold,
+                    color = primaryTextColor,
+                )
+            } else {
+                M3Text(
+                    text = device.displayName,
+                    style = MaterialTheme.typography.bodyMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    color = primaryTextColor,
+                )
+            }
+        }
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            DeviceParamCell("Build.BRAND", device.brand, secondaryColor, primaryTextColor, Modifier.weight(1f))
+            DeviceParamCell("Build.MANUFACTURER", device.manufacturer, secondaryColor, primaryTextColor, Modifier.weight(1f))
+        }
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            DeviceParamCell("Build.MODEL", device.model, secondaryColor, primaryTextColor, Modifier.weight(1f))
+            DeviceParamCell("Build.DEVICE", device.device, secondaryColor, primaryTextColor, Modifier.weight(1f))
+        }
+        DeviceParamCell("Build.PRODUCT", device.product, secondaryColor, primaryTextColor, Modifier.fillMaxWidth())
+    }
+}
+
+@Composable
+private fun DeviceParamCell(
+    label: String,
+    value: String,
+    labelColor: Color,
+    valueColor: Color,
+    modifier: Modifier = Modifier,
+) {
+    Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(1.dp)) {
+        M3Text(
+            text = label,
+            fontSize = 11.sp,
+            color = labelColor,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+        M3Text(
+            text = value,
+            fontSize = 13.sp,
+            fontWeight = FontWeight.Medium,
+            fontFamily = FontFamily.Monospace,
+            color = valueColor,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
     }
 }
 
@@ -1080,11 +1249,24 @@ fun SettingsAboutPage(
                                     summary = s.aboutLicensesSummary,
                                     onClick = onOpenLicenses,
                                 )
+                                val updateSummary = when {
+                                    controller.updateChecking -> s.updateChecking
+                                    controller.updateResult is UpdateCheckResult.Available ->
+                                        s.updateAvailableSummary((controller.updateResult as UpdateCheckResult.Available).latestTag)
+                                    controller.updateResult is UpdateCheckResult.UpToDate ->
+                                        s.updateUpToDate((controller.updateResult as UpdateCheckResult.UpToDate).latestTag)
+                                    controller.updateResult is UpdateCheckResult.Error ->
+                                        s.updateFailed((controller.updateResult as UpdateCheckResult.Error).message)
+                                    else -> s.aboutReleasesSummary
+                                }
                                 DualArrowRow(
                                     engine = UiEngine.MIUIX,
                                     title = s.aboutReleasesTitle,
-                                    summary = s.aboutReleasesSummary,
-                                    onClick = { controller.showUpdateSheet = true },
+                                    summary = updateSummary,
+                                    onClick = {
+                                        controller.showUpdateSheet = true
+                                        controller.checkForUpdates(force = true)
+                                    },
                                 )
                             }
 
@@ -1125,13 +1307,16 @@ fun SettingsAboutPage(
         }
     }
 
-    // "获取更新" modal dialog matching InstallerX-Revived MiuixUpdateDialog (WindowDialog)
+    // "检测与获取更新" modal dialog (live GitHub release check + GitHub & Telegram jump links)
     AboutUpdateDialog(
         engine = engine,
         liquidGlass = config.liquidGlassEnabled,
         show = controller.showUpdateSheet,
+        checking = controller.updateChecking,
+        result = controller.updateResult,
         s = s,
         onDismiss = { controller.showUpdateSheet = false },
+        onRecheck = { controller.checkForUpdates(force = true) },
         onOpenUrl = controller::openUrl,
     )
 }
@@ -1141,10 +1326,94 @@ private fun AboutUpdateDialog(
     engine: UiEngine,
     liquidGlass: Boolean,
     show: Boolean,
+    checking: Boolean,
+    result: UpdateCheckResult?,
     s: Strings,
     onDismiss: () -> Unit,
+    onRecheck: () -> Unit,
     onOpenUrl: (String) -> Unit,
 ) {
+    LaunchedEffect(show) {
+        if (show && !checking && result == null) {
+            onRecheck()
+        }
+    }
+    val statusColors = LocalStatusColors.current
+    val githubUrl = (result as? UpdateCheckResult.Available)?.releaseUrl
+        ?: "https://github.com/ShintoKosei/Opusetta/releases"
+    val apkDownloadUrl = (result as? UpdateCheckResult.Available)?.apkUrl
+
+    @Composable
+    fun UpdateStatusSection() {
+        val statusBg = when {
+            checking -> if (engine == UiEngine.MIUIX) MiuixTheme.colorScheme.secondaryVariant else MaterialTheme.colorScheme.surfaceContainerHighest
+            result is UpdateCheckResult.Available -> statusColors.okContainer
+            result is UpdateCheckResult.UpToDate -> if (engine == UiEngine.MIUIX) MiuixTheme.colorScheme.secondaryVariant else MaterialTheme.colorScheme.surfaceContainerHighest
+            result is UpdateCheckResult.Error -> statusColors.warnContainer
+            else -> if (engine == UiEngine.MIUIX) MiuixTheme.colorScheme.secondaryVariant else MaterialTheme.colorScheme.surfaceContainerHighest
+        }
+        val statusFg = when {
+            checking -> if (engine == UiEngine.MIUIX) MiuixTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurface
+            result is UpdateCheckResult.Available -> statusColors.ok
+            result is UpdateCheckResult.Error -> statusColors.warn
+            else -> if (engine == UiEngine.MIUIX) MiuixTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurface
+        }
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(bottom = 10.dp)
+                .clip(RoundedCornerShape(14.dp))
+                .background(statusBg)
+                .padding(horizontal = 12.dp, vertical = 10.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                if (checking) {
+                    CircularProgressIndicator(
+                        modifier = Modifier.size(16.dp),
+                        strokeWidth = 2.dp,
+                        color = if (engine == UiEngine.MIUIX) MiuixTheme.colorScheme.primary else MaterialTheme.colorScheme.primary,
+                    )
+                }
+                val headline = when {
+                    checking -> s.updateChecking
+                    result is UpdateCheckResult.Available -> {
+                        val datePart = if (result.publishedDate.isNotBlank()) " · ${result.publishedDate}" else ""
+                        "${s.updateAvailableSummary(result.latestTag)} (v${result.currentVersion} → ${result.latestTag}$datePart)"
+                    }
+                    result is UpdateCheckResult.UpToDate -> s.updateUpToDate(result.latestTag)
+                    result is UpdateCheckResult.Error -> s.updateFailed(result.message)
+                    else -> "v${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})"
+                }
+                M3Text(
+                    text = headline,
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.Medium,
+                    color = statusFg,
+                )
+            }
+            if (!checking && result is UpdateCheckResult.Available && result.notes.isNotBlank()) {
+                val notesScroll = rememberScrollState()
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(max = 120.dp)
+                        .verticalScroll(notesScroll),
+                ) {
+                    M3Text(
+                        text = result.notes,
+                        fontSize = 12.sp,
+                        lineHeight = 17.sp,
+                        color = if (engine == UiEngine.MIUIX) MiuixTheme.colorScheme.onSurfaceVariantSummary else MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+        }
+    }
+
     if (engine == UiEngine.MIUIX) {
         WindowDialog(
             show = show,
@@ -1154,6 +1423,7 @@ private fun AboutUpdateDialog(
         ) {
             val dismiss = LocalDismissState.current
             Column {
+                UpdateStatusSection()
                 Card(
                     modifier = Modifier.padding(bottom = 12.dp),
                     colors = CardColors(
@@ -1161,10 +1431,27 @@ private fun AboutUpdateDialog(
                         contentColor = MiuixTheme.colorScheme.onSurface,
                     ),
                 ) {
+                    if (apkDownloadUrl != null) {
+                        BasicComponent(
+                            title = s.updateDownloadApk,
+                            onClick = {
+                                onOpenUrl(apkDownloadUrl)
+                                dismiss?.invoke() ?: onDismiss()
+                            },
+                            endActions = {
+                                M3Icon(
+                                    imageVector = Icons.Rounded.Link,
+                                    contentDescription = s.updateDownloadApk,
+                                    tint = MiuixTheme.colorScheme.primary,
+                                    modifier = Modifier.size(20.dp),
+                                )
+                            },
+                        )
+                    }
                     BasicComponent(
                         title = "GitHub",
                         onClick = {
-                            onOpenUrl("https://github.com/ShintoKosei/Opusetta/releases")
+                            onOpenUrl(githubUrl)
                             dismiss?.invoke() ?: onDismiss()
                         },
                         endActions = {
@@ -1192,11 +1479,23 @@ private fun AboutUpdateDialog(
                         },
                     )
                 }
-                TextButton(
+                Row(
                     modifier = Modifier.fillMaxWidth(),
-                    onClick = { dismiss?.invoke() ?: onDismiss() },
-                    text = s.cancel,
-                )
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    TextButton(
+                        modifier = Modifier.weight(1f),
+                        enabled = !checking,
+                        onClick = onRecheck,
+                        text = s.updateRecheck,
+                    )
+                    TextButton(
+                        modifier = Modifier.weight(1f),
+                        onClick = { dismiss?.invoke() ?: onDismiss() },
+                        text = s.close,
+                        colors = ButtonDefaults.textButtonColorsPrimary(),
+                    )
+                }
             }
         }
     } else if (show) {
@@ -1207,15 +1506,25 @@ private fun AboutUpdateDialog(
             title = { M3Text(s.aboutReleasesTitle, style = MaterialTheme.typography.headlineSmall) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    UpdateStatusSection()
                     M3Card(
                         shape = RoundedCornerShape(18.dp),
                         colors = M3CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHighest),
                     ) {
                         Column {
+                            if (apkDownloadUrl != null) {
+                                UpdateLinkRow(
+                                    title = s.updateDownloadApk,
+                                    onClick = {
+                                        onOpenUrl(apkDownloadUrl)
+                                        onDismiss()
+                                    },
+                                )
+                            }
                             UpdateLinkRow(
                                 title = "GitHub",
                                 onClick = {
-                                    onOpenUrl("https://github.com/ShintoKosei/Opusetta/releases")
+                                    onOpenUrl(githubUrl)
                                     onDismiss()
                                 },
                             )
@@ -1228,13 +1537,26 @@ private fun AboutUpdateDialog(
                             )
                         }
                     }
-                    DualActionButton(
-                        engine = engine,
-                        text = s.cancel,
-                        primary = false,
+                    Row(
                         modifier = Modifier.fillMaxWidth(),
-                        onClick = onDismiss,
-                    )
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        DualActionButton(
+                            engine = engine,
+                            text = s.updateRecheck,
+                            primary = false,
+                            enabled = !checking,
+                            modifier = Modifier.weight(1f),
+                            onClick = onRecheck,
+                        )
+                        DualActionButton(
+                            engine = engine,
+                            text = s.close,
+                            primary = true,
+                            modifier = Modifier.weight(1f),
+                            onClick = onDismiss,
+                        )
+                    }
                 }
             },
             confirmButton = {},

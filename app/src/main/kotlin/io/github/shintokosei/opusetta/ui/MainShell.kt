@@ -13,10 +13,12 @@ import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
@@ -27,6 +29,7 @@ import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
@@ -38,6 +41,7 @@ import androidx.compose.foundation.pager.PagerDefaults
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Bolt
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.GridView
@@ -49,9 +53,11 @@ import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material3.Badge as M3Badge
 import androidx.compose.material3.BadgedBox as M3BadgedBox
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider as M3Divider
 import androidx.compose.material3.Icon as M3Icon
 import androidx.compose.material3.IconButton as M3IconButton
 import androidx.compose.material3.LargeTopAppBar
@@ -89,6 +95,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.LayoutDirection
@@ -97,7 +104,9 @@ import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.launch
 import io.github.shintokosei.opusetta.data.HookState
 import io.github.shintokosei.opusetta.data.HookStatus
+import io.github.shintokosei.opusetta.data.MapPingState
 import io.github.shintokosei.opusetta.data.MapProvider
+import io.github.shintokosei.opusetta.data.MapTileLoader
 import io.github.shintokosei.opusetta.model.ModuleConfig
 import io.github.shintokosei.opusetta.model.PredictiveBackStyle
 import io.github.shintokosei.opusetta.model.UiEngine
@@ -128,6 +137,7 @@ import top.yukonga.miuix.kmp.glass.GlassPopupDefaults
 import top.yukonga.miuix.kmp.glass.GlassPopupSizing
 import top.yukonga.miuix.kmp.glass.GlassTopAppBar
 import top.yukonga.miuix.kmp.glass.GlassTopAppBarDefaults
+import top.yukonga.miuix.kmp.glass.GlassTransformPopup
 import top.yukonga.miuix.kmp.glass.glassPopupAnchor
 import top.yukonga.miuix.kmp.glass.glassPopupAnchorContent
 import top.yukonga.miuix.kmp.glass.rememberGlassPopupAnchor
@@ -350,11 +360,18 @@ private fun HomeTabsStage(
     val scopeBadgeCount = if (config.showNavBadge) hookState.scope.size else 0
 
     val mapProviderEntries = listOf(
-        MapProvider.AMAP to "${s.mapProviderAmap} (${MapProvider.AMAP.crsTag()})",
-        MapProvider.BAIDU to "${s.mapProviderBaidu} (${MapProvider.BAIDU.crsTag()})",
-        MapProvider.GOOGLE to "${s.mapProviderGoogle} (${MapProvider.GOOGLE.crsTag()})",
-        MapProvider.OSM to "${s.mapProviderOsm} (${MapProvider.OSM.crsTag()})",
+        MapProvider.AMAP to s.mapProviderAmap,
+        MapProvider.BAIDU to s.mapProviderBaidu,
+        MapProvider.GOOGLE to s.mapProviderGoogle,
+        MapProvider.OSM to s.mapProviderOsm,
     )
+
+    // Probe real-time ping across all 4 map APIs every time the API switcher opens.
+    LaunchedEffect(showMapProviderMenu) {
+        if (showMapProviderMenu) {
+            controller.probeMapApis(applyFastest = false, showToast = false)
+        }
+    }
 
     if (config.uiEngine == UiEngine.MIUIX) {
         val miuixSnackbar = remember { SnackbarHostState() }
@@ -400,19 +417,6 @@ private fun HomeTabsStage(
             snapAnimationSpec = PagerNavigationSpringSpec,
         )
 
-        val mapDropdownEntries = remember(controller.mapProvider, mapProviderEntries) {
-            listOf(
-                DropdownEntry(
-                    items = mapProviderEntries.map { (p, label) ->
-                        DropdownItem(
-                            text = label,
-                            selected = controller.mapProvider == p,
-                            onClick = { controller.mapProvider = p },
-                        )
-                    },
-                ),
-            )
-        }
         val scopeDropdownEntries = remember(controller.targetsShowSystem, s.showSystemApps) {
             listOf(
                 DropdownEntry(
@@ -723,10 +727,11 @@ private fun HomeTabsStage(
                     }
                 }
 
-                GlassIconDropdownMenu(
+                GlassTransformPopup(
                     show = showMapProviderMenu,
                     onDismissRequest = { showMapProviderMenu = false },
                     anchor = mapMenuAnchor,
+                    backdrop = effectiveMenuBackdrop,
                     anchorContent = {
                         Icon(
                             painter = rememberSymbolPainter(MiuixIcons.Symbol.More),
@@ -735,12 +740,108 @@ private fun HomeTabsStage(
                             tint = MiuixTheme.colorScheme.onBackground,
                         )
                     },
-                    entries = mapDropdownEntries,
-                    backdrop = effectiveMenuBackdrop,
-                    sizing = GlassPopupSizing(minWidth = 236.dp, maxWidth = 300.dp),
+                    sizing = GlassPopupSizing(minWidth = 264.dp, maxWidth = 320.dp),
                     visuals = popupVisuals,
-                    collapseOnSelection = true,
-                )
+                ) {
+                    val statusColors = LocalStatusColors.current
+                    val fastestProvider = MapTileLoader.selectFastestProvider(controller.mapPings)
+                    val fastestMs = fastestProvider?.let { (controller.mapPings[it] as? MapPingState.Ready)?.latencyMs }
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable {
+                                controller.enableAutoPreferredMap(showToast = true)
+                                showMapProviderMenu = false
+                            }
+                            .padding(horizontal = 16.dp, vertical = 12.dp),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        M3Icon(
+                            imageVector = Icons.Rounded.Bolt,
+                            contentDescription = null,
+                            tint = if (controller.mapAutoPreferred) MiuixTheme.colorScheme.primary else MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                            modifier = Modifier.size(18.dp),
+                        )
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = s.mapAutoPreferTitle,
+                                style = MiuixTheme.textStyles.body1,
+                                fontWeight = if (controller.mapAutoPreferred) FontWeight.SemiBold else FontWeight.Medium,
+                                color = if (controller.mapAutoPreferred) MiuixTheme.colorScheme.primary else MiuixTheme.colorScheme.onSurface,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                            val sub = when {
+                                controller.mapPinging && fastestProvider == null -> s.mapPingTesting
+                                fastestProvider != null && fastestMs != null -> "${s.mapProviderLabel(fastestProvider)} · ${fastestMs}ms"
+                                else -> s.mapAutoPreferBadge
+                            }
+                            Text(
+                                text = sub,
+                                style = MiuixTheme.textStyles.footnote1,
+                                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                        if (controller.mapAutoPreferred) {
+                            M3Icon(
+                                imageVector = Icons.Rounded.Check,
+                                contentDescription = null,
+                                tint = MiuixTheme.colorScheme.primary,
+                                modifier = Modifier.size(18.dp),
+                            )
+                        }
+                    }
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp, vertical = 2.dp)
+                            .height(0.5.dp)
+                            .background(MiuixTheme.colorScheme.outline.copy(alpha = 0.25f)),
+                    )
+                    mapProviderEntries.forEach { (p, label) ->
+                        val sel = controller.mapProvider == p
+                        val ping = controller.mapPings[p] ?: MapPingState.Idle
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable {
+                                    controller.selectMapProvider(p)
+                                    showMapProviderMenu = false
+                                }
+                                .padding(horizontal = 16.dp, vertical = 11.dp),
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = label,
+                                    style = MiuixTheme.textStyles.body1,
+                                    fontWeight = if (sel) FontWeight.SemiBold else FontWeight.Normal,
+                                    color = if (sel) MiuixTheme.colorScheme.primary else MiuixTheme.colorScheme.onSurface,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                                Text(
+                                    text = p.crsTag(),
+                                    style = MiuixTheme.textStyles.footnote1,
+                                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                                    maxLines = 1,
+                                )
+                            }
+                            MapPingTrailingIndicator(
+                                ping = ping,
+                                selected = sel,
+                                statusColors = statusColors,
+                                accentColor = MiuixTheme.colorScheme.primary,
+                                mutedColor = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                                s = s,
+                            )
+                        }
+                    }
+                }
 
                 GlassIconDropdownMenu(
                     show = showScopeMoreMenu,
@@ -816,28 +917,83 @@ private fun HomeTabsStage(
                                     onDismissRequest = { showMapProviderMenu = false },
                                     shape = RoundedCornerShape(16.dp),
                                 ) {
+                                    val statusColors = LocalStatusColors.current
+                                    val fastestProvider = MapTileLoader.selectFastestProvider(controller.mapPings)
+                                    val fastestMs = fastestProvider?.let { (controller.mapPings[it] as? MapPingState.Ready)?.latencyMs }
+                                    DropdownMenuItem(
+                                        leadingIcon = {
+                                            M3Icon(
+                                                Icons.Rounded.Bolt,
+                                                contentDescription = null,
+                                                tint = if (controller.mapAutoPreferred) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                                                modifier = Modifier.size(18.dp),
+                                            )
+                                        },
+                                        text = {
+                                            Column {
+                                                M3Text(
+                                                    text = s.mapAutoPreferTitle,
+                                                    fontWeight = if (controller.mapAutoPreferred) FontWeight.SemiBold else FontWeight.Medium,
+                                                    color = if (controller.mapAutoPreferred) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
+                                                )
+                                                val sub = when {
+                                                    controller.mapPinging && fastestProvider == null -> s.mapPingTesting
+                                                    fastestProvider != null && fastestMs != null -> "${s.mapProviderLabel(fastestProvider)} · ${fastestMs}ms"
+                                                    else -> s.mapAutoPreferBadge
+                                                }
+                                                M3Text(
+                                                    text = sub,
+                                                    style = MaterialTheme.typography.labelSmall,
+                                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                )
+                                            }
+                                        },
+                                        trailingIcon = if (controller.mapAutoPreferred) {
+                                            {
+                                                M3Icon(
+                                                    Icons.Rounded.Check,
+                                                    contentDescription = null,
+                                                    tint = MaterialTheme.colorScheme.primary,
+                                                    modifier = Modifier.size(18.dp),
+                                                )
+                                            }
+                                        } else null,
+                                        onClick = {
+                                            controller.enableAutoPreferredMap(showToast = true)
+                                            showMapProviderMenu = false
+                                        },
+                                    )
+                                    M3Divider(modifier = Modifier.padding(horizontal = 12.dp, vertical = 2.dp))
                                     mapProviderEntries.forEach { (p, label) ->
                                         val sel = controller.mapProvider == p
+                                        val ping = controller.mapPings[p] ?: MapPingState.Idle
                                         DropdownMenuItem(
                                             text = {
-                                                M3Text(
-                                                    text = label,
-                                                    fontWeight = if (sel) FontWeight.SemiBold else FontWeight.Normal,
-                                                    color = if (sel) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
-                                                )
-                                            },
-                                            trailingIcon = if (sel) {
-                                                {
-                                                    M3Icon(
-                                                        Icons.Rounded.Check,
-                                                        contentDescription = null,
-                                                        tint = MaterialTheme.colorScheme.primary,
-                                                        modifier = Modifier.size(18.dp),
+                                                Column {
+                                                    M3Text(
+                                                        text = label,
+                                                        fontWeight = if (sel) FontWeight.SemiBold else FontWeight.Normal,
+                                                        color = if (sel) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
+                                                    )
+                                                    M3Text(
+                                                        text = p.crsTag(),
+                                                        style = MaterialTheme.typography.labelSmall,
+                                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                                                     )
                                                 }
-                                            } else null,
+                                            },
+                                            trailingIcon = {
+                                                MapPingTrailingIndicator(
+                                                    ping = ping,
+                                                    selected = sel,
+                                                    statusColors = statusColors,
+                                                    accentColor = MaterialTheme.colorScheme.primary,
+                                                    mutedColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                    s = s,
+                                                )
+                                            },
                                             onClick = {
-                                                controller.mapProvider = p
+                                                controller.selectMapProvider(p)
                                                 showMapProviderMenu = false
                                             },
                                         )
@@ -1031,6 +1187,72 @@ private fun HomeTabsStage(
                     }
                 }
             }
+        }
+    }
+}
+
+/**
+ * Compact right-side live ping + active checkmark indicator for Map API menus.
+ */
+@Composable
+private fun MapPingTrailingIndicator(
+    ping: MapPingState,
+    selected: Boolean,
+    statusColors: SemanticStatusColors,
+    accentColor: Color,
+    mutedColor: Color,
+    s: Strings,
+) {
+    Row(
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        when (ping) {
+            MapPingState.Testing -> {
+                CircularProgressIndicator(
+                    modifier = Modifier.size(13.dp),
+                    strokeWidth = 1.8.dp,
+                    color = accentColor,
+                )
+            }
+            is MapPingState.Ready -> {
+                val pingColor = when {
+                    ping.latencyMs < 150L -> statusColors.ok
+                    ping.latencyMs < 400L -> Color(0xFFD98A1F)
+                    else -> statusColors.warn
+                }
+                M3Text(
+                    text = "${ping.latencyMs}ms",
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Medium,
+                    fontFamily = FontFamily.Monospace,
+                    color = pingColor,
+                )
+            }
+            MapPingState.Failed -> {
+                M3Text(
+                    text = s.mapPingTimeout,
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Medium,
+                    color = statusColors.warn,
+                )
+            }
+            MapPingState.Idle -> {
+                M3Text(
+                    text = "--",
+                    fontSize = 12.sp,
+                    fontFamily = FontFamily.Monospace,
+                    color = mutedColor,
+                )
+            }
+        }
+        if (selected) {
+            M3Icon(
+                imageVector = Icons.Rounded.Check,
+                contentDescription = null,
+                tint = accentColor,
+                modifier = Modifier.size(17.dp),
+            )
         }
     }
 }

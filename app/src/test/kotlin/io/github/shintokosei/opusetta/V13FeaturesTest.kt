@@ -3,12 +3,15 @@ package io.github.shintokosei.opusetta
 import io.github.shintokosei.opusetta.data.CoordSystem
 import io.github.shintokosei.opusetta.data.IpGeo
 import io.github.shintokosei.opusetta.data.MapCoords
+import io.github.shintokosei.opusetta.data.MapPingState
 import io.github.shintokosei.opusetta.data.MapProvider
+import io.github.shintokosei.opusetta.data.MapTileLoader
 import io.github.shintokosei.opusetta.model.BuiltInDevices
 import io.github.shintokosei.opusetta.model.Identifiers
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import kotlin.math.abs
@@ -87,5 +90,26 @@ class V13FeaturesTest {
         assertNotEquals(s1, s2)
         assertNotEquals(Identifiers.deriveAndroidId(s1), Identifiers.deriveAndroidId(s2))
         assertTrue("Expected expanded device catalog >= 35", BuiltInDevices.DEVICES.size >= 35)
+    }
+
+    @Test
+    fun selectFastestMapProviderPicksLowestReadyLatency() {
+        val mixed = mapOf(
+            MapProvider.AMAP to MapPingState.Ready(42L),
+            MapProvider.BAIDU to MapPingState.Ready(88L),
+            MapProvider.GOOGLE to MapPingState.Failed,
+            MapProvider.OSM to MapPingState.Testing,
+        )
+        assertEquals(MapProvider.AMAP, MapTileLoader.selectFastestProvider(mixed))
+
+        val noneReady = mapOf(
+            MapProvider.AMAP to MapPingState.Failed,
+            MapProvider.OSM to MapPingState.Testing,
+        )
+        assertNull(MapTileLoader.selectFastestProvider(noneReady))
+
+        MapProvider.entries.forEach { p ->
+            assertNotNull("Expected valid probe URL for $p", MapTileLoader.probeUrl(p))
+        }
     }
 }

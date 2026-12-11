@@ -2,6 +2,11 @@ package io.github.shintokosei.opusetta.ui
 
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -46,12 +51,16 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.FilterQuality
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
@@ -66,6 +75,7 @@ import kotlinx.coroutines.withContext
 import io.github.shintokosei.opusetta.R
 import io.github.shintokosei.opusetta.data.CoordSystem
 import io.github.shintokosei.opusetta.data.MapCoords
+import io.github.shintokosei.opusetta.data.MapPingState
 import io.github.shintokosei.opusetta.data.MapProvider
 import io.github.shintokosei.opusetta.data.MapTileLoader
 import io.github.shintokosei.opusetta.data.PlaceSearchResult
@@ -105,6 +115,14 @@ fun LocationTab(
     var centerLat by remember { mutableDoubleStateOf(activeRegion.lat) }
     var centerLon by remember { mutableDoubleStateOf(activeRegion.lon) }
     var pickedCity by remember { mutableStateOf(activeRegion.city) }
+    var mapSize by remember { mutableStateOf(IntSize.Zero) }
+
+    // Auto-select fastest reachable map API on initial entry when API preferred mode is enabled.
+    LaunchedEffect(Unit) {
+        if (controller.mapPings.isEmpty()) {
+            controller.probeMapApis(applyFastest = controller.mapAutoPreferred, showToast = false)
+        }
+    }
 
     LaunchedEffect(provider) {
         val clamped = zoomAnim.value.coerceIn(provider.minZoom.toFloat(), provider.maxZoom.toFloat())
@@ -202,10 +220,85 @@ fun LocationTab(
     // 160.dp ≈ 480-560 physical px on 3x-3.5x displays -> ~1:1 native pixel sharpness for 512px HD tiles!
     val baseTilePx = with(density) { 160.dp.toPx() }
     val surfaceBg = if (engine == UiEngine.MIUIX) MiuixTheme.colorScheme.surfaceContainer else MaterialTheme.colorScheme.surfaceContainer
-    val gridLineColor = if (engine == UiEngine.MIUIX) MiuixTheme.colorScheme.outline.copy(alpha = 0.22f) else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.42f)
+    val skeletonBase = if (engine == UiEngine.MIUIX) MiuixTheme.colorScheme.surfaceContainerHigh else MaterialTheme.colorScheme.surfaceContainerHighest
+    val skeletonHighlight = if (engine == UiEngine.MIUIX) MiuixTheme.colorScheme.surface.copy(alpha = 0.72f) else MaterialTheme.colorScheme.surface.copy(alpha = 0.78f)
+    val skeletonDetail = if (engine == UiEngine.MIUIX) MiuixTheme.colorScheme.outline.copy(alpha = 0.14f) else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.28f)
+    val gridLineColor = if (engine == UiEngine.MIUIX) MiuixTheme.colorScheme.outline.copy(alpha = 0.16f) else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.30f)
     val pinColor = if (engine == UiEngine.MIUIX) MiuixTheme.colorScheme.primary else MaterialTheme.colorScheme.primary
     val overlayBg = if (engine == UiEngine.MIUIX) MiuixTheme.colorScheme.surface.copy(alpha = 0.90f) else MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.94f)
     val overlayFg = if (engine == UiEngine.MIUIX) MiuixTheme.colorScheme.onBackground else MaterialTheme.colorScheme.onSurface
+
+    val curZoom = zoomAnim.value
+    val fetchZoom = floor(curZoom).toInt().coerceIn(provider.minZoom, provider.maxZoom)
+    val tileDrawPx = baseTilePx * 2f.pow(curZoom - fetchZoom)
+
+    // Compute visible tiles center-outward so center tiles under pin always download first.
+    val visibleTiles = remember(provider, fetchZoom, tileDrawPx, centerLat, centerLon, mapSize, tileRevision) {
+        if (mapSize.width <= 0 || mapSize.height <= 0) {
+            emptyList()
+        } else {
+            val halfW = mapSize.width / 2f
+            val halfH = mapSize.height / 2f
+            val (centerTx, centerTy) = MapCoords.wgs84ToWorldTileUnits(centerLat, centerLon, fetchZoom, provider)
+            val minGx = floor(centerTx - halfW / tileDrawPx).toInt()
+            val maxGx = ceil(centerTx + halfW / tileDrawPx).toInt() - 1
+            val minGy = floor(centerTy - halfH / tileDrawPx).toInt()
+            val maxGy = ceil(centerTy + halfH / tileDrawPx).toInt() - 1
+            val gen = MapTileLoader.nextViewportGeneration()
+
+            val coords = ArrayList<VisibleTileSlot>((maxGx - minGx + 1).coerceAtLeast(1) * (maxGy - minGy + 1).coerceAtLeast(1))
+            for (gx in minGx..maxGx) {
+                for (gy in minGy..maxGy) {
+                    val dx = (gx + 0.5) - centerTx
+                    val dy = (gy + 0.5) - centerTy
+                    val distScore = ((dx * dx + dy * dy) * 100.0).roundToInt()
+                    val leftPx = (halfW + (gx - centerTx) * tileDrawPx).roundToInt()
+                    val topPx = (halfH + (gy - centerTy) * tileDrawPx).roundToInt()
+                    coords.add(VisibleTileSlot(gx, gy, leftPx, topPx, distScore, null))
+                }
+            }
+            coords.sortBy { it.distScore }
+            val resolved = coords.map { slot ->
+                slot.copy(
+                    image = MapTileLoader.getOrFetch(
+                        provider = provider,
+                        z = fetchZoom,
+                        x = slot.gx,
+                        y = slot.gy,
+                        priorityScore = slot.distScore,
+                        generation = gen,
+                    ),
+                )
+            }
+            // Prefetch 1-tile ring around viewport at lower priority so small pans feel instant.
+            val ringPrioBase = 10_000
+            for (gx in (minGx - 1)..(maxGx + 1)) {
+                MapTileLoader.getOrFetch(provider, fetchZoom, gx, minGy - 1, ringPrioBase, gen)
+                MapTileLoader.getOrFetch(provider, fetchZoom, gx, maxGy + 1, ringPrioBase, gen)
+            }
+            for (gy in minGy..maxGy) {
+                MapTileLoader.getOrFetch(provider, fetchZoom, minGx - 1, gy, ringPrioBase, gen)
+                MapTileLoader.getOrFetch(provider, fetchZoom, maxGx + 1, gy, ringPrioBase, gen)
+            }
+            resolved
+        }
+    }
+
+    val hasUnloadedTiles = visibleTiles.isEmpty() || visibleTiles.any { it.image == null }
+    val shimmerPhase = if (hasUnloadedTiles) {
+        val transition = rememberInfiniteTransition(label = "mapTileSkeleton")
+        transition.animateFloat(
+            initialValue = -0.6f,
+            targetValue = 1.6f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(durationMillis = 1150, easing = LinearEasing),
+                repeatMode = RepeatMode.Restart,
+            ),
+            label = "mapSkeletonPhase",
+        ).value
+    } else {
+        0f
+    }
 
     Column(
         modifier = modifier
@@ -271,6 +364,7 @@ fun LocationTab(
             Canvas(
                 modifier = Modifier
                     .fillMaxSize()
+                    .onSizeChanged { mapSize = it }
                     .pointerInput(provider) {
                         detectTransformGestures { centroid, pan, gestureZoom, _ ->
                             val curZoom = zoomAnim.value
@@ -311,51 +405,58 @@ fun LocationTab(
                         }
                     },
             ) {
-                @Suppress("UNUSED_VARIABLE")
-                val rev = tileRevision
-
-                val curZoom = zoomAnim.value
-                // OSM only serves 256px tiles -> oversample zoom + 1 at half logical tile size for true 2x Retina clarity!
-                val oversampleOsm = provider == MapProvider.OSM && curZoom < provider.maxZoom
-                val fetchZoom = if (oversampleOsm) {
-                    (floor(curZoom).toInt() + 1).coerceIn(provider.minZoom, provider.maxZoom)
-                } else {
-                    floor(curZoom).toInt().coerceIn(provider.minZoom, provider.maxZoom)
-                }
-                val logicalBase = if (oversampleOsm) baseTilePx * 0.5f else baseTilePx
-                val zoomExp = if (oversampleOsm) curZoom - (fetchZoom - 1) else curZoom - fetchZoom
-                val tileDrawPx = logicalBase * 2f.pow(zoomExp)
-
                 val halfW = size.width / 2f
                 val halfH = size.height / 2f
-                val (centerTx, centerTy) = MapCoords.wgs84ToWorldTileUnits(centerLat, centerLon, fetchZoom, provider)
-
-                val minGx = floor(centerTx - halfW / tileDrawPx - 1.0).toInt()
-                val maxGx = ceil(centerTx + halfW / tileDrawPx + 1.0).toInt()
-                val minGy = floor(centerTy - halfH / tileDrawPx - 1.0).toInt()
-                val maxGy = ceil(centerTy + halfH / tileDrawPx + 1.0).toInt()
-
                 val dstDim = ceil(tileDrawPx).toInt() + 1
-                for (gx in minGx..maxGx) {
-                    for (gy in minGy..maxGy) {
-                        val leftPx = (halfW + (gx - centerTx) * tileDrawPx).roundToInt()
-                        val topPx = (halfH + (gy - centerTy) * tileDrawPx).roundToInt()
-                        val img = MapTileLoader.getOrFetch(provider, fetchZoom, gx, gy)
-                        if (img != null) {
-                            drawImage(
-                                image = img,
-                                dstOffset = IntOffset(leftPx, topPx),
-                                dstSize = IntSize(dstDim, dstDim),
-                                filterQuality = FilterQuality.High,
-                            )
-                        } else {
-                            drawRect(
-                                color = gridLineColor,
-                                topLeft = Offset(leftPx.toFloat(), topPx.toFloat()),
-                                size = Size(tileDrawPx, tileDrawPx),
-                                style = Stroke(width = 1f),
-                            )
-                        }
+
+                // Viewport-synchronized diagonal shimmer brush so all unloaded tiles animate in one fluid wave.
+                val shimmerBrush = if (hasUnloadedTiles) {
+                    val diag = size.width + size.height
+                    val band = diag * 0.28f
+                    val pos = shimmerPhase * diag
+                    Brush.linearGradient(
+                        colors = listOf(skeletonBase, skeletonHighlight, skeletonBase),
+                        start = Offset(pos - band, (pos - band) * 0.45f),
+                        end = Offset(pos + band, (pos + band) * 0.45f),
+                    )
+                } else {
+                    null
+                }
+
+                for (slot in visibleTiles) {
+                    val img = slot.image
+                    if (img != null) {
+                        drawImage(
+                            image = img,
+                            dstOffset = IntOffset(slot.leftPx, slot.topPx),
+                            dstSize = IntSize(dstDim, dstDim),
+                            filterQuality = FilterQuality.High,
+                        )
+                    } else if (shimmerBrush != null) {
+                        val tl = Offset(slot.leftPx.toFloat(), slot.topPx.toFloat())
+                        val tileSz = Size(tileDrawPx, tileDrawPx)
+                        drawRect(brush = shimmerBrush, topLeft = tl, size = tileSz)
+                        // Subtle map-block skeleton placeholders inside unloaded tile
+                        val pad = tileDrawPx * 0.14f
+                        val cr = CornerRadius(6.dp.toPx(), 6.dp.toPx())
+                        drawRoundRect(
+                            color = skeletonDetail,
+                            topLeft = Offset(tl.x + pad, tl.y + pad),
+                            size = Size(tileDrawPx * 0.42f, tileDrawPx * 0.24f),
+                            cornerRadius = cr,
+                        )
+                        drawRoundRect(
+                            color = skeletonDetail,
+                            topLeft = Offset(tl.x + tileDrawPx * 0.48f, tl.y + tileDrawPx * 0.56f),
+                            size = Size(tileDrawPx * 0.38f, tileDrawPx * 0.26f),
+                            cornerRadius = cr,
+                        )
+                        drawRect(
+                            color = gridLineColor,
+                            topLeft = tl,
+                            size = tileSz,
+                            style = Stroke(width = 0.8f),
+                        )
                     }
                 }
 
@@ -430,7 +531,13 @@ fun LocationTab(
                     .background(overlayBg)
                     .padding(horizontal = 10.dp, vertical = 5.dp),
             ) {
-                val badgeTxt = String.format(Locale.ROOT, "%s · Z%.1f · %s", providerLabel, zoomAnim.value, provider.crsTag())
+                val livePing = controller.mapPings[provider]
+                val pingSuffix = when (livePing) {
+                    is MapPingState.Ready -> " · ${livePing.latencyMs}ms"
+                    MapPingState.Testing -> " · …"
+                    else -> ""
+                }
+                val badgeTxt = String.format(Locale.ROOT, "%s%s · Z%.1f · %s", providerLabel, pingSuffix, zoomAnim.value, provider.crsTag())
                 if (engine == UiEngine.MIUIX) {
                     Text(
                         text = badgeTxt,
@@ -590,6 +697,15 @@ fun LocationTab(
         },
     )
 }
+
+private data class VisibleTileSlot(
+    val gx: Int,
+    val gy: Int,
+    val leftPx: Int,
+    val topPx: Int,
+    val distScore: Int,
+    val image: ImageBitmap?,
+)
 
 @Composable
 private fun MapOverlayCircleButton(

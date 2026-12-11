@@ -137,7 +137,6 @@ class Strings(val isEn: Boolean) {
     val wifiViewRowTitle get() = t("查看随机附近 Wi-Fi 内容", "Inspect Generated Wi-Fi APs")
     val wifiRegenerateBatch get() = t("换一批", "Regenerate")
     val close get() = t("关闭", "Close")
-    fun androidIdRegeneratedMsg(id: String): String = t("已重新生成 ANDROID_ID：$id", "Regenerated ANDROID_ID: $id")
     fun wifiRegeneratedMsg(ssid: String): String = t("已随机生成附近 Wi-Fi（主热点：$ssid）", "Generated nearby Wi-Fi (primary: $ssid)")
     val disabledLabel get() = t("已关闭", "Disabled")
     val enabledLabel get() = t("已开启", "Enabled")
@@ -219,10 +218,10 @@ class Strings(val isEn: Boolean) {
     val sectionIdentity get() = t("设备指纹与标识", "Device Identity")
     val deviceModelTitle get() = t("全局目标机型", "Global Device Model")
     val deviceAutoMatch get() = t("随地区自动匹配", "Auto-match by region")
+    val devicePreviewTitle get() = t("当前机型参数实时预览", "Live Device Parameters")
     val customDeviceAdd get() = t("新增自定义机型", "Add Custom Device")
     val androidIdSeedTitle get() = t("自定义 ANDROID_ID 种子", "Custom ANDROID_ID Seed")
     val androidIdSeedAuto get() = t("默认按 国家_语言 自动派生", "Default: derived from iso_locale")
-    val androidIdRegenerateTitle get() = t("随机重新生成 ANDROID_ID", "Regenerate ANDROID_ID")
 
     val sectionAppearance get() = t("外观与界面", "Appearance")
     val uiEngineTitle get() = t("UI 引擎", "UI Engine")
@@ -262,8 +261,14 @@ class Strings(val isEn: Boolean) {
     val aboutSourceSummary get() = t("在 GitHub 上查看源代码", "View source on GitHub")
     val aboutLicensesTitle get() = t("开放源代码许可", "Open Source Licenses")
     val aboutLicensesSummary get() = t("查看本应用所使用的第三方开源库及其许可证信息", "View third-party libraries and license notices")
-    val aboutReleasesTitle get() = t("获取更新", "Get Updates")
-    val aboutReleasesSummary get() = t("检查软件更新和新功能", "Check software updates and new features")
+    val aboutReleasesTitle get() = t("检测与获取更新", "Check & Get Updates")
+    val aboutReleasesSummary get() = t("检查 GitHub 最新版本并查看发布渠道", "Check latest GitHub release and download channels")
+    val updateChecking get() = t("正在检查 GitHub 最新版本…", "Checking latest GitHub release…")
+    fun updateUpToDate(tag: String): String = t("已是最新版本（$tag）", "Up to date ($tag)")
+    fun updateAvailableSummary(tag: String): String = t("发现新版本 $tag", "Update available: $tag")
+    fun updateFailed(err: String): String = t("检查更新失败：$err", "Update check failed: $err")
+    val updateRecheck get() = t("重新检查", "Check Again")
+    val updateDownloadApk get() = t("直接下载 Release APK", "Download Release APK")
     val sectionDebug get() = t("调试", "Debug")
     val saveLogsTitle get() = t("保存日志文件", "Save Log File")
     val saveLogsSummary get() = t("将模块运行日志写入应用私有目录以便排查问题", "Write diagnostic events to private app storage")
@@ -289,7 +294,20 @@ class Strings(val isEn: Boolean) {
     val mapProviderBaidu get() = t("百度地图", "Baidu Maps")
     val mapProviderGoogle get() = t("谷歌地图", "Google Maps")
     val mapProviderOsm get() = t("OpenStreetMap", "OpenStreetMap")
+    fun mapProviderLabel(provider: io.github.shintokosei.opusetta.data.MapProvider): String = when (provider) {
+        io.github.shintokosei.opusetta.data.MapProvider.AMAP -> mapProviderAmap
+        io.github.shintokosei.opusetta.data.MapProvider.BAIDU -> mapProviderBaidu
+        io.github.shintokosei.opusetta.data.MapProvider.GOOGLE -> mapProviderGoogle
+        io.github.shintokosei.opusetta.data.MapProvider.OSM -> mapProviderOsm
+    }
     val mapSwitchProvider get() = t("切换地图图源", "Switch Map Provider")
+    val mapAutoPreferTitle get() = t("API 优选（自动选最快）", "Auto Fastest API")
+    val mapAutoPreferBadge get() = t("自动", "Auto")
+    val mapPingTesting get() = t("测速中", "Pinging")
+    val mapPingTimeout get() = t("超时", "Timeout")
+    fun mapAutoPreferSelectedMsg(label: String, ms: Long): String =
+        t("已优选最快图源：$label (${ms}ms)", "Selected fastest map API: $label (${ms}ms)")
+    val mapAutoPreferFailedMsg get() = t("所有地图图源测速均超时，请检查网络连接", "All map APIs timed out; check network")
     val searchAction get() = t("搜索", "Search")
     val moreOptions get() = t("更多选项", "More Options")
     val autoScopeTargetAppMsg get() = t("已自动向 LSPosed 申请勾选 TargetApp 系应用作用域", "Requested LSPosed scope for installed TargetApp app(s)")

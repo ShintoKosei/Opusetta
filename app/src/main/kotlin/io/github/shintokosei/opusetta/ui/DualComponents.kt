@@ -33,6 +33,7 @@ import androidx.compose.material3.Icon as M3Icon
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Slider as M3Slider
 import androidx.compose.material3.Switch as M3Switch
 import androidx.compose.material3.Text as M3Text
 import androidx.compose.runtime.Composable
@@ -66,6 +67,7 @@ import io.github.shintokosei.opusetta.model.UiEngine
 import java.util.Locale
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Card
+import top.yukonga.miuix.kmp.basic.SliderDefaults
 import top.yukonga.miuix.kmp.basic.SmallTitle
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton
@@ -73,8 +75,10 @@ import top.yukonga.miuix.kmp.glass.GlassDropdownPreference
 import top.yukonga.miuix.kmp.glass.GlassPopupDefaults
 import top.yukonga.miuix.kmp.glass.GlassPopupSizing
 import top.yukonga.miuix.kmp.preference.ArrowPreference
+import top.yukonga.miuix.kmp.preference.SliderPreference
 import top.yukonga.miuix.kmp.preference.SwitchPreference
 import top.yukonga.miuix.kmp.theme.MiuixTheme
+import kotlin.math.roundToInt
 
 private val TwemojiFontFamily: FontFamily = FontFamily(
     Font(R.font.twemoji_flags, FontWeight.Normal),
@@ -374,6 +378,73 @@ fun DualArrowRow(
             colors = ListItemDefaults.colors(containerColor = Color.Transparent),
             modifier = Modifier.clickable(enabled = enabled, onClick = onClick),
         )
+    }
+}
+
+@Composable
+fun DualSegmentedSliderRow(
+    engine: UiEngine,
+    title: String,
+    options: List<String>,
+    selectedIndex: Int,
+    enabled: Boolean = true,
+    onSelectedIndexChange: (Int) -> Unit,
+) {
+    if (options.isEmpty()) return
+    val safeIndex = selectedIndex.coerceIn(0, options.lastIndex)
+    val maxIdx = options.lastIndex.coerceAtLeast(1)
+    val steps = (options.size - 2).coerceAtLeast(0)
+    if (engine == UiEngine.MIUIX) {
+        SliderPreference(
+            value = safeIndex.toFloat(),
+            onValueChange = { v ->
+                val next = v.roundToInt().coerceIn(0, options.lastIndex)
+                if (next != safeIndex) onSelectedIndexChange(next)
+            },
+            title = title,
+            valueText = options[safeIndex],
+            enabled = enabled,
+            valueRange = 0f..maxIdx.toFloat(),
+            steps = steps,
+            hapticEffect = SliderDefaults.SliderHapticEffect.Step,
+            showKeyPoints = true,
+        )
+    } else {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 10.dp),
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                M3Text(
+                    text = title,
+                    style = MaterialTheme.typography.bodyLarge,
+                    fontWeight = FontWeight.Medium,
+                    color = if (enabled) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f),
+                )
+                M3Text(
+                    text = options[safeIndex],
+                    style = MaterialTheme.typography.labelLarge,
+                    fontWeight = FontWeight.SemiBold,
+                    color = if (enabled) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f),
+                )
+            }
+            M3Slider(
+                value = safeIndex.toFloat(),
+                onValueChange = { v ->
+                    val next = v.roundToInt().coerceIn(0, options.lastIndex)
+                    if (next != safeIndex) onSelectedIndexChange(next)
+                },
+                enabled = enabled,
+                valueRange = 0f..maxIdx.toFloat(),
+                steps = steps,
+                modifier = Modifier.fillMaxWidth(),
+            )
+        }
     }
 }
 

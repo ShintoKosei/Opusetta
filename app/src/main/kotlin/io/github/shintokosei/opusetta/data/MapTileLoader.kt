@@ -1,5 +1,7 @@
 package io.github.shintokosei.opusetta.data
 
+import android.content.Context
+import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.os.Handler
 import android.os.Looper
@@ -11,12 +13,20 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import org.json.JSONArray
 import java.io.BufferedReader
+import java.io.ByteArrayOutputStream
+import java.io.File
 import java.io.InputStreamReader
 import java.net.HttpURLConnection
 import java.net.URL
 import java.net.URLEncoder
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.Executors
+import java.util.concurrent.PriorityBlockingQueue
+import java.util.concurrent.ThreadPoolExecutor
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicInteger
+import java.util.concurrent.atomic.AtomicLong
 
 data class TileKey(val provider: MapProvider, val z: Int, val x: Int, val y: Int)
 
@@ -27,32 +37,82 @@ data class PlaceSearchResult(
     val lon: Double,
 )
 
+sealed interface MapPingState {
+    data object Idle : MapPingState
+    data object Testing : MapPingState
+    data class Ready(val latencyMs: Long) : MapPingState
+    data object Failed : MapPingState
+}
+
 /**
- * Lightweight zero-API-key raster tile cache + Nominatim geocoder for pure Compose Canvas map rendering.
- * Avoids AndroidView/WebView completely so Android 16 libhwui LayerBackdrop never crashes.
+ * Two-tier (L1 memory + L2 disk) priority-scheduled raster tile loader & provider ping prober
+ * for pure Compose Canvas map rendering (zero AndroidView/WebView).
  */
 object MapTileLoader {
-    private const val UA = "Opusetta/1.3 (Android; Contact github.com)"
-    private val cache = object : LruCache<TileKey, ImageBitmap>(110) {}
+    private const val UA = "Opusetta/1.8 (Android; Contact github.com)"
+    private const val MAX_DISK_CACHE_BYTES = 32L * 1024L * 1024L
+    private const val FAIL_BACKOFF_MS = 4_000L
+
+    private val cache = object : LruCache<TileKey, ImageBitmap>(180) {}
     private val inFlight = ConcurrentHashMap.newKeySet<TileKey>()
     private val failedAt = ConcurrentHashMap<TileKey, Long>()
     private val mainHandler = Handler(Looper.getMainLooper())
-    private val pool = Executors.newFixedThreadPool(4) { r ->
-        Thread(r, "Opusetta-map-tile").apply { isDaemon = true }
+    private val revisionScheduled = AtomicBoolean(false)
+    private val viewportGen = AtomicInteger(0)
+    private val taskSeq = AtomicLong(0L)
+    private val diskWrites = AtomicInteger(0)
+
+    @Volatile
+    private var diskCacheDir: File? = null
+
+    private val diskPool = Executors.newFixedThreadPool(4) { r ->
+        Thread(r, "Opusetta-tile-disk").apply { isDaemon = true }
     }
+
+    private val netPool = ThreadPoolExecutor(
+        8,
+        8,
+        30L,
+        TimeUnit.SECONDS,
+        PriorityBlockingQueue(),
+        { r -> Thread(r, "Opusetta-tile-net").apply { isDaemon = true } },
+    ).apply { allowCoreThreadTimeOut(true) }
 
     var revision by mutableIntStateOf(0)
         private set
 
-    private fun bumpRevision() {
-        mainHandler.post { revision++ }
+    fun init(context: Context) {
+        val dir = File(context.applicationContext.cacheDir, "map_tiles")
+        if (!dir.exists()) dir.mkdirs()
+        diskCacheDir = dir
     }
 
-    fun getOrFetch(provider: MapProvider, z: Int, x: Int, y: Int): ImageBitmap? {
+    fun nextViewportGeneration(): Int = viewportGen.incrementAndGet()
+
+    private fun scheduleRevisionBump() {
+        if (revisionScheduled.compareAndSet(false, true)) {
+            mainHandler.postDelayed({
+                revisionScheduled.set(false)
+                revision++
+            }, 16L)
+        }
+    }
+
+    fun getCached(provider: MapProvider, z: Int, x: Int, y: Int): ImageBitmap? =
+        cache.get(TileKey(provider, z, x, y))
+
+    fun getOrFetch(
+        provider: MapProvider,
+        z: Int,
+        x: Int,
+        y: Int,
+        priorityScore: Int = 0,
+        generation: Int = viewportGen.get(),
+    ): ImageBitmap? {
         val key = TileKey(provider, z, x, y)
         cache.get(key)?.let { return it }
         val lastFail = failedAt[key]
-        if (lastFail != null && System.currentTimeMillis() - lastFail < 8_000L) return null
+        if (lastFail != null && System.currentTimeMillis() - lastFail < FAIL_BACKOFF_MS) return null
         if (!inFlight.add(key)) return null
 
         val urlStr = MapCoords.tileUrl(provider, z, x, y)
@@ -61,26 +121,71 @@ object MapTileLoader {
             return null
         }
 
-        pool.execute {
-            var conn: HttpURLConnection? = null
-            try {
-                conn = (URL(urlStr).openConnection() as HttpURLConnection).apply {
-                    connectTimeout = 6000
-                    readTimeout = 6000
-                    instanceFollowRedirects = true
-                    setRequestProperty("User-Agent", UA)
-                    if (provider == MapProvider.BAIDU) {
-                        setRequestProperty("Referer", "https://map.baidu.com/")
-                    } else if (provider == MapProvider.AMAP) {
-                        setRequestProperty("Referer", "https://ditu.amap.com/")
-                    }
-                }
-                if (conn.responseCode in 200..299) {
-                    val bmp = conn.inputStream.use { BitmapFactory.decodeStream(it) }
+        val diskFile = tileCacheFile(key)
+        if (diskFile != null && diskFile.isFile && diskFile.length() > 0L) {
+            diskPool.execute {
+                try {
+                    val bmp = decodeTileFile(diskFile)
                     if (bmp != null) {
                         cache.put(key, bmp.asImageBitmap())
                         failedAt.remove(key)
-                        bumpRevision()
+                        diskFile.setLastModified(System.currentTimeMillis())
+                        scheduleRevisionBump()
+                        return@execute
+                    } else {
+                        diskFile.delete()
+                    }
+                } catch (_: Throwable) {
+                    // Fall through to network fetch.
+                }
+                enqueueNetworkFetch(key, urlStr, diskFile, priorityScore, generation)
+            }
+            return null
+        }
+
+        enqueueNetworkFetch(key, urlStr, diskFile, priorityScore, generation)
+        return null
+    }
+
+    private fun enqueueNetworkFetch(
+        key: TileKey,
+        urlStr: String,
+        diskFile: File?,
+        priorityScore: Int,
+        generation: Int,
+    ) {
+        val task = PrioritizedTileTask(
+            generation = generation,
+            priorityScore = priorityScore,
+            seq = taskSeq.incrementAndGet(),
+        ) {
+            // Skip stale off-screen requests when user has already panned/zoomed further.
+            if (viewportGen.get() - generation > 4) {
+                inFlight.remove(key)
+                return@PrioritizedTileTask
+            }
+            var conn: HttpURLConnection? = null
+            try {
+                conn = openTileConnection(urlStr, key.provider, connectMs = 4_000, readMs = 5_000)
+                if (conn.responseCode in 200..299) {
+                    val bytes = conn.inputStream.use { input ->
+                        val out = ByteArrayOutputStream(16_384)
+                        val buf = ByteArray(8_192)
+                        while (true) {
+                            val n = input.read(buf)
+                            if (n <= 0) break
+                            out.write(buf, 0, n)
+                        }
+                        out.toByteArray()
+                    }
+                    val bmp = decodeTileBytes(bytes)
+                    if (bmp != null) {
+                        cache.put(key, bmp.asImageBitmap())
+                        failedAt.remove(key)
+                        scheduleRevisionBump()
+                        if (diskFile != null && bytes.isNotEmpty()) {
+                            writeDiskCacheAsync(diskFile, bytes)
+                        }
                     } else {
                         failedAt[key] = System.currentTimeMillis()
                     }
@@ -94,18 +199,136 @@ object MapTileLoader {
                 inFlight.remove(key)
             }
         }
-        return null
+        netPool.execute(task)
     }
+
+    private fun openTileConnection(
+        urlStr: String,
+        provider: MapProvider,
+        connectMs: Int,
+        readMs: Int,
+    ): HttpURLConnection = (URL(urlStr).openConnection() as HttpURLConnection).apply {
+        connectTimeout = connectMs
+        readTimeout = readMs
+        instanceFollowRedirects = true
+        setRequestProperty("User-Agent", UA)
+        setRequestProperty("Accept", "image/webp,image/png,image/*,*/*;q=0.8")
+        setRequestProperty("Accept-Encoding", "identity")
+        setRequestProperty("Connection", "keep-alive")
+        if (provider == MapProvider.BAIDU) {
+            setRequestProperty("Referer", "https://map.baidu.com/")
+        } else if (provider == MapProvider.AMAP) {
+            setRequestProperty("Referer", "https://ditu.amap.com/")
+        }
+    }
+
+    private fun decodeTileBytes(bytes: ByteArray): Bitmap? {
+        if (bytes.isEmpty()) return null
+        val opts = BitmapFactory.Options().apply {
+            inPreferredConfig = Bitmap.Config.RGB_565
+        }
+        return BitmapFactory.decodeByteArray(bytes, 0, bytes.size, opts)
+    }
+
+    private fun decodeTileFile(file: File): Bitmap? {
+        val opts = BitmapFactory.Options().apply {
+            inPreferredConfig = Bitmap.Config.RGB_565
+        }
+        return BitmapFactory.decodeFile(file.absolutePath, opts)
+    }
+
+    private fun tileCacheFile(key: TileKey): File? {
+        val dir = diskCacheDir ?: return null
+        return File(dir, "${key.provider.name.lowercase()}_${key.z}_${key.x}_${key.y}.tile")
+    }
+
+    private fun writeDiskCacheAsync(target: File, bytes: ByteArray) {
+        diskPool.execute {
+            runCatching {
+                target.parentFile?.mkdirs()
+                val tmp = File(target.parentFile, "${target.name}.tmp")
+                tmp.writeBytes(bytes)
+                if (!tmp.renameTo(target)) {
+                    target.writeBytes(bytes)
+                    tmp.delete()
+                }
+                if (diskWrites.incrementAndGet() % 40 == 0) {
+                    trimDiskCacheIfNeeded()
+                }
+            }
+        }
+    }
+
+    private fun trimDiskCacheIfNeeded() {
+        val dir = diskCacheDir ?: return
+        val files = dir.listFiles()?.filter { it.isFile } ?: return
+        var total = files.sumOf { it.length() }
+        if (total <= MAX_DISK_CACHE_BYTES) return
+        val targetBytes = (MAX_DISK_CACHE_BYTES * 3L) / 4L
+        for (f in files.sortedBy { it.lastModified() }) {
+            if (total <= targetBytes) break
+            val len = f.length()
+            if (f.delete()) total -= len
+        }
+    }
+
+    /**
+     * Measures real end-to-end RTT (ms) against a tiny z=4 tile on [provider].
+     * Returns latency in milliseconds on HTTP 2xx, or null if unreachable/timeout.
+     */
+    fun probeProviderPing(provider: MapProvider): Long? {
+        val urlStr = probeUrl(provider) ?: return null
+        var conn: HttpURLConnection? = null
+        return try {
+            val startNs = System.nanoTime()
+            conn = openTileConnection(urlStr, provider, connectMs = 3_500, readMs = 3_500)
+            val code = conn.responseCode
+            // Drain tiny response to keep connection reusable & confirm body readability.
+            runCatching {
+                val stream = if (code in 200..299) conn.inputStream else conn.errorStream
+                stream?.use { s ->
+                    val buf = ByteArray(2048)
+                    while (s.read(buf) > 0) {
+                        // discard
+                    }
+                }
+            }
+            val elapsedMs = ((System.nanoTime() - startNs) / 1_000_000L).coerceAtLeast(1L)
+            if (code in 200..299) elapsedMs else null
+        } catch (_: Throwable) {
+            null
+        } finally {
+            conn?.disconnect()
+        }
+    }
+
+    fun probeUrl(provider: MapProvider): String? {
+        val (tx, ty) = MapCoords.wgs84ToWorldTileUnits(35.0, 110.0, 4, provider)
+        return MapCoords.tileUrl(provider, 4, kotlin.math.floor(tx).toInt(), kotlin.math.floor(ty).toInt())
+    }
+
+    fun selectFastestProvider(pings: Map<MapProvider, MapPingState>): MapProvider? =
+        pings.entries
+            .mapNotNull { (provider, state) ->
+                (state as? MapPingState.Ready)?.let { provider to it.latencyMs }
+            }
+            .minByOrNull { it.second }
+            ?.first
 
     fun clearFailures() {
         failedAt.clear()
-        bumpRevision()
+        scheduleRevisionBump()
     }
 
     fun refreshAll() {
         cache.evictAll()
         failedAt.clear()
-        bumpRevision()
+        diskPool.execute {
+            runCatching {
+                diskCacheDir?.listFiles()?.forEach { it.delete() }
+            }
+        }
+        scheduleRevisionBump()
     }
 
     fun searchPlace(query: String, isEn: Boolean): List<PlaceSearchResult> {
@@ -117,8 +340,8 @@ object MapTileLoader {
             val lang = if (isEn) "en" else "zh-CN,en"
             val url = "https://nominatim.openstreetmap.org/search?format=json&limit=5&accept-language=$lang&q=$encoded"
             conn = (URL(url).openConnection() as HttpURLConnection).apply {
-                connectTimeout = 6000
-                readTimeout = 6000
+                connectTimeout = 5_000
+                readTimeout = 5_000
                 setRequestProperty("User-Agent", UA)
             }
             if (conn.responseCode !in 200..299) return emptyList()
@@ -140,6 +363,24 @@ object MapTileLoader {
             emptyList()
         } finally {
             conn?.disconnect()
+        }
+    }
+
+    private class PrioritizedTileTask(
+        val generation: Int,
+        val priorityScore: Int,
+        val seq: Long,
+        private val action: () -> Unit,
+    ) : Runnable, Comparable<PrioritizedTileTask> {
+        override fun run() = action()
+
+        override fun compareTo(other: PrioritizedTileTask): Int {
+            // Newer viewport generations always run before older ones; within the same viewport, closer to center first.
+            val genCmp = other.generation.compareTo(this.generation)
+            if (genCmp != 0) return genCmp
+            val prioCmp = this.priorityScore.compareTo(other.priorityScore)
+            if (prioCmp != 0) return prioCmp
+            return this.seq.compareTo(other.seq)
         }
     }
 }

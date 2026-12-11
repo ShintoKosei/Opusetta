@@ -15,8 +15,11 @@ import androidx.compose.runtime.setValue
 import io.github.libxposed.service.HotReloadResult
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import io.github.shintokosei.opusetta.BuildConfig
 import io.github.shintokosei.opusetta.data.AppLogger
 import io.github.shintokosei.opusetta.data.ConfigRepository
 import io.github.shintokosei.opusetta.data.HookState
@@ -26,8 +29,12 @@ import io.github.shintokosei.opusetta.data.InstalledAppsLoader
 import io.github.shintokosei.opusetta.data.IpAudit
 import io.github.shintokosei.opusetta.data.IpAuditReport
 import io.github.shintokosei.opusetta.data.IpGeo
+import io.github.shintokosei.opusetta.data.MapPingState
 import io.github.shintokosei.opusetta.data.MapProvider
+import io.github.shintokosei.opusetta.data.MapTileLoader
 import io.github.shintokosei.opusetta.data.RunningTargetInfo
+import io.github.shintokosei.opusetta.data.UpdateCheckResult
+import io.github.shintokosei.opusetta.data.UpdateChecker
 import io.github.shintokosei.opusetta.model.AppOverride
 import io.github.shintokosei.opusetta.model.BuildFingerprint
 import io.github.shintokosei.opusetta.model.HookFeatures
@@ -65,6 +72,11 @@ class AppController(
     var appsLoading by mutableStateOf(false)
         private set
 
+    var updateChecking by mutableStateOf(false)
+        private set
+    var updateResult by mutableStateOf<UpdateCheckResult?>(null)
+        private set
+
     // Active modal states
     var showRegionPickerSheet by mutableStateOf(false)
     var showIpAuditSheet by mutableStateOf(false)
@@ -85,7 +97,13 @@ class AppController(
     var showLicensesDialog by mutableStateOf(false)
     var showUpdateSheet by mutableStateOf(false)
     var requestedTabIndex by mutableStateOf<Int?>(null)
-    var mapProvider by mutableStateOf(MapProvider.OSM)
+    var mapProvider by mutableStateOf(MapProvider.AMAP)
+    var mapAutoPreferred by mutableStateOf(true)
+    var mapPings by mutableStateOf<Map<MapProvider, MapPingState>>(emptyMap())
+        private set
+    var mapPinging by mutableStateOf(false)
+        private set
+    private var mapPingGeneration = 0
     var targetsSearchVisible by mutableStateOf(false)
     var targetsShowSystem by mutableStateOf(false)
     private var autoScopeRequested = false
@@ -115,12 +133,71 @@ class AppController(
         }
     }
 
-    fun regenerateAndroidId() {
-        val nextSeed = Identifiers.generateRandomSeed("aid")
-        updateConfig { it.copy(customAndroidIdSeed = nextSeed) }
-        val newId = Identifiers.deriveAndroidId(nextSeed)
-        val s = Strings.of(ConfigRepository.config.value.language)
-        onToast(s.androidIdRegeneratedMsg(newId))
+    fun selectMapProvider(provider: MapProvider) {
+        mapAutoPreferred = false
+        mapProvider = provider
+    }
+
+    fun enableAutoPreferredMap(showToast: Boolean = true) {
+        mapAutoPreferred = true
+        val existingFastest = MapTileLoader.selectFastestProvider(mapPings)
+        if (existingFastest != null) {
+            mapProvider = existingFastest
+        }
+        probeMapApis(applyFastest = true, showToast = showToast)
+    }
+
+    fun probeMapApis(applyFastest: Boolean = false, showToast: Boolean = false) {
+        val gen = ++mapPingGeneration
+        mapPinging = true
+        mapPings = MapProvider.entries.associateWith { MapPingState.Testing }
+        scope.launch {
+            var appliedFirst = false
+            val jobs = MapProvider.entries.map { provider ->
+                async(Dispatchers.IO) {
+                    val ms = MapTileLoader.probeProviderPing(provider)
+                    val state: MapPingState = if (ms != null) MapPingState.Ready(ms) else MapPingState.Failed
+                    withContext(Dispatchers.Main) {
+                        if (gen != mapPingGeneration) return@withContext
+                        mapPings = mapPings + (provider to state)
+                        if (applyFastest && mapAutoPreferred && !appliedFirst && state is MapPingState.Ready) {
+                            appliedFirst = true
+                            mapProvider = provider
+                        }
+                    }
+                    provider to state
+                }
+            }
+            val allResults = jobs.awaitAll().toMap()
+            if (gen != mapPingGeneration) return@launch
+            mapPings = allResults
+            mapPinging = false
+            if (applyFastest && mapAutoPreferred) {
+                val best = MapTileLoader.selectFastestProvider(allResults)
+                val s = Strings.of(ConfigRepository.config.value.language)
+                if (best != null) {
+                    mapProvider = best
+                    val ms = (allResults[best] as? MapPingState.Ready)?.latencyMs ?: 0L
+                    if (showToast) {
+                        onToast(s.mapAutoPreferSelectedMsg(s.mapProviderLabel(best), ms))
+                    }
+                } else if (showToast) {
+                    onToast(s.mapAutoPreferFailedMsg)
+                }
+            }
+        }
+    }
+
+    fun checkForUpdates(force: Boolean = true) {
+        if (updateChecking || (!force && updateResult != null)) return
+        updateChecking = true
+        scope.launch {
+            val res = withContext(Dispatchers.IO) {
+                UpdateChecker.check(BuildConfig.VERSION_NAME)
+            }
+            updateResult = res
+            updateChecking = false
+        }
     }
 
     fun regenerateWifiSeed() {
