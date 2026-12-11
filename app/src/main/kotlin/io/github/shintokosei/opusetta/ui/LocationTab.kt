@@ -11,7 +11,12 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.detectTransformGestures
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.calculateCentroid
+import androidx.compose.foundation.gestures.calculateCentroidSize
+import androidx.compose.foundation.gestures.calculatePan
+import androidx.compose.foundation.gestures.calculateZoom
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -60,6 +65,7 @@ import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.positionChanged
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
@@ -86,6 +92,7 @@ import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.glass.GlassTextField
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import java.util.Locale
+import kotlin.math.abs
 import kotlin.math.ceil
 import kotlin.math.floor
 import kotlin.math.ln
@@ -366,42 +373,81 @@ fun LocationTab(
                     .fillMaxSize()
                     .onSizeChanged { mapSize = it }
                     .pointerInput(provider) {
-                        detectTransformGestures { centroid, pan, gestureZoom, _ ->
-                            val curZoom = zoomAnim.value
-                            val baseZ = floor(curZoom).toInt().coerceIn(provider.minZoom, provider.maxZoom)
-                            val curScale = 2f.pow(curZoom - baseZ)
-                            val curTilePx = baseTilePx * curScale
+                        awaitEachGesture {
+                            var zoom = 1f
+                            var pan = Offset.Zero
+                            var pastTouchSlop = false
+                            val touchSlop = viewConfiguration.touchSlop
 
-                            val halfW = size.width / 2f
-                            val halfH = size.height / 2f
+                            awaitFirstDown(requireUnconsumed = false)
+                            do {
+                                val event = awaitPointerEvent()
+                                val canceled = event.changes.any { it.isConsumed }
+                                if (!canceled) {
+                                    val activeCount = event.changes.count { it.pressed }
+                                    val zoomChange = event.calculateZoom()
+                                    val panChange = event.calculatePan()
 
-                            // 1. Apply continuous pan
-                            var (tx, ty) = MapCoords.wgs84ToWorldTileUnits(centerLat, centerLon, baseZ, provider)
-                            if (pan != Offset.Zero) {
-                                tx -= (pan.x / curTilePx).toDouble()
-                                ty -= (pan.y / curTilePx).toDouble()
-                            }
+                                    if (!pastTouchSlop) {
+                                        zoom *= zoomChange
+                                        pan += panChange
+                                        val centroidSize = event.calculateCentroidSize(useCurrent = false)
+                                        val zoomMotion = abs(1f - zoom) * centroidSize
+                                        val panMotion = pan.getDistance()
+                                        // Lock immediately on 2+ fingers so HorizontalPager never hijacks
+                                        // Finger #1 during symmetric pinch-zoom (where centroid pan ~ 0).
+                                        if (activeCount >= 2 || zoomMotion > touchSlop * 0.5f || panMotion > touchSlop * 0.5f) {
+                                            pastTouchSlop = true
+                                        }
+                                    }
 
-                            // 2. Apply continuous smooth pinch zoom anchored around fingers' centroid
-                            if (gestureZoom != 1f && gestureZoom.isFinite() && gestureZoom > 0f) {
-                                val deltaZoom = (ln(gestureZoom.toDouble()) / ln(2.0)).toFloat()
-                                val nextZoom = (curZoom + deltaZoom).coerceIn(
-                                    provider.minZoom.toFloat(),
-                                    provider.maxZoom.toFloat(),
-                                )
-                                val appliedFactor = 2.0.pow((nextZoom - curZoom).toDouble())
-                                if (appliedFactor != 1.0) {
-                                    val dxPx = (centroid.x - halfW).toDouble()
-                                    val dyPx = (centroid.y - halfH).toDouble()
-                                    tx += (dxPx / curTilePx) * (1.0 - 1.0 / appliedFactor)
-                                    ty += (dyPx / curTilePx) * (1.0 - 1.0 / appliedFactor)
-                                    scope.launch { zoomAnim.snapTo(nextZoom) }
+                                    if (pastTouchSlop) {
+                                        val centroid = event.calculateCentroid(useCurrent = false)
+                                        if (zoomChange != 1f || panChange != Offset.Zero) {
+                                            val zNow = zoomAnim.value
+                                            val baseZ = floor(zNow).toInt().coerceIn(provider.minZoom, provider.maxZoom)
+                                            val curScale = 2f.pow(zNow - baseZ)
+                                            val curTilePx = baseTilePx * curScale
+
+                                            val halfW = size.width / 2f
+                                            val halfH = size.height / 2f
+
+                                            // 1. Apply continuous pan
+                                            var (tx, ty) = MapCoords.wgs84ToWorldTileUnits(centerLat, centerLon, baseZ, provider)
+                                            if (panChange != Offset.Zero) {
+                                                tx -= (panChange.x / curTilePx).toDouble()
+                                                ty -= (panChange.y / curTilePx).toDouble()
+                                            }
+
+                                            // 2. Apply continuous smooth pinch zoom anchored around fingers' centroid
+                                            if (zoomChange != 1f && zoomChange.isFinite() && zoomChange > 0f) {
+                                                val deltaZoom = (ln(zoomChange.toDouble()) / ln(2.0)).toFloat()
+                                                val nextZoom = (zNow + deltaZoom).coerceIn(
+                                                    provider.minZoom.toFloat(),
+                                                    provider.maxZoom.toFloat(),
+                                                )
+                                                val appliedFactor = 2.0.pow((nextZoom - zNow).toDouble())
+                                                if (appliedFactor != 1.0) {
+                                                    val dxPx = (centroid.x - halfW).toDouble()
+                                                    val dyPx = (centroid.y - halfH).toDouble()
+                                                    tx += (dxPx / curTilePx) * (1.0 - 1.0 / appliedFactor)
+                                                    ty += (dyPx / curTilePx) * (1.0 - 1.0 / appliedFactor)
+                                                    scope.launch { zoomAnim.snapTo(nextZoom) }
+                                                }
+                                            }
+
+                                            val updated = MapCoords.worldTileUnitsToWgs84(tx, ty, baseZ, provider)
+                                            centerLat = updated.lat
+                                            centerLon = updated.lon
+                                        }
+                                        event.changes.forEach { change ->
+                                            if (change.positionChanged() || activeCount >= 2) {
+                                                change.consume()
+                                            }
+                                        }
+                                    }
                                 }
-                            }
-
-                            val updated = MapCoords.worldTileUnitsToWgs84(tx, ty, baseZ, provider)
-                            centerLat = updated.lat
-                            centerLon = updated.lon
+                            } while (!canceled && event.changes.any { it.pressed })
                         }
                     },
             ) {

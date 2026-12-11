@@ -65,6 +65,8 @@ object MapTileLoader {
     @Volatile
     private var diskCacheDir: File? = null
 
+    private val lastProbeMs = ConcurrentHashMap<MapProvider, Long>()
+
     private val diskPool = Executors.newFixedThreadPool(4) { r ->
         Thread(r, "Opusetta-tile-disk").apply { isDaemon = true }
     }
@@ -82,9 +84,20 @@ object MapTileLoader {
         private set
 
     fun init(context: Context) {
-        val dir = File(context.applicationContext.cacheDir, "map_tiles")
+        val root = context.applicationContext.cacheDir
+        val dir = File(root, "map_tiles_v2")
         if (!dir.exists()) dir.mkdirs()
         diskCacheDir = dir
+        // Clean up legacy v1 tile cache (which cached no-label / blank AMap tiles).
+        val legacy = File(root, "map_tiles")
+        if (legacy.exists()) {
+            diskPool.execute {
+                try {
+                    legacy.deleteRecursively()
+                } catch (_: Throwable) {
+                }
+            }
+        }
     }
 
     fun nextViewportGeneration(): Int = viewportGen.incrementAndGet()
@@ -147,6 +160,23 @@ object MapTileLoader {
         return null
     }
 
+    private fun resolveFetchCandidates(key: TileKey): List<Pair<MapProvider, String>> {
+        // AMap public raster tiles only cover overseas regions up to z=9 (returning 179B blank tiles at z>=10).
+        // Outside China, AMap & Google/OSM share identical Web Mercator tile coordinates, so seamlessly fall back.
+        if (key.provider == MapProvider.AMAP && key.z >= 10 && MapCoords.isTileOutOfChina(key.z, key.x, key.y)) {
+            val googleMs = lastProbeMs[MapProvider.GOOGLE]
+            val osmMs = lastProbeMs[MapProvider.OSM]
+            val order = if (osmMs != null && (googleMs == null || osmMs < googleMs)) {
+                listOf(MapProvider.OSM, MapProvider.GOOGLE)
+            } else {
+                listOf(MapProvider.GOOGLE, MapProvider.OSM)
+            }
+            return order.mapNotNull { p -> MapCoords.tileUrl(p, key.z, key.x, key.y)?.let { p to it } }
+        }
+        val primary = MapCoords.tileUrl(key.provider, key.z, key.x, key.y) ?: return emptyList()
+        return listOf(key.provider to primary)
+    }
+
     private fun enqueueNetworkFetch(
         key: TileKey,
         urlStr: String,
@@ -154,6 +184,7 @@ object MapTileLoader {
         priorityScore: Int,
         generation: Int,
     ) {
+        val candidates = resolveFetchCandidates(key).ifEmpty { listOf(key.provider to urlStr) }
         val task = PrioritizedTileTask(
             generation = generation,
             priorityScore = priorityScore,
@@ -164,38 +195,45 @@ object MapTileLoader {
                 inFlight.remove(key)
                 return@PrioritizedTileTask
             }
-            var conn: HttpURLConnection? = null
+            var loaded = false
             try {
-                conn = openTileConnection(urlStr, key.provider, connectMs = 4_000, readMs = 5_000)
-                if (conn.responseCode in 200..299) {
-                    val bytes = conn.inputStream.use { input ->
-                        val out = ByteArrayOutputStream(16_384)
-                        val buf = ByteArray(8_192)
-                        while (true) {
-                            val n = input.read(buf)
-                            if (n <= 0) break
-                            out.write(buf, 0, n)
+                for ((fetchProvider, fetchUrl) in candidates) {
+                    var conn: HttpURLConnection? = null
+                    try {
+                        conn = openTileConnection(fetchUrl, fetchProvider, connectMs = 4_000, readMs = 5_000)
+                        if (conn.responseCode in 200..299) {
+                            val bytes = conn.inputStream.use { input ->
+                                val out = ByteArrayOutputStream(16_384)
+                                val buf = ByteArray(8_192)
+                                while (true) {
+                                    val n = input.read(buf)
+                                    if (n <= 0) break
+                                    out.write(buf, 0, n)
+                                }
+                                out.toByteArray()
+                            }
+                            val bmp = decodeTileBytes(bytes)
+                            if (bmp != null) {
+                                cache.put(key, bmp.asImageBitmap())
+                                failedAt.remove(key)
+                                scheduleRevisionBump()
+                                if (diskFile != null && bytes.isNotEmpty()) {
+                                    writeDiskCacheAsync(diskFile, bytes)
+                                }
+                                loaded = true
+                                break
+                            }
                         }
-                        out.toByteArray()
+                    } catch (_: Throwable) {
+                        // Try next fallback candidate if available.
+                    } finally {
+                        conn?.disconnect()
                     }
-                    val bmp = decodeTileBytes(bytes)
-                    if (bmp != null) {
-                        cache.put(key, bmp.asImageBitmap())
-                        failedAt.remove(key)
-                        scheduleRevisionBump()
-                        if (diskFile != null && bytes.isNotEmpty()) {
-                            writeDiskCacheAsync(diskFile, bytes)
-                        }
-                    } else {
-                        failedAt[key] = System.currentTimeMillis()
-                    }
-                } else {
+                }
+                if (!loaded) {
                     failedAt[key] = System.currentTimeMillis()
                 }
-            } catch (_: Throwable) {
-                failedAt[key] = System.currentTimeMillis()
             } finally {
-                conn?.disconnect()
                 inFlight.remove(key)
             }
         }
@@ -244,7 +282,7 @@ object MapTileLoader {
 
     private fun writeDiskCacheAsync(target: File, bytes: ByteArray) {
         diskPool.execute {
-            runCatching {
+            try {
                 target.parentFile?.mkdirs()
                 val tmp = File(target.parentFile, "${target.name}.tmp")
                 tmp.writeBytes(bytes)
@@ -255,6 +293,7 @@ object MapTileLoader {
                 if (diskWrites.incrementAndGet() % 40 == 0) {
                     trimDiskCacheIfNeeded()
                 }
+            } catch (_: Throwable) {
             }
         }
     }
@@ -284,7 +323,7 @@ object MapTileLoader {
             conn = openTileConnection(urlStr, provider, connectMs = 3_500, readMs = 3_500)
             val code = conn.responseCode
             // Drain tiny response to keep connection reusable & confirm body readability.
-            runCatching {
+            try {
                 val stream = if (code in 200..299) conn.inputStream else conn.errorStream
                 stream?.use { s ->
                     val buf = ByteArray(2048)
@@ -292,10 +331,18 @@ object MapTileLoader {
                         // discard
                     }
                 }
+            } catch (_: Throwable) {
             }
             val elapsedMs = ((System.nanoTime() - startNs) / 1_000_000L).coerceAtLeast(1L)
-            if (code in 200..299) elapsedMs else null
+            if (code in 200..299) {
+                lastProbeMs[provider] = elapsedMs
+                elapsedMs
+            } else {
+                lastProbeMs.remove(provider)
+                null
+            }
         } catch (_: Throwable) {
+            lastProbeMs.remove(provider)
             null
         } finally {
             conn?.disconnect()
@@ -307,13 +354,24 @@ object MapTileLoader {
         return MapCoords.tileUrl(provider, 4, kotlin.math.floor(tx).toInt(), kotlin.math.floor(ty).toInt())
     }
 
-    fun selectFastestProvider(pings: Map<MapProvider, MapPingState>): MapProvider? =
-        pings.entries
+    fun selectFastestProvider(
+        pings: Map<MapProvider, MapPingState>,
+        preferGlobal: Boolean = false,
+    ): MapProvider? {
+        if (preferGlobal) {
+            val globalBest = listOf(MapProvider.GOOGLE, MapProvider.OSM)
+                .mapNotNull { p -> (pings[p] as? MapPingState.Ready)?.let { p to it.latencyMs } }
+                .minByOrNull { it.second }
+                ?.first
+            if (globalBest != null) return globalBest
+        }
+        return pings.entries
             .mapNotNull { (provider, state) ->
                 (state as? MapPingState.Ready)?.let { provider to it.latencyMs }
             }
             .minByOrNull { it.second }
             ?.first
+    }
 
     fun clearFailures() {
         failedAt.clear()
@@ -324,8 +382,9 @@ object MapTileLoader {
         cache.evictAll()
         failedAt.clear()
         diskPool.execute {
-            runCatching {
+            try {
                 diskCacheDir?.listFiles()?.forEach { it.delete() }
+            } catch (_: Throwable) {
             }
         }
         scheduleRevisionBump()

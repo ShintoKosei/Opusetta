@@ -241,6 +241,14 @@ object MapCoords {
         return LatLon(lat.coerceIn(-85.0511, 85.0511), lon)
     }
 
+    fun isTileOutOfChina(zoom: Int, gridX: Int, gridY: Int): Boolean {
+        val n = 1 shl zoom
+        if (gridY < 0 || gridY >= n) return true
+        val wrappedX = ((gridX % n) + n) % n
+        val center = tileUnitsToWebMercator(wrappedX + 0.5, gridY + 0.5, zoom)
+        return isOutOfChina(center.lat, center.lon)
+    }
+
     /**
      * Converts a Canvas tile grid index `(gridX, gridY)` (where `gridY` increases downward)
      * into the provider's tile URL, or null if out of vertical bounds.
@@ -262,8 +270,8 @@ object MapCoords {
         return when (provider) {
             MapProvider.AMAP -> {
                 val sub = (abs(x + y) % 4) + 1
-                // scl=2 returns crisp 512x512 HD Retina tiles (verified HTTP 200 image/png)
-                "https://wprd0$sub.is.autonavi.com/appmaptile?x=$x&y=$y&z=$zoom&lang=zh_cn&size=1&scl=2&style=7"
+                // webrd0x + style=8 includes full Chinese street/POI/metro labels (wprd + scl=2 strips all labels)
+                "https://webrd0$sub.is.autonavi.com/appmaptile?lang=zh_cn&size=1&scale=1&style=8&x=$x&y=$y&z=$zoom"
             }
             MapProvider.GOOGLE -> {
                 val sub = abs(x + y) % 4

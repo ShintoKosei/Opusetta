@@ -744,7 +744,7 @@ private fun HomeTabsStage(
                     visuals = popupVisuals,
                 ) {
                     val statusColors = LocalStatusColors.current
-                    val fastestProvider = MapTileLoader.selectFastestProvider(controller.mapPings)
+                    val fastestProvider = controller.fastestMapProvider()
                     val fastestMs = fastestProvider?.let { (controller.mapPings[it] as? MapPingState.Ready)?.latencyMs }
                     Row(
                         modifier = Modifier
@@ -918,7 +918,7 @@ private fun HomeTabsStage(
                                     shape = RoundedCornerShape(16.dp),
                                 ) {
                                     val statusColors = LocalStatusColors.current
-                                    val fastestProvider = MapTileLoader.selectFastestProvider(controller.mapPings)
+                                    val fastestProvider = controller.fastestMapProvider()
                                     val fastestMs = fastestProvider?.let { (controller.mapPings[it] as? MapPingState.Ready)?.latencyMs }
                                     DropdownMenuItem(
                                         leadingIcon = {

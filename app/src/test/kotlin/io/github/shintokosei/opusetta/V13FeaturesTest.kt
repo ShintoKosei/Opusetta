@@ -61,9 +61,13 @@ class V13FeaturesTest {
         assertNotNull(nyUrl)
         assertTrue(nyUrl!!.contains("x=M120"))
 
-        // HD 512px tile flags verified for AMap & Google
-        assertTrue(MapCoords.tileUrl(MapProvider.AMAP, 14, 13490, 6205)!!.contains("scl=2"))
+        // Labeled AMap (webrd style=8) & HD Google tile flags verified
+        val amapUrl = MapCoords.tileUrl(MapProvider.AMAP, 14, 13490, 6205)!!
+        assertTrue(amapUrl.contains("webrd0") && amapUrl.contains("style=8"))
         assertTrue(MapCoords.tileUrl(MapProvider.GOOGLE, 14, 13490, 6205)!!.contains("scale=2"))
+        // Beijing tile is inside China; New York tile is outside China (triggers AMap z>=10 global fallback)
+        assertTrue(!MapCoords.isTileOutOfChina(13, 6745, 3102))
+        assertTrue(MapCoords.isTileOutOfChina(13, 2412, 3080))
     }
 
     @Test
@@ -97,10 +101,11 @@ class V13FeaturesTest {
         val mixed = mapOf(
             MapProvider.AMAP to MapPingState.Ready(42L),
             MapProvider.BAIDU to MapPingState.Ready(88L),
-            MapProvider.GOOGLE to MapPingState.Failed,
+            MapProvider.GOOGLE to MapPingState.Ready(110L),
             MapProvider.OSM to MapPingState.Testing,
         )
-        assertEquals(MapProvider.AMAP, MapTileLoader.selectFastestProvider(mixed))
+        assertEquals(MapProvider.AMAP, MapTileLoader.selectFastestProvider(mixed, preferGlobal = false))
+        assertEquals(MapProvider.GOOGLE, MapTileLoader.selectFastestProvider(mixed, preferGlobal = true))
 
         val noneReady = mapOf(
             MapProvider.AMAP to MapPingState.Failed,

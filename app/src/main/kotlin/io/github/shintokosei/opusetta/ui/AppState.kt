@@ -29,6 +29,7 @@ import io.github.shintokosei.opusetta.data.InstalledAppsLoader
 import io.github.shintokosei.opusetta.data.IpAudit
 import io.github.shintokosei.opusetta.data.IpAuditReport
 import io.github.shintokosei.opusetta.data.IpGeo
+import io.github.shintokosei.opusetta.data.MapCoords
 import io.github.shintokosei.opusetta.data.MapPingState
 import io.github.shintokosei.opusetta.data.MapProvider
 import io.github.shintokosei.opusetta.data.MapTileLoader
@@ -133,6 +134,15 @@ class AppController(
         }
     }
 
+    private fun isCurrentRegionOutsideChina(): Boolean {
+        val cfg = ConfigRepository.config.value
+        val active = cfg.findRegion(cfg.activeRegionId)
+        return MapCoords.isOutOfChina(active.lat, active.lon)
+    }
+
+    fun fastestMapProvider(): MapProvider? =
+        MapTileLoader.selectFastestProvider(mapPings, preferGlobal = isCurrentRegionOutsideChina())
+
     fun selectMapProvider(provider: MapProvider) {
         mapAutoPreferred = false
         mapProvider = provider
@@ -140,7 +150,8 @@ class AppController(
 
     fun enableAutoPreferredMap(showToast: Boolean = true) {
         mapAutoPreferred = true
-        val existingFastest = MapTileLoader.selectFastestProvider(mapPings)
+        val preferGlobal = isCurrentRegionOutsideChina()
+        val existingFastest = MapTileLoader.selectFastestProvider(mapPings, preferGlobal = preferGlobal)
         if (existingFastest != null) {
             mapProvider = existingFastest
         }
@@ -149,6 +160,7 @@ class AppController(
 
     fun probeMapApis(applyFastest: Boolean = false, showToast: Boolean = false) {
         val gen = ++mapPingGeneration
+        val preferGlobal = isCurrentRegionOutsideChina()
         mapPinging = true
         mapPings = MapProvider.entries.associateWith { MapPingState.Testing }
         scope.launch {
@@ -160,7 +172,8 @@ class AppController(
                     withContext(Dispatchers.Main) {
                         if (gen != mapPingGeneration) return@withContext
                         mapPings = mapPings + (provider to state)
-                        if (applyFastest && mapAutoPreferred && !appliedFirst && state is MapPingState.Ready) {
+                        val isGlobalProvider = provider == MapProvider.GOOGLE || provider == MapProvider.OSM
+                        if (applyFastest && mapAutoPreferred && !appliedFirst && state is MapPingState.Ready && (!preferGlobal || isGlobalProvider)) {
                             appliedFirst = true
                             mapProvider = provider
                         }
@@ -173,7 +186,7 @@ class AppController(
             mapPings = allResults
             mapPinging = false
             if (applyFastest && mapAutoPreferred) {
-                val best = MapTileLoader.selectFastestProvider(allResults)
+                val best = MapTileLoader.selectFastestProvider(allResults, preferGlobal = preferGlobal)
                 val s = Strings.of(ConfigRepository.config.value.language)
                 if (best != null) {
                     mapProvider = best
