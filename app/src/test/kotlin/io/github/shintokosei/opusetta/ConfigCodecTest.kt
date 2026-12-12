@@ -1,3 +1,27 @@
+/*
+ * Opusetta - An Xposed/LSPosed module for Android region & device integrity.
+ * Copyright (C) 2026 ShintoKosei
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * Additional permission under GNU GPL version 3 section 7:
+ * If you modify this Program, or any covered work, by linking or combining it
+ * with the proprietary \core-private\ module (and its native libraries) maintained
+ * by ShintoKosei, containing parts covered by separate terms, the licensors of
+ * this Program grant you additional permission to convey the resulting work.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program. If not, see <https://www.gnu.org/licenses/>.
+ */
+
 package io.github.shintokosei.opusetta
 
 import io.github.shintokosei.opusetta.data.ConfigCodec
@@ -80,8 +104,8 @@ class ConfigCodecTest {
             pinnedRegionIds = listOf("jp_tyo", "us_ny"),
             customDevices = listOf(customDevice),
             appOverrides = mapOf(
-                "com.example.target" to AppOverride(
-                    packageName = "com.example.target",
+                "com.anthropic.claude" to AppOverride(
+                    packageName = "com.anthropic.claude",
                     enabled = true,
                     inheritGlobal = false,
                     regionId = customRegion.id,
@@ -89,8 +113,8 @@ class ConfigCodecTest {
                     features = HookFeatures(telephony = true, location = false),
                     guard = PreLaunchGuardConfig(enabled = true, strictRawSystem = false, checkExitIp = true, blockedCountries = listOf("CN")),
                 ),
-                "com.example.target.companion" to AppOverride(
-                    packageName = "com.example.target.companion",
+                "com.anthropic.aibo" to AppOverride(
+                    packageName = "com.anthropic.aibo",
                     enabled = true,
                     inheritGlobal = true,
                 ),
@@ -113,15 +137,15 @@ class ConfigCodecTest {
         assertNotNull(decoded)
         assertEquals(cfg, decoded)
 
-        val targetAppEff = decoded!!.effectiveFor("com.example.target")
-        assertTrue(targetAppEff.enabled)
-        assertEquals("ch", targetAppEff.region.iso)
-        assertEquals("Pixel 8", targetAppEff.device.model)
-        assertFalse(targetAppEff.features.location)
-        assertEquals(setOf("CN"), targetAppEff.guard.normalizedBlockedCountries)
-        assertFalse(targetAppEff.guard.strictRawSystem)
+        val claudeEff = decoded!!.effectiveFor("com.anthropic.claude")
+        assertTrue(claudeEff.enabled)
+        assertEquals("ch", claudeEff.region.iso)
+        assertEquals("Pixel 8", claudeEff.device.model)
+        assertFalse(claudeEff.features.location)
+        assertEquals(setOf("CN"), claudeEff.guard.normalizedBlockedCountries)
+        assertFalse(claudeEff.guard.strictRawSystem)
 
-        val duetEff = decoded.effectiveFor("com.example.target.companion")
+        val duetEff = decoded.effectiveFor("com.anthropic.aibo")
         assertTrue(duetEff.enabled)
         assertEquals("jp", duetEff.region.iso)
         assertTrue(duetEff.guard.strictRawSystem)

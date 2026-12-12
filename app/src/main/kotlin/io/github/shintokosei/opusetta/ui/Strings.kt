@@ -1,3 +1,27 @@
+/*
+ * Opusetta - An Xposed/LSPosed module for Android region & device integrity.
+ * Copyright (C) 2026 ShintoKosei
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * Additional permission under GNU GPL version 3 section 7:
+ * If you modify this Program, or any covered work, by linking or combining it
+ * with the proprietary \core-private\ module (and its native libraries) maintained
+ * by ShintoKosei, containing parts covered by separate terms, the licensors of
+ * this Program grant you additional permission to convey the resulting work.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program. If not, see <https://www.gnu.org/licenses/>.
+ */
+
 package io.github.shintokosei.opusetta.ui
 
 import io.github.shintokosei.opusetta.model.UiLanguage
@@ -69,11 +93,11 @@ class Strings(val isEn: Boolean) {
     val ipAuditAction get() = t("本机IP体检", "Local IP Check")
     fun ipRiskScoreLabel(score: Int): String = t("风险评分 $score", "Risk $score")
     val ipAuditTitle get() = t("本机 IP 与防封体检", "Local IP & Anti-Ban Audit")
-    val ipAuditRunning get() = t("正在并行检测 TargetApp 出口、IPv4/IPv6 双栈、IPPure/IPInfo 多库与系统 DNS…", "Running parallel checks: TargetApp edges, IPv4/IPv6, IPPure/IPInfo & system DNS…")
+    val ipAuditRunning get() = t("正在并行检测目标服务出口、IPv4/IPv6 双栈、IPPure/IPInfo 多库与系统 DNS…", "Running parallel checks: target edges, IPv4/IPv6, IPPure/IPInfo & system DNS…")
     val ipAuditReRun get() = t("重新体检", "Re-run Audit")
     val ipAuditPassBanner get() = t("体检通过 · 出口与基础防封状态良好", "All Clear · Clean exit & guard configuration")
     val ipAuditWarnBanner get() = t("存在风控提醒 · 建议按下方详情优化", "Warnings Found · Review items below before heavy use")
-    val ipAuditFailBanner get() = t("检测到高危泄露 · 请修复后再打开或登录 TargetApp", "High-Risk Leak Detected · Fix issues before using TargetApp")
+    val ipAuditFailBanner get() = t("检测到高危泄露 · 请修复后再打开目标应用", "High-Risk Leak Detected · Fix issues before launching target apps")
     val ipAuditExternalSection get() = t("在线专业体检（跳转浏览器）", "External Online Checkers (Browser)")
     val ipAuditOpenBrowserFail get() = t("无法打开浏览器", "Unable to open browser")
     val ipDatacenterWarn get() = t(
@@ -111,7 +135,7 @@ class Strings(val isEn: Boolean) {
     val areaApac get() = t("亚太", "Asia-Pac")
     val areaMeaLatam get() = t("拉美/中东", "LatAm/MEA")
     val areaGuarded get() = t("熔断地区", "Guarded")
-    val targetAppGuardedBadge get() = t("TargetApp 熔断区", "TargetApp Blocked")
+    val claudeGuardedBadge get() = t("熔断保护区", "Blocked Region")
     val pinRegionAction get() = t("置顶收藏", "Pin")
     val unpinRegionAction get() = t("取消置顶", "Unpin")
     val modifiedTag get() = t("已修改", "Modified")
@@ -187,9 +211,9 @@ class Strings(val isEn: Boolean) {
     val guardPresetStrict get() = t("高风险全集", "Full Restricted")
     val guardPresetUsJp get() = t("美/日/英", "US / JP / GB")
     val guardPresetClear get() = t("清空", "Clear")
-    val targetAppGuardFixedNote get() = t(
-        "提示：TargetApp 与 TargetApp Duet 启用熔断守卫时，始终强制包含中国大陆 (CN)、中国香港 (HK)、中国澳门 (MO)。",
-        "Note: TargetApp & TargetApp Duet always enforce China (CN), Hong Kong (HK), and Macau (MO) when guard is enabled.",
+    val claudeGuardFixedNote get() = t(
+        "提示：预设重点目标应用启用熔断守卫时，始终强制包含中国大陆 (CN)、中国香港 (HK)、中国澳门 (MO)。",
+        "Note: Default protected target apps always enforce China (CN), Hong Kong (HK), and Macau (MO) when guard is enabled.",
     )
 
     val sectionHookGroups get() = t("Hook 信号分组", "Hook Signal Groups")
@@ -310,7 +334,7 @@ class Strings(val isEn: Boolean) {
     val mapAutoPreferFailedMsg get() = t("所有地图图源测速均超时，请检查网络连接", "All map APIs timed out; check network")
     val searchAction get() = t("搜索", "Search")
     val moreOptions get() = t("更多选项", "More Options")
-    val autoScopeTargetAppMsg get() = t("已自动向 LSPosed 申请勾选 TargetApp 系应用作用域", "Requested LSPosed scope for installed TargetApp app(s)")
+    val autoScopeClaudeMsg get() = t("已自动向 LSPosed 申请勾选推荐目标应用作用域", "Requested LSPosed scope for recommended target app(s)")
     val mapSearchHint get() = t("搜索城市或地点", "Search city or place")
     val mapApplyAction get() = t("应用选点到当前地区", "Apply Picked Coordinates")
     val mapManualShortAction get() = t("手动坐标", "Coords")
@@ -345,9 +369,9 @@ class Strings(val isEn: Boolean) {
     val resetDoneMsg get() = t("已恢复默认配置", "Reset to defaults")
     val scopeApprovedMsg get() = t("作用域已更新，请重启目标应用生效", "Scope updated; restart target app to apply")
     val seedNames get() = if (isEn) {
-        listOf("System Wallpaper", "TargetApp Terracotta", "Ocean Blue", "Forest Green", "Royal Violet", "Amber Gold", "Rose Pink")
+        listOf("System Wallpaper", "Warm Terracotta", "Ocean Blue", "Forest Green", "Royal Violet", "Amber Gold", "Rose Pink")
     } else {
-        listOf("系统壁纸取色", "TargetApp 陶土橙", "海蓝", "森绿", "紫韵", "琥珀金", "玫瑰粉")
+        listOf("系统壁纸取色", "陶土橙", "海蓝", "森绿", "紫韵", "琥珀金", "玫瑰粉")
     }
 
     companion object {

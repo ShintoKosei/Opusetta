@@ -1,3 +1,27 @@
+/*
+ * Opusetta - An Xposed/LSPosed module for Android region & device integrity.
+ * Copyright (C) 2026 ShintoKosei
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * Additional permission under GNU GPL version 3 section 7:
+ * If you modify this Program, or any covered work, by linking or combining it
+ * with the proprietary \core-private\ module (and its native libraries) maintained
+ * by ShintoKosei, containing parts covered by separate terms, the licensors of
+ * this Program grant you additional permission to convey the resulting work.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program. If not, see <https://www.gnu.org/licenses/>.
+ */
+
 package io.github.shintokosei.opusetta.model
 
 import java.util.Locale
@@ -70,6 +94,8 @@ data class PreLaunchGuardConfig(
             .map { it.trim().uppercase(Locale.ROOT) }
             .filter { it.length == 2 }
             .toSet()
+
+    override fun toString(): String = "g"
 
     companion object {
         val DEFAULT_BLOCKED_COUNTRIES = listOf("CN", "HK", "MO")
@@ -220,8 +246,8 @@ data class ModuleConfig(
 
     companion object {
         const val CURRENT_SCHEMA_VERSION = 1
-        const val RECOMMENDED_PACKAGE = "com.example.target"
-        const val RECOMMENDED_DUET_PACKAGE = "com.example.target.companion"
+        const val RECOMMENDED_PACKAGE = "com.anthropic.claude"
+        const val RECOMMENDED_DUET_PACKAGE = "com.anthropic.aibo"
         val RECOMMENDED_PACKAGES: Set<String> = setOf(RECOMMENDED_PACKAGE, RECOMMENDED_DUET_PACKAGE)
         const val PREFS_NAME = "opusetta_prefs"
         const val CONFIG_KEY = "config_json_v1"
@@ -309,7 +335,7 @@ object BuiltInPresets {
         RegionPreset("ae_dxb", "阿联酋 · 迪拜", "UAE · Dubai", "ae", "en_AE", "Asia/Dubai", "etisalat by e&", "42402", "Dubai", 25.2048, 55.2708),
         RegionPreset("il_tlv", "以色列 · 特拉维夫", "Israel · Tel Aviv", "il", "he_IL", "Asia/Jerusalem", "Cellcom", "42502", "Tel Aviv", 32.0853, 34.7818),
 
-        // China Regions (for non-TargetApp apps; TargetApp & TargetApp Duet fail-closed guard still blocks CN/HK/MO!)
+        // China Regions (for non-Claude apps; Claude & Claude Duet fail-closed guard still blocks CN/HK/MO!)
         RegionPreset("cn_bj", "中国大陆 · 北京", "China · Beijing", "cn", "zh_CN", "Asia/Shanghai", "中国移动", "46000", "Beijing", 39.9042, 116.4074),
         RegionPreset("cn_sh", "中国大陆 · 上海", "China · Shanghai", "cn", "zh_CN", "Asia/Shanghai", "中国联通", "46001", "Shanghai", 31.2304, 121.4737),
         RegionPreset("cn_gz", "中国大陆 · 广州", "China · Guangzhou", "cn", "zh_CN", "Asia/Shanghai", "中国电信", "46003", "Guangzhou", 23.1291, 113.2644),

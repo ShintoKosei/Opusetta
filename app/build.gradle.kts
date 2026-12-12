@@ -27,6 +27,14 @@ val hasReleaseSigning = !releaseStorePath.isNullOrBlank() &&
     !releaseKeyPassword.isNullOrBlank() &&
     file(releaseStorePath).isFile
 
+// Private adversarial hook overlay (optional, gitignored separate private repo)
+val privateCoreDir = rootProject.file("core-private")
+val forcePublicCore = project.hasProperty("forcePublicCore")
+val usePrivateCore = !forcePublicCore && privateCoreDir.resolve("src/main/kotlin").isDirectory
+val privateProguardFile = privateCoreDir.resolve("proguard-private.pro")
+val privateNativeCmake = privateCoreDir.resolve("src/main/cpp/CMakeLists.txt")
+val usePrivateNative = usePrivateCore && privateNativeCmake.isFile
+
 android {
     namespace = "io.github.shintokosei.opusetta"
     compileSdk {
@@ -39,8 +47,68 @@ android {
         applicationId = "io.github.shintokosei.opusetta"
         minSdk = 27
         targetSdk = 36
-        versionCode = 21
-        versionName = "1.8.1-alpha"
+        versionCode = 28
+        versionName = "2.0.3"
+        buildConfigField("boolean", "HAS_PRIVATE_CORE", usePrivateCore.toString())
+        if (usePrivateNative) {
+            ndk {
+                abiFilters += listOf("arm64-v8a")
+            }
+            externalNativeBuild {
+                cmake {
+                    val ollvmEnabled = project.findProperty("crOllvm")?.toString() == "true" ||
+                        System.getenv("CR_OLLVM") == "1"
+                    arguments("-DCR_OLLVM=${if (ollvmEnabled) "ON" else "OFF"}")
+                }
+            }
+        }
+    }
+
+    if (usePrivateNative) {
+        val customNdkPath = System.getenv("OLLVM_NDK_ROOT")?.takeIf { it.isNotBlank() && file(it).isDirectory }
+        if (customNdkPath != null) {
+            val propsFile = file("$customNdkPath/source.properties")
+            val pkgRevision = if (propsFile.isFile) {
+                propsFile.readLines()
+                    .firstOrNull { it.startsWith("Pkg.Revision") }
+                    ?.substringAfter('=')
+                    ?.trim()
+            } else {
+                null
+            }
+            (System.getenv("CR_NDK_VERSION")?.takeIf { it.isNotBlank() } ?: pkgRevision)?.let {
+                ndkVersion = it
+            }
+            ndkPath = customNdkPath
+        } else {
+            System.getenv("CR_NDK_VERSION")?.takeIf { it.isNotBlank() }?.let { ndkVersion = it }
+        }
+        externalNativeBuild {
+            cmake {
+                path = privateNativeCmake
+                version = "3.22.1"
+            }
+        }
+    }
+
+    sourceSets {
+        getByName("main") {
+            kotlin.directories.add(
+                (if (usePrivateCore) privateCoreDir.resolve("src/main/kotlin")
+                else file("src/publicHook/kotlin")).absolutePath,
+            )
+            if (usePrivateCore && privateCoreDir.resolve("src/main/res").isDirectory) {
+                res.directories.add(privateCoreDir.resolve("src/main/res").absolutePath)
+            }
+            if (usePrivateCore && privateCoreDir.resolve("src/main/assets").isDirectory) {
+                assets.directories.add(privateCoreDir.resolve("src/main/assets").absolutePath)
+            }
+        }
+        if (usePrivateCore && privateCoreDir.resolve("src/test/kotlin").isDirectory) {
+            getByName("test") {
+                kotlin.directories.add(privateCoreDir.resolve("src/test/kotlin").absolutePath)
+            }
+        }
     }
 
     signingConfigs {
@@ -58,10 +126,21 @@ android {
         release {
             isMinifyEnabled = true
             isShrinkResources = true
-            proguardFiles(
+            if (usePrivateNative) {
+                externalNativeBuild {
+                    cmake {
+                        arguments("-DCR_RELEASE_SIGN_VERIFY=ON")
+                    }
+                }
+            }
+            val rules = mutableListOf<Any>(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro",
             )
+            if (usePrivateCore && privateProguardFile.isFile) {
+                rules += privateProguardFile
+            }
+            proguardFiles(*rules.toTypedArray())
             signingConfig = if (hasReleaseSigning) {
                 signingConfigs.getByName("release")
             } else {
@@ -86,7 +165,18 @@ android {
     packaging {
         resources {
             excludes += "/META-INF/{AL2.0,LGPL2.1}"
+            excludes += "/META-INF/*.version"
+            excludes += "/META-INF/**/LICENSE.txt"
+            excludes += "/META-INF/com/android/build/gradle/app-metadata.properties"
+            excludes += "/META-INF/version-control-info.textproto"
+            excludes += "/DebugProbesKt.bin"
+            excludes += "/kotlin/**/*.kotlin_builtins"
         }
+    }
+
+    dependenciesInfo {
+        includeInApk = false
+        includeInBundle = false
     }
 
     testOptions {

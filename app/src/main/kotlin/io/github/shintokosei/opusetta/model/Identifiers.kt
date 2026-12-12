@@ -1,3 +1,27 @@
+/*
+ * Opusetta - An Xposed/LSPosed module for Android region & device integrity.
+ * Copyright (C) 2026 ShintoKosei
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * Additional permission under GNU GPL version 3 section 7:
+ * If you modify this Program, or any covered work, by linking or combining it
+ * with the proprietary \core-private\ module (and its native libraries) maintained
+ * by ShintoKosei, containing parts covered by separate terms, the licensors of
+ * this Program grant you additional permission to convey the resulting work.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program. If not, see <https://www.gnu.org/licenses/>.
+ */
+
 package io.github.shintokosei.opusetta.model
 
 import android.graphics.Paint
@@ -173,6 +197,75 @@ object Identifiers {
         }
         val body = "35$tail"
         return body + luhnDigit(body)
+    }
+
+    /**
+     * Maps common spoofed MCC+MNC / carrier pairs to authentic AOSP TelephonyManager carrier IDs
+     * so getSimCarrierId() / getSimSpecificCarrierId() never leak the physical SIM's carrier ID.
+     */
+    fun deriveCarrierId(mccMnc: String, carrier: String = ""): Int {
+        val clean = mccMnc.filter { it.isDigit() }
+        val byMccMnc = when (clean) {
+            "310260", "310240" -> 1      // T-Mobile US
+            "310410", "310150" -> 1187   // AT&T US
+            "311480", "310012" -> 1839   // Verizon US
+            "302220" -> 1404             // Telus CA
+            "302610" -> 1403             // Bell CA
+            "302720" -> 1402             // Rogers CA
+            "23430", "23433" -> 1492     // EE UK
+            "23415" -> 28                // Vodafone UK
+            "23410" -> 1493              // O2 UK
+            "26201" -> 1425              // Telekom DE
+            "26202" -> 1426              // Vodafone DE
+            "20801" -> 1433              // Orange FR
+            "20408" -> 1485              // KPN NL
+            "20404" -> 1486              // Vodafone NL
+            "22801" -> 1498              // Swisscom CH
+            "44010" -> 1389              // NTT DOCOMO JP
+            "44050", "44051" -> 1390     // KDDI au JP
+            "44020" -> 1391              // SoftBank JP
+            "45005" -> 1394              // SK Telecom KR
+            "45008" -> 1395              // KT KR
+            "45006" -> 1396              // LG U+ KR
+            "52501" -> 1788              // Singtel SG
+            "52505" -> 1789              // StarHub SG
+            "46692" -> 1793              // Chunghwa Telecom TW
+            "50501" -> 1386              // Telstra AU
+            "50502" -> 1387              // Optus AU
+            else -> null
+        }
+        if (byMccMnc != null) return byMccMnc
+        val c = carrier.lowercase(Locale.ROOT)
+        return when {
+            "t-mobile" in c -> 1
+            "at&t" in c -> 1187
+            "verizon" in c -> 1839
+            "docomo" in c -> 1389
+            "softbank" in c -> 1391
+            "vodafone" in c -> 28
+            else -> -1 // TelephonyManager.UNKNOWN_CARRIER_ID
+        }
+    }
+
+    /**
+     * Synthesizes a Build.FINGERPRINT consistent with the spoofed BuildFingerprint model
+     * while preserving the host Android release/build tokens so runtime checks stay coherent.
+     */
+    fun deriveBuildFingerprint(
+        fp: BuildFingerprint,
+        release: String,
+        buildId: String,
+        incremental: String,
+    ): String {
+        fun cleanToken(raw: String, fallback: String): String =
+            raw.trim().replace(Regex("[^A-Za-z0-9._-]"), "_").ifBlank { fallback }
+        val brand = cleanToken(fp.brand, "google")
+        val product = cleanToken(fp.product, "panther")
+        val device = cleanToken(fp.device, product)
+        val rel = cleanToken(release, "15")
+        val id = cleanToken(buildId, "AP2A.240905.003")
+        val inc = cleanToken(incremental, "12231197")
+        return "$brand/$product/$device:$rel/$id/$inc:user/release-keys"
     }
 
     fun luhnDigit(digits: String): Int {

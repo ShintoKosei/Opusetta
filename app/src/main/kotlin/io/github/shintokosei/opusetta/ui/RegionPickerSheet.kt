@@ -1,3 +1,27 @@
+/*
+ * Opusetta - An Xposed/LSPosed module for Android region & device integrity.
+ * Copyright (C) 2026 ShintoKosei
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * Additional permission under GNU GPL version 3 section 7:
+ * If you modify this Program, or any covered work, by linking or combining it
+ * with the proprietary \core-private\ module (and its native libraries) maintained
+ * by ShintoKosei, containing parts covered by separate terms, the licensors of
+ * this Program grant you additional permission to convey the resulting work.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program. If not, see <https://www.gnu.org/licenses/>.
+ */
+
 package io.github.shintokosei.opusetta.ui
 
 import androidx.compose.foundation.BorderStroke
@@ -91,7 +115,7 @@ fun RegionPickerSheet(
     val query = searchState.text.toString().trim()
     var selectedArea by remember { mutableStateOf(BuiltInPresets.Area.ALL) }
 
-    val targetAppGuardedIsos = remember(config.guard.blockedCountries) {
+    val claudeGuardedIsos = remember(config.guard.blockedCountries) {
         config.guard.normalizedBlockedCountries + PreLaunchGuardConfig.DEFAULT_BLOCKED_COUNTRIES
     }
 
@@ -106,7 +130,7 @@ fun RegionPickerSheet(
         val matches: (RegionPreset) -> Boolean = { r ->
             val areaOk = when (selectedArea) {
                 BuiltInPresets.Area.ALL -> true
-                BuiltInPresets.Area.GUARDED -> r.iso.uppercase(Locale.ROOT) in targetAppGuardedIsos
+                BuiltInPresets.Area.GUARDED -> r.iso.uppercase(Locale.ROOT) in claudeGuardedIsos
                 else -> BuiltInPresets.areaOf(r.iso) == selectedArea
             }
             val queryOk = query.isEmpty() ||
@@ -202,7 +226,7 @@ fun RegionPickerSheet(
                     selected = preset.id == config.activeRegionId,
                     pinned = true,
                     modified = config.isRegionModified(preset.id),
-                    targetAppGuarded = preset.iso.uppercase(Locale.ROOT) in targetAppGuardedIsos,
+                    claudeGuarded = preset.iso.uppercase(Locale.ROOT) in claudeGuardedIsos,
                     s = s,
                     onSelect = {
                         controller.selectRegion(preset.id)
@@ -233,7 +257,7 @@ fun RegionPickerSheet(
                     selected = preset.id == config.activeRegionId,
                     pinned = false,
                     modified = config.isRegionModified(preset.id),
-                    targetAppGuarded = preset.iso.uppercase(Locale.ROOT) in targetAppGuardedIsos,
+                    claudeGuarded = preset.iso.uppercase(Locale.ROOT) in claudeGuardedIsos,
                     s = s,
                     onSelect = {
                         controller.selectRegion(preset.id)
@@ -371,7 +395,7 @@ private fun RegionPickerRow(
     selected: Boolean,
     pinned: Boolean,
     modified: Boolean,
-    targetAppGuarded: Boolean,
+    claudeGuarded: Boolean,
     s: Strings,
     onSelect: () -> Unit,
     onTogglePin: () -> Unit,
@@ -420,8 +444,8 @@ private fun RegionPickerRow(
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                         )
-                        if (targetAppGuarded) {
-                            DualBadge(engine, s.targetAppGuardedBadge, statusColors.warnContainer, statusColors.warn)
+                        if (claudeGuarded) {
+                            DualBadge(engine, s.claudeGuardedBadge, statusColors.warnContainer, statusColors.warn)
                         } else if (preset.custom) {
                             DualBadge(engine, s.customTag, statusColors.okContainer, statusColors.ok)
                         } else if (modified) {
@@ -497,8 +521,8 @@ private fun RegionPickerRow(
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                         )
-                        if (targetAppGuarded) {
-                            DualBadge(engine, s.targetAppGuardedBadge, statusColors.warnContainer, statusColors.warn)
+                        if (claudeGuarded) {
+                            DualBadge(engine, s.claudeGuardedBadge, statusColors.warnContainer, statusColors.warn)
                         } else if (preset.custom) {
                             DualBadge(engine, s.customTag, statusColors.okContainer, statusColors.ok)
                         } else if (modified) {

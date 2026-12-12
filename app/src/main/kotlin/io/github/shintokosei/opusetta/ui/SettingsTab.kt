@@ -1,3 +1,27 @@
+/*
+ * Opusetta - An Xposed/LSPosed module for Android region & device integrity.
+ * Copyright (C) 2026 ShintoKosei
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * Additional permission under GNU GPL version 3 section 7:
+ * If you modify this Program, or any covered work, by linking or combining it
+ * with the proprietary \core-private\ module (and its native libraries) maintained
+ * by ShintoKosei, containing parts covered by separate terms, the licensors of
+ * this Program grant you additional permission to convey the resulting work.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program. If not, see <https://www.gnu.org/licenses/>.
+ */
+
 package io.github.shintokosei.opusetta.ui
 
 import androidx.compose.animation.AnimatedVisibility
@@ -7,10 +31,14 @@ import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -20,6 +48,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.calculateEndPadding
 import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -35,6 +64,7 @@ import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
@@ -42,10 +72,15 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.rounded.ChevronRight
+import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.DeleteOutline
+import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.Link
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card as M3Card
@@ -71,6 +106,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
@@ -83,12 +119,23 @@ import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 import io.github.shintokosei.opusetta.BuildConfig
 import io.github.shintokosei.opusetta.R
 import io.github.shintokosei.opusetta.data.UpdateCheckResult
@@ -857,6 +904,15 @@ private fun DeviceModelPreviewPanel(
             DeviceParamCell("Build.DEVICE", device.device, secondaryColor, primaryTextColor, Modifier.weight(1f))
         }
         DeviceParamCell("Build.PRODUCT", device.product, secondaryColor, primaryTextColor, Modifier.fillMaxWidth())
+        val previewFingerprint = remember(device) {
+            Identifiers.deriveBuildFingerprint(
+                fp = device,
+                release = android.os.Build.VERSION.RELEASE.orEmpty(),
+                buildId = android.os.Build.ID.orEmpty(),
+                incremental = android.os.Build.VERSION.INCREMENTAL.orEmpty(),
+            )
+        }
+        DeviceParamCell("Build.FINGERPRINT", previewFingerprint, secondaryColor, primaryTextColor, Modifier.fillMaxWidth())
     }
 }
 
@@ -1035,7 +1091,10 @@ fun SettingsAboutPage(
     val navBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
     val density = LocalDensity.current
     var logoHeightDp by remember { mutableStateOf(300.dp) }
+    var versionHeightDp by remember { mutableStateOf(24.dp) }
+    val overlayHandle = rememberAboutOverlayHandle()
 
+    Box(modifier = Modifier.fillMaxSize()) {
     Scaffold(
         containerColor = surface,
         topBar = {
@@ -1095,6 +1154,7 @@ fun SettingsAboutPage(
                 isDark = isDark,
                 isWide = isWide,
                 dynamicBackground = true,
+                paletteOverride = overlayHandle.paletteOverride(isDark),
                 modifier = Modifier.fillMaxSize(),
                 bgModifier = backdrop?.let { Modifier.layerBackdrop(it) } ?: Modifier,
                 alpha = { 1f - scrollProgress },
@@ -1177,6 +1237,7 @@ fun SettingsAboutPage(
                     Text(
                         modifier = Modifier
                             .padding(horizontal = 24.dp)
+                            .onSizeChanged { size -> with(density) { versionHeightDp = size.height.toDp() } }
                             .graphicsLayer {
                                 val p = ((scrollProgress - 0.05f) / 0.15f).coerceIn(0f, 1f)
                                 alpha = 1f - p
@@ -1206,7 +1267,32 @@ fun SettingsAboutPage(
                                 .fillMaxWidth()
                                 .height(logoHeightDp + 52.dp + (logoPaddingTop - listContentPadding.calculateTopPadding()) + 126.dp)
                                 .onSizeChanged { logoHeightPx = it.height },
-                        )
+                            contentAlignment = Alignment.TopCenter,
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .padding(top = 80.dp)
+                                    .size(112.dp)
+                                    .clickable(
+                                        interactionSource = remember { MutableInteractionSource() },
+                                        indication = null,
+                                    ) {
+                                        overlayHandle.onPrimaryTap()
+                                    },
+                            )
+                            Box(
+                                modifier = Modifier
+                                    .padding(top = (84.dp + logoHeightDp - versionHeightDp).coerceAtLeast(194.dp))
+                                    .width(220.dp)
+                                    .height(versionHeightDp + 16.dp)
+                                    .clickable(
+                                        interactionSource = remember { MutableInteractionSource() },
+                                        indication = null,
+                                    ) {
+                                        overlayHandle.onSecondaryTap()
+                                    },
+                            )
+                        }
                     }
                     item(key = "about_cards") {
                         Column(
@@ -1304,6 +1390,15 @@ fun SettingsAboutPage(
                     trackPadding = listContentPadding,
                 )
             }
+        }
+    }
+
+        with(overlayHandle) {
+            Render(
+                isDark = isDark,
+                s = s,
+                controller = controller,
+            )
         }
     }
 
@@ -1589,6 +1684,17 @@ private fun UpdateLinkRow(title: String, onClick: () -> Unit) {
     }
 }
 
+private const val GPL_3_0_SECTION_7_TEXT = """GNU GENERAL PUBLIC LICENSE
+Version 3, 29 June 2007
+
+Opusetta (Public Open-Source Shell) is free software: you can redistribute it and/or modify it under the terms of the GNU General Public License as published by the Free Software Foundation, either version 3 of the License, or (at your option) any later version.
+
+Additional permission under GNU GPL version 3 section 7:
+If you modify this Program, or any covered work, by linking or combining it with the proprietary `core-private` module (and its native libraries) maintained by ShintoKosei, containing parts covered by separate terms, the licensors of this Program grant you additional permission to convey the resulting work.
+
+This program is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the GNU General Public License for more details:
+https://www.gnu.org/licenses/gpl-3.0.txt"""
+
 private const val APACHE_2_0_FULL_TEXT = """Apache License
 Version 2.0, January 2004
 http://www.apache.org/licenses/
@@ -1680,6 +1786,15 @@ private data class OssLibraryItem(
 )
 
 private val OSS_LIBRARIES = listOf(
+    OssLibraryItem(
+        name = "Opusetta (Public Open-Source Shell)",
+        version = BuildConfig.VERSION_NAME,
+        author = "ShintoKosei",
+        licenseName = "GNU GPL v3.0 (with Section 7 exception)",
+        licenseUrl = "https://www.gnu.org/licenses/gpl-3.0.html",
+        homepage = "https://github.com/ShintoKosei/Opusetta",
+        licenseText = GPL_3_0_SECTION_7_TEXT,
+    ),
     OssLibraryItem(
         name = "libxposed API & Service",
         version = "102.0.0",

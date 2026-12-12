@@ -11,8 +11,8 @@
         tools:ignore="QueryAllPackagesPermission" />
 
     <queries>
-        <package android:name="com.example.target" />
-        <package android:name="com.example.target.companion" />
+        <package android:name="com.anthropic.claude" />
+        <package android:name="com.anthropic.aibo" />
         <package android:name="org.lsposed.manager" />
         <package android:name="io.github.lsposed.manager" />
         <package android:name="org.lsposed.lspd" />
@@ -21,7 +21,7 @@
 
     <application
         android:name=".App"
-        android:allowBackup="true"
+        android:allowBackup="false"
         android:enableOnBackInvokedCallback="true"
         android:icon="@mipmap/ic_launcher"
         android:label="@string/app_name"

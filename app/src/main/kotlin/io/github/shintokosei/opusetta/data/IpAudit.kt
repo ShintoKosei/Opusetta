@@ -1,3 +1,27 @@
+/*
+ * Opusetta - An Xposed/LSPosed module for Android region & device integrity.
+ * Copyright (C) 2026 ShintoKosei
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * Additional permission under GNU GPL version 3 section 7:
+ * If you modify this Program, or any covered work, by linking or combining it
+ * with the proprietary \core-private\ module (and its native libraries) maintained
+ * by ShintoKosei, containing parts covered by separate terms, the licensors of
+ * this Program grant you additional permission to convey the resulting work.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program. If not, see <https://www.gnu.org/licenses/>.
+ */
+
 package io.github.shintokosei.opusetta.data
 
 import android.content.Context
@@ -53,8 +77,8 @@ object IpAuditEvaluator {
     fun isDomesticChineseDns(ip: String): Boolean = ip.trim() in CN_DNS_SERVERS
 
     fun buildReport(
-        targetAppAiTrace: IpGeo.Result?,
-        targetAppComTrace: IpGeo.Result?,
+        claudeAiTrace: IpGeo.Result?,
+        claudeComTrace: IpGeo.Result?,
         ipv4Trace: IpGeo.Result?,
         ipv6Trace: IpGeo.Result?,
         ipPure: IpGeo.Result?,
@@ -63,7 +87,7 @@ object IpAuditEvaluator {
         vpnActive: Boolean?,
         systemDns: List<String>,
         hookActive: Boolean,
-        targetAppScoped: Boolean,
+        claudeScoped: Boolean,
         duetScoped: Boolean,
         config: ModuleConfig,
         isEn: Boolean,
@@ -76,21 +100,21 @@ object IpAuditEvaluator {
         val spoofRegion = config.findRegion(config.activeRegionId)
         val spoofIso = spoofRegion.iso.trim().uppercase(Locale.ROOT)
 
-        // 1. TargetApp direct edge trace (target.example.com & edge.example.com)
-        val aiCc = targetAppAiTrace?.country?.uppercase(Locale.ROOT).orEmpty()
-        val comCc = targetAppComTrace?.country?.uppercase(Locale.ROOT).orEmpty()
-        val targetAppLevel = when {
-            targetAppAiTrace == null && targetAppComTrace == null -> AuditLevel.FAIL
+        // 1. Claude direct edge trace (claude.ai & claude.com)
+        val aiCc = claudeAiTrace?.country?.uppercase(Locale.ROOT).orEmpty()
+        val comCc = claudeComTrace?.country?.uppercase(Locale.ROOT).orEmpty()
+        val claudeLevel = when {
+            claudeAiTrace == null && claudeComTrace == null -> AuditLevel.FAIL
             aiCc in restricted || comCc in restricted -> AuditLevel.FAIL
             aiCc.isNotBlank() && comCc.isNotBlank() && aiCc != comCc -> AuditLevel.WARN
             aiCc.isNotBlank() && aiCc != spoofIso -> AuditLevel.WARN
             else -> AuditLevel.PASS
         }
-        val targetAppSummary = when (targetAppLevel) {
+        val claudeSummary = when (claudeLevel) {
             AuditLevel.FAIL -> if (aiCc in restricted || comCc in restricted) {
-                t("TargetApp 出口命中受限地区，严禁登录！", "TargetApp edge exit is in a restricted region!")
+                t("目标出口命中受限地区，严禁访问！", "Target edge exit is in a restricted region!")
             } else {
-                t("无法连接 target.example.com / edge.example.com 节点", "Cannot reach target.example.com / edge.example.com")
+                t("无法连接 claude.ai / claude.com 节点", "Cannot reach claude.ai / claude.com")
             }
             AuditLevel.WARN -> if (aiCc.isNotBlank() && aiCc != spoofIso) {
                 t(
@@ -98,30 +122,30 @@ object IpAuditEvaluator {
                     "Reachable, but exit ${Identifiers.countryLabel(aiCc, isEn)} != spoof ${Identifiers.countryLabel(spoofIso, isEn)}",
                 )
             } else {
-                t("target.example.com 与 edge.example.com 出口地区存在分流差异", "target.example.com and edge.example.com routed to different countries")
+                t("claude.ai 与 claude.com 出口地区存在分流差异", "claude.ai and claude.com routed to different countries")
             }
             AuditLevel.PASS -> t(
-                "TargetApp 双域名出口正常 · ${Identifiers.countryLabel(aiCc.ifBlank { comCc }, isEn)}",
-                "Both TargetApp domains exit cleanly via ${Identifiers.countryLabel(aiCc.ifBlank { comCc }, isEn)}",
+                "双域名出口正常 · ${Identifiers.countryLabel(aiCc.ifBlank { comCc }, isEn)}",
+                "Both target domains exit cleanly via ${Identifiers.countryLabel(aiCc.ifBlank { comCc }, isEn)}",
             )
         }
-        val targetAppDetail = buildString {
-            append("target.example.com: ")
-            append(targetAppAiTrace?.let { "${it.ip} (${it.country} · ${it.colo})" } ?: t("不可达", "Unreachable"))
-            append("\nedge.example.com: ")
-            append(targetAppComTrace?.let { "${it.ip} (${it.country} · ${it.colo})" } ?: t("不可达", "Unreachable"))
+        val claudeDetail = buildString {
+            append("claude.ai: ")
+            append(claudeAiTrace?.let { "${it.ip} (${it.country} · ${it.colo})" } ?: t("不可达", "Unreachable"))
+            append("\nclaude.com: ")
+            append(claudeComTrace?.let { "${it.ip} (${it.country} · ${it.colo})" } ?: t("不可达", "Unreachable"))
         }
         checks += AuditCheckItem(
-            id = "targetApp_edges",
-            title = t("TargetApp 专属出口校验", "TargetApp Edge Exit Check"),
-            level = targetAppLevel,
-            summary = targetAppSummary,
-            detail = targetAppDetail,
+            id = "claude_edges",
+            title = t("目标服务出口校验", "Endpoint Exit Check"),
+            level = claudeLevel,
+            summary = claudeSummary,
+            detail = claudeDetail,
         )
 
         // 2. Dual-stack IPv4 vs IPv6 bypass leak check
         val effectiveV6 = ipv6Trace
-            ?: listOfNotNull(targetAppAiTrace, targetAppComTrace, ipPure).firstOrNull { it.ip.contains(':') }
+            ?: listOfNotNull(claudeAiTrace, claudeComTrace, ipPure).firstOrNull { it.ip.contains(':') }
         val v4Cc = ipv4Trace?.country?.uppercase(Locale.ROOT).orEmpty()
         val v6Cc = effectiveV6?.country?.uppercase(Locale.ROOT).orEmpty()
         val dualStackLevel = when {
@@ -286,19 +310,19 @@ object IpAuditEvaluator {
         // 5. Opusetta module & guard readiness
         val guardLevel = when {
             !hookActive || !config.masterEnabled -> AuditLevel.FAIL
-            !config.guard.enabled || !config.guard.checkExitIp || (!targetAppScoped && !duetScoped) -> AuditLevel.WARN
+            !config.guard.enabled || !config.guard.checkExitIp || (!claudeScoped && !duetScoped) -> AuditLevel.WARN
             else -> AuditLevel.PASS
         }
         val guardSummary = when {
             !hookActive -> t("LSPosed 模块未激活，伪装与断网熔断均未生效", "LSPosed module inactive — spoofing & guard not running")
             !config.masterEnabled -> t("全局伪装总开关已关闭", "Master spoofing switch is OFF")
-            !targetAppScoped && !duetScoped -> t("TargetApp 与 TargetApp Duet 均未加入 LSPosed 作用域", "Neither TargetApp nor TargetApp Duet is in LSPosed scope")
+            !claudeScoped && !duetScoped -> t("推荐目标应用均未加入 LSPosed 作用域", "Recommended target apps are not in LSPosed scope")
             !config.guard.enabled || !config.guard.checkExitIp -> t("建议开启启动前防泄漏守卫与出口 IP 强校验", "Enable Pre-Launch Guard and Exit IP verification")
             else -> t("模块、作用域与启动前熔断守卫全部就绪", "Module, scope, and fail-closed Pre-Launch Guard are ready")
         }
         val guardDetail = t(
-            "作用域: TargetApp=${if (targetAppScoped) "已勾选" else "未勾选"} · Duet=${if (duetScoped) "已勾选" else "未勾选"}\n伪装地区: ${Identifiers.countryLabel(spoofIso, false)} · 熔断守卫: ${if (config.guard.enabled) "已开启" else "已关闭"}",
-            "Scope: TargetApp=${if (targetAppScoped) "Yes" else "No"} · Duet=${if (duetScoped) "Yes" else "No"}\nSpoof: ${Identifiers.countryLabel(spoofIso, true)} · Guard: ${if (config.guard.enabled) "ON" else "OFF"}",
+            "作用域: 主应用=${if (claudeScoped) "已勾选" else "未勾选"} · Duet=${if (duetScoped) "已勾选" else "未勾选"}\n伪装地区: ${Identifiers.countryLabel(spoofIso, false)} · 熔断守卫: ${if (config.guard.enabled) "已开启" else "已关闭"}",
+            "Scope: Primary=${if (claudeScoped) "Yes" else "No"} · Duet=${if (duetScoped) "Yes" else "No"}\nSpoof: ${Identifiers.countryLabel(spoofIso, true)} · Guard: ${if (config.guard.enabled) "ON" else "OFF"}",
         )
         checks += AuditCheckItem(
             id = "module_guard",
@@ -326,11 +350,11 @@ object IpAuditEvaluator {
 object IpAudit {
     val EXTERNAL_CHECKERS: List<ExternalCheckerLink> = listOf(
         ExternalCheckerLink(
-            titleZh = "TargetApp 专属环境检测",
-            titleEn = "TargetApp Environment Check",
-            descZh = "检测 edge.example.com / target.example.com 出口、WebRTC、DNS 与中文环境遥测风险",
-            descEn = "Checks edge.example.com / target.example.com exit, WebRTC, DNS & CN telemetry risk",
-            url = "https://ip.net.coffee/targetApp/",
+            titleZh = "目标服务连通性检测",
+            titleEn = "Endpoint Connectivity Check",
+            descZh = "检测 claude.com / claude.ai 出口、WebRTC、DNS 与中文环境遥测风险",
+            descEn = "Checks claude.com / claude.ai exit, WebRTC, DNS & CN telemetry risk",
+            url = "https://ip.net.coffee/claude/",
         ),
         ExternalCheckerLink(
             titleZh = "IPPure 纯净度体检",
@@ -366,8 +390,8 @@ object IpAudit {
             Thread(r, "Opusetta-ip-audit").apply { isDaemon = true }
         }
         return try {
-            val fAi = pool.submit(Callable { IpGeo.fetchCloudflareTrace("https://target.example.com/cdn-cgi/trace", 5000) })
-            val fCom = pool.submit(Callable { IpGeo.fetchCloudflareTrace("https://edge.example.com/cdn-cgi/trace", 5000) })
+            val fAi = pool.submit(Callable { IpGeo.fetchCloudflareTrace("https://claude.ai/cdn-cgi/trace", 5000) })
+            val fCom = pool.submit(Callable { IpGeo.fetchCloudflareTrace("https://claude.com/cdn-cgi/trace", 5000) })
             val fV4 = pool.submit(Callable { IpGeo.fetchCloudflareTrace("https://1.1.1.1/cdn-cgi/trace", 4500) })
             val fV6 = pool.submit(Callable { IpGeo.fetchCloudflareTrace("https://[2606:4700:4700::1111]/cdn-cgi/trace", 3500) })
             val fPure = pool.submit(Callable { IpGeo.fetchIpPureInfo(5000) })
@@ -384,8 +408,8 @@ object IpAudit {
             val info = await(fInfo, 5500)
 
             IpAuditEvaluator.buildReport(
-                targetAppAiTrace = ai,
-                targetAppComTrace = com,
+                claudeAiTrace = ai,
+                claudeComTrace = com,
                 ipv4Trace = v4,
                 ipv6Trace = v6,
                 ipPure = pure,
@@ -394,7 +418,7 @@ object IpAudit {
                 vpnActive = vpnActive,
                 systemDns = dnsServers,
                 hookActive = hookState.isActive,
-                targetAppScoped = hookState.targetAppInScope,
+                claudeScoped = hookState.claudeInScope,
                 duetScoped = hookState.duetInScope,
                 config = config,
                 isEn = isEn,

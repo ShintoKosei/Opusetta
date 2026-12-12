@@ -1,6 +1,11 @@
+# Private adversarial core (separate private git repo)
+core-private/
+
 # Gradle & Android build artifacts
 .gradle/
 .kotlin/
+.cxx/
+app/.cxx/
 build/
 app/build/
 captures/

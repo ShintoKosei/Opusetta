@@ -1,0 +1,82 @@
+name: Open-Source Shell CI
+
+on:
+  push:
+    branches:
+      - main
+    paths-ignore:
+      - "**.md"
+      - "**.txt"
+      - "LICENSE"
+      - ".gitignore"
+  pull_request:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref_name }}-${{ github.event_name }}
+  cancel-in-progress: true
+
+jobs:
+  shell-check:
+    name: Build & Test Open-Source Shell
+    runs-on: ubuntu-24.04
+    if: >-
+      ${{
+        github.event_name != 'push' ||
+        !startsWith(github.event.head_commit.message, '[skip ci]')
+      }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 1
+          persist-credentials: false
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v6
+
+      - name: Install Android SDK platform (37.2)
+        shell: bash
+        run: |
+          set -euo pipefail
+          SDK_DIR="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
+          SDKMANAGER="$(find "$SDK_DIR/cmdline-tools" -name sdkmanager -type f | sort -V | tail -n 1)"
+          (yes || true) | "$SDKMANAGER" --sdk_root="$SDK_DIR" --licenses > /dev/null || true
+          PKG="platforms;android-37.2"
+          if [ ! -f "$SDK_DIR/platforms/android-37.2/android.jar" ]; then
+            for attempt in 1 2 3; do
+              if "$SDKMANAGER" --sdk_root="$SDK_DIR" --install "$PKG" && [ -f "$SDK_DIR/platforms/android-37.2/android.jar" ]; then
+                break
+              fi
+              if [ "$attempt" -eq 3 ]; then
+                echo "::error::Failed to install $PKG" >&2
+                exit 1
+              fi
+              sleep 5
+            done
+          fi
+
+      - name: Run shell unit tests & build Debug APK
+        shell: bash
+        run: |
+          set -euo pipefail
+          chmod +x gradlew
+          ./gradlew \
+            testDebugUnitTest \
+            assembleDebug \
+            --stacktrace \
+            --build-cache \
+            --no-daemon \
+            --console=plain \
+            -Dorg.gradle.vfs.watch=false \
+            -Dorg.gradle.configuration-cache=false

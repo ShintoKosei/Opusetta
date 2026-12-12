@@ -1,3 +1,27 @@
+/*
+ * Opusetta - An Xposed/LSPosed module for Android region & device integrity.
+ * Copyright (C) 2026 ShintoKosei
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * Additional permission under GNU GPL version 3 section 7:
+ * If you modify this Program, or any covered work, by linking or combining it
+ * with the proprietary \core-private\ module (and its native libraries) maintained
+ * by ShintoKosei, containing parts covered by separate terms, the licensors of
+ * this Program grant you additional permission to convey the resulting work.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program. If not, see <https://www.gnu.org/licenses/>.
+ */
+
 package io.github.shintokosei.opusetta
 
 import io.github.shintokosei.opusetta.model.GpsDrift
@@ -73,5 +97,21 @@ class IdentifiersTest {
             assertTrue(latOff in -5.0..5.0)
             assertTrue(lonOff in -5.0..5.0)
         }
+    }
+
+    @Test
+    fun carrierIdAndBuildFingerprintAreConsistent() {
+        assertEquals(1, Identifiers.deriveCarrierId("310260", "T-Mobile"))
+        assertEquals(1389, Identifiers.deriveCarrierId("44010", "NTT DOCOMO"))
+        assertEquals(1187, Identifiers.deriveCarrierId("99999", "AT&T Wireless"))
+        assertEquals(-1, Identifiers.deriveCarrierId("99999", "Unknown"))
+
+        val fp = Identifiers.deriveBuildFingerprint(
+            fp = io.github.shintokosei.opusetta.model.BuiltInDevices.PIXEL_9_PRO,
+            release = "16",
+            buildId = "BP2A.250605.031",
+            incremental = "13492810",
+        )
+        assertEquals("google/caiman/caiman:16/BP2A.250605.031/13492810:user/release-keys", fp)
     }
 }

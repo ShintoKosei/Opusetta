@@ -1,3 +1,27 @@
+/*
+ * Opusetta - An Xposed/LSPosed module for Android region & device integrity.
+ * Copyright (C) 2026 ShintoKosei
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * Additional permission under GNU GPL version 3 section 7:
+ * If you modify this Program, or any covered work, by linking or combining it
+ * with the proprietary \core-private\ module (and its native libraries) maintained
+ * by ShintoKosei, containing parts covered by separate terms, the licensors of
+ * this Program grant you additional permission to convey the resulting work.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program. If not, see <https://www.gnu.org/licenses/>.
+ */
+
 // Adapted from compose-miuix-ui & InstallerX-Revived BgEffectBackground (Apache 2.0).
 @file:androidx.annotation.RequiresApi(android.os.Build.VERSION_CODES.TIRAMISU)
 
@@ -6,6 +30,7 @@ package io.github.shintokosei.opusetta.ui
 import android.os.Build
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.spring
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Spacer
@@ -60,19 +85,22 @@ object AboutBlendTokens {
 
 private enum class BgDeviceType { PHONE, PAD }
 
-private object BgEffectPresets {
-    class Config(
-        val points: FloatArray,
-        val colors1: FloatArray,
-        val colors2: FloatArray,
-        val colors3: FloatArray,
-        val colorInterpPeriod: Float,
-        val lightOffset: Float,
-        val saturateOffset: Float,
-        val pointOffset: Float,
-    )
+internal class BgEffectPaletteConfig(
+    val points: FloatArray,
+    val colors1: FloatArray,
+    val colors2: FloatArray,
+    val colors3: FloatArray,
+    val colorInterpPeriod: Float,
+    val lightOffset: Float,
+    val saturateOffset: Float,
+    val pointOffset: Float,
+    val fallbackLight: List<Color>? = null,
+    val fallbackDark: List<Color>? = null,
+)
 
-    private val PHONE_LIGHT = Config(
+private object BgEffectPresets {
+
+    private val PHONE_LIGHT = BgEffectPaletteConfig(
         points = floatArrayOf(0.8f, 0.2f, 1.0f, 0.8f, 0.9f, 1.0f, 0.2f, 0.9f, 1.0f, 0.2f, 0.2f, 1.0f),
         colors1 = floatArrayOf(1.0f, 0.9f, 0.94f, 1.0f, 1.0f, 0.84f, 0.89f, 1.0f, 0.97f, 0.73f, 0.82f, 1.0f, 0.64f, 0.65f, 0.98f, 1.0f),
         colors2 = floatArrayOf(0.58f, 0.74f, 1.0f, 1.0f, 1.0f, 0.9f, 0.93f, 1.0f, 0.74f, 0.76f, 1.0f, 1.0f, 0.97f, 0.77f, 0.84f, 1.0f),
@@ -83,7 +111,7 @@ private object BgEffectPresets {
         pointOffset = 0.2f,
     )
 
-    private val PHONE_DARK = Config(
+    private val PHONE_DARK = BgEffectPaletteConfig(
         points = floatArrayOf(0.8f, 0.2f, 1.0f, 0.8f, 0.9f, 1.0f, 0.2f, 0.9f, 1.0f, 0.2f, 0.2f, 1.0f),
         colors1 = floatArrayOf(0.2f, 0.06f, 0.88f, 0.4f, 0.3f, 0.14f, 0.55f, 0.5f, 0.0f, 0.64f, 0.96f, 0.5f, 0.11f, 0.16f, 0.83f, 0.4f),
         colors2 = floatArrayOf(0.07f, 0.15f, 0.79f, 0.5f, 0.62f, 0.21f, 0.67f, 0.5f, 0.06f, 0.25f, 0.84f, 0.5f, 0.0f, 0.2f, 0.78f, 0.5f),
@@ -94,7 +122,7 @@ private object BgEffectPresets {
         pointOffset = 0.4f,
     )
 
-    private val PAD_LIGHT = Config(
+    private val PAD_LIGHT = BgEffectPaletteConfig(
         points = floatArrayOf(0.8f, 0.2f, 1.0f, 0.8f, 0.9f, 1.0f, 0.2f, 0.9f, 1.0f, 0.2f, 0.2f, 1.0f),
         colors1 = floatArrayOf(0.99f, 0.77f, 0.86f, 1.0f, 0.74f, 0.76f, 1.0f, 1.0f, 0.72f, 0.74f, 1.0f, 1.0f, 0.98f, 0.76f, 0.8f, 1.0f),
         colors2 = floatArrayOf(0.66f, 0.75f, 1.0f, 1.0f, 1.0f, 0.86f, 0.91f, 1.0f, 0.74f, 0.76f, 1.0f, 1.0f, 0.97f, 0.77f, 0.84f, 1.0f),
@@ -105,7 +133,7 @@ private object BgEffectPresets {
         pointOffset = 0.2f,
     )
 
-    private val PAD_DARK = Config(
+    private val PAD_DARK = BgEffectPaletteConfig(
         points = floatArrayOf(0.8f, 0.2f, 1.0f, 0.8f, 0.9f, 1.0f, 0.2f, 0.9f, 1.0f, 0.2f, 0.2f, 1.0f),
         colors1 = floatArrayOf(0.66f, 0.26f, 0.62f, 0.4f, 0.06f, 0.25f, 0.84f, 0.5f, 0.0f, 0.64f, 0.96f, 0.5f, 0.14f, 0.18f, 0.55f, 0.5f),
         colors2 = floatArrayOf(0.07f, 0.15f, 0.79f, 0.5f, 0.11f, 0.16f, 0.83f, 0.5f, 0.06f, 0.25f, 0.84f, 0.5f, 0.66f, 0.26f, 0.62f, 0.5f),
@@ -116,9 +144,9 @@ private object BgEffectPresets {
         pointOffset = 0.2f,
     )
 
-    fun get(deviceType: BgDeviceType, isDark: Boolean): Config = when (deviceType) {
-        BgDeviceType.PHONE -> if (isDark) PHONE_DARK else PHONE_LIGHT
+    fun get(deviceType: BgDeviceType, isDark: Boolean): BgEffectPaletteConfig = when (deviceType) {
         BgDeviceType.PAD -> if (isDark) PAD_DARK else PAD_LIGHT
+        BgDeviceType.PHONE -> if (isDark) PHONE_DARK else PHONE_LIGHT
     }
 }
 
@@ -139,15 +167,14 @@ private class BgEffectPainter {
     private val colorsBuffer = FloatArray(16)
     private val pointsAnimBuffer = FloatArray(8)
     private var animTime = Float.NaN
-    private var isDarkCached: Boolean? = null
-    private var deviceTypeCached: BgDeviceType? = null
+    private var cachedUniformPreset: BgEffectPaletteConfig? = null
     private var cachedLogoH = Float.NaN
     private var cachedTotalH = Float.NaN
     private var cachedTotalW = Float.NaN
     private var cachedColorStage = Float.NaN
-    private var cachedColorsPreset: BgEffectPresets.Config? = null
+    private var cachedColorsPreset: BgEffectPaletteConfig? = null
     private var cachedPointsTime = Float.NaN
-    private var cachedPointsPreset: BgEffectPresets.Config? = null
+    private var cachedPointsPreset: BgEffectPaletteConfig? = null
 
     fun updateResolution(w: Float, h: Float) {
         if (resolution[0] == w && resolution[1] == h) return
@@ -162,7 +189,7 @@ private class BgEffectPainter {
         runtimeShader.setFloatUniform("uAnimTime", time)
     }
 
-    fun updatePointsAnim(time: Float, preset: BgEffectPresets.Config) {
+    fun updatePointsAnim(time: Float, preset: BgEffectPaletteConfig) {
         if (cachedPointsTime == time && cachedPointsPreset === preset) return
         val offset = preset.pointOffset
         for (i in 0 until 4) {
@@ -178,7 +205,7 @@ private class BgEffectPainter {
         cachedPointsPreset = preset
     }
 
-    fun updateColors(preset: BgEffectPresets.Config, stage: Float) {
+    fun updateColors(preset: BgEffectPaletteConfig, stage: Float) {
         if (cachedColorsPreset === preset && cachedColorStage == stage) return
         val base = stage.toInt()
         val frac = stage - base
@@ -209,22 +236,21 @@ private class BgEffectPainter {
         cachedLogoH = logoH; cachedTotalH = totalH; cachedTotalW = totalW
     }
 
-    fun updatePresetIfNeeded(deviceType: BgDeviceType, isDark: Boolean) {
-        if (isDarkCached == isDark && deviceTypeCached == deviceType) return
-        val preset = BgEffectPresets.get(deviceType, isDark)
+    fun updatePresetIfNeeded(preset: BgEffectPaletteConfig) {
+        if (cachedUniformPreset === preset) return
         runtimeShader.setFloatUniform("uPoints", preset.points)
         runtimeShader.setFloatUniform("uLightOffset", preset.lightOffset)
         runtimeShader.setFloatUniform("uSaturateOffset", preset.saturateOffset)
-        isDarkCached = isDark
-        deviceTypeCached = deviceType
+        cachedUniformPreset = preset
     }
 }
 
 @Composable
-fun BgEffectBackground(
+internal fun BgEffectBackground(
     isDark: Boolean,
     isWide: Boolean,
     dynamicBackground: Boolean,
+    paletteOverride: BgEffectPaletteConfig? = null,
     modifier: Modifier = Modifier,
     bgModifier: Modifier = Modifier,
     alpha: () -> Float = { 1f },
@@ -232,14 +258,29 @@ fun BgEffectBackground(
 ) {
     val shaderSupported = remember { isRuntimeShaderSupported() }
     if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU || !shaderSupported) {
-        Box(modifier = modifier, content = content)
+        val fallbackColors = if (isDark) paletteOverride?.fallbackDark else paletteOverride?.fallbackLight
+        if (fallbackColors != null) {
+            Box(modifier = modifier) {
+                Spacer(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .then(bgModifier)
+                        .background(Brush.verticalGradient(fallbackColors)),
+                )
+                content()
+            }
+        } else {
+            Box(modifier = modifier, content = content)
+        }
         return
     }
     Box(modifier = modifier) {
         val surface = MiuixTheme.colorScheme.surface
         val deviceType = if (isWide) BgDeviceType.PAD else BgDeviceType.PHONE
         val painter = remember { BgEffectPainter() }
-        val preset = remember(deviceType, isDark) { BgEffectPresets.get(deviceType, isDark) }
+        val preset = remember(deviceType, isDark, paletteOverride) {
+            paletteOverride ?: BgEffectPresets.get(deviceType, isDark)
+        }
         val colorStage = remember { Animatable(0f) }
 
         LaunchedEffect(dynamicBackground, preset) {
@@ -259,7 +300,7 @@ fun BgEffectBackground(
             modifier = Modifier
                 .fillMaxSize()
                 .then(bgModifier)
-                .then(BgEffectElement(painter, preset, deviceType, isDark, surface, dynamicBackground, { colorStage.value }, alpha)),
+                .then(BgEffectElement(painter, preset, surface, dynamicBackground, { colorStage.value }, alpha)),
         )
         content()
     }
@@ -267,23 +308,19 @@ fun BgEffectBackground(
 
 private data class BgEffectElement(
     val painter: BgEffectPainter,
-    val preset: BgEffectPresets.Config,
-    val deviceType: BgDeviceType,
-    val isDark: Boolean,
+    val preset: BgEffectPaletteConfig,
     val surface: Color,
     val playing: Boolean,
     val colorStage: () -> Float,
     val alpha: () -> Float,
 ) : ModifierNodeElement<BgEffectNode>() {
-    override fun create() = BgEffectNode(painter, preset, deviceType, isDark, surface, playing, colorStage, alpha)
-    override fun update(node: BgEffectNode) = node.update(painter, preset, deviceType, isDark, surface, playing, colorStage, alpha)
+    override fun create() = BgEffectNode(painter, preset, surface, playing, colorStage, alpha)
+    override fun update(node: BgEffectNode) = node.update(painter, preset, surface, playing, colorStage, alpha)
 }
 
 private class BgEffectNode(
     private var painter: BgEffectPainter,
-    private var preset: BgEffectPresets.Config,
-    private var deviceType: BgDeviceType,
-    private var isDark: Boolean,
+    private var preset: BgEffectPaletteConfig,
     private var surface: Color,
     private var playing: Boolean,
     private var colorStage: () -> Float,
@@ -298,16 +335,14 @@ private class BgEffectNode(
 
     fun update(
         painter: BgEffectPainter,
-        preset: BgEffectPresets.Config,
-        deviceType: BgDeviceType,
-        isDark: Boolean,
+        preset: BgEffectPaletteConfig,
         surface: Color,
         playing: Boolean,
         colorStage: () -> Float,
         alpha: () -> Float,
     ) {
-        this.painter = painter; this.preset = preset; this.deviceType = deviceType
-        this.isDark = isDark; this.surface = surface; this.colorStage = colorStage; this.alpha = alpha
+        this.painter = painter; this.preset = preset; this.surface = surface
+        this.colorStage = colorStage; this.alpha = alpha
         if (this.playing != playing) {
             this.playing = playing
             if (playing) startAnim() else { animJob?.cancel(); animJob = null }
@@ -338,7 +373,7 @@ private class BgEffectNode(
         if (a > 0f) {
             painter.updateResolution(size.width, size.height)
             painter.updateBoundIfNeeded(size.height * 0.5f, size.height, size.width)
-            painter.updatePresetIfNeeded(deviceType, isDark)
+            painter.updatePresetIfNeeded(preset)
             painter.updateColors(preset, colorStage())
             painter.updateAnimTime(animTime)
             painter.updatePointsAnim(animTime, preset)

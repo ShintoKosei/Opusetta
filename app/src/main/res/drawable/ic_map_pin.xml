@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Font Awesome Solid location-dot icon (CC BY 4.0) -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="32dp"
+    android:height="32dp"
+    android:viewportWidth="640"
+    android:viewportHeight="640">
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:fillType="evenOdd"
+        android:pathData="M128,252.6C128,148.4 214,64 320,64s192,84.4 192,188.6c0,119.3 -120.2,262.3 -170.4,316.8c-11.8,12.8 -31.5,12.8 -43.3,0c-50.2,-54.5 -170.4,-197.5 -170.4,-316.8zM320,320c35.3,0 64,-28.7 64,-64s-28.7,-64 -64,-64s-64,28.7 -64,64s28.7,64 64,64z" />
+</vector>
