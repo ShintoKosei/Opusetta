@@ -190,10 +190,12 @@ fun MainShell(
     controller: AppController,
     isDark: Boolean,
     snackMessage: String?,
+    forceUpdateLocked: Boolean = false,
     onClearSnack: () -> Unit,
     onExportClick: () -> Unit,
     onImportClick: () -> Unit,
     onExportLogsClick: () -> Unit,
+    onExitApp: () -> Unit = {},
 ) {
     val s = remember(config.language) { Strings.of(config.language) }
     val backStack = remember { mutableStateListOf<NavKey>(AppRoute.Home) }
@@ -238,62 +240,93 @@ fun MainShell(
             isDark = isDark,
         )
         CompositionLocalProvider(LocalGlassChrome provides rootChrome) {
+            androidx.activity.compose.BackHandler(enabled = forceUpdateLocked) {}
             val navAndModals: @Composable () -> Unit = {
-                NavDisplay(
-                    backStack = backStack,
-                    modifier = Modifier.fillMaxSize(),
-                    transition = activeTransition,
-                    effects = navEffects,
-                    onBack = popRoute,
-                ) {
-                    entry<AppRoute.Home> {
-                        HomeTabsStage(
-                            config = config,
-                            hookState = hookState,
-                            controller = controller,
-                            isDark = isDark,
-                            isWide = isWide,
-                            s = s,
-                            snackMessage = snackMessage,
-                            onClearSnack = onClearSnack,
-                            onExportClick = onExportClick,
-                            onImportClick = onImportClick,
-                            onPushRoute = pushRoute,
-                        )
+                if (forceUpdateLocked) {
+                    Box(modifier = Modifier.fillMaxSize())
+                } else {
+                    NavDisplay(
+                        backStack = backStack,
+                        modifier = Modifier.fillMaxSize(),
+                        transition = activeTransition,
+                        effects = navEffects,
+                        onBack = popRoute,
+                    ) {
+                        entry<AppRoute.Home> {
+                            HomeTabsStage(
+                                config = config,
+                                hookState = hookState,
+                                controller = controller,
+                                isDark = isDark,
+                                isWide = isWide,
+                                s = s,
+                                snackMessage = snackMessage,
+                                onClearSnack = onClearSnack,
+                                onExportClick = onExportClick,
+                                onImportClick = onImportClick,
+                                onPushRoute = pushRoute,
+                            )
+                        }
+                        entry<AppRoute.Guard>(swipeDismiss = swipeDir) {
+                            SettingsGuardPage(config, controller, isDark, s, popRoute)
+                        }
+                        entry<AppRoute.Hooks>(swipeDismiss = swipeDir) {
+                            SettingsHooksPage(config, controller, isDark, s, popRoute)
+                        }
+                        entry<AppRoute.Identity>(swipeDismiss = swipeDir) {
+                            SettingsIdentityPage(config, controller, isDark, s, popRoute)
+                        }
+                        entry<AppRoute.Theme>(swipeDismiss = swipeDir) {
+                            SettingsThemePage(config, controller, isDark, s, popRoute)
+                        }
+                        entry<AppRoute.About>(swipeDismiss = swipeDir) {
+                            SettingsAboutPage(
+                                config = config,
+                                controller = controller,
+                                isDark = isDark,
+                                isWide = isWide,
+                                s = s,
+                                onBack = popRoute,
+                                onOpenLicenses = { pushRoute(AppRoute.Licenses) },
+                                onExportLogsClick = onExportLogsClick,
+                            )
+                        }
+                        entry<AppRoute.Licenses>(swipeDismiss = swipeDir) {
+                            OpenSourceLicensesPage(config, controller, isDark, s, popRoute)
+                        }
                     }
-                    entry<AppRoute.Guard>(swipeDismiss = swipeDir) {
-                        SettingsGuardPage(config, controller, isDark, s, popRoute)
-                    }
-                    entry<AppRoute.Hooks>(swipeDismiss = swipeDir) {
-                        SettingsHooksPage(config, controller, isDark, s, popRoute)
-                    }
-                    entry<AppRoute.Identity>(swipeDismiss = swipeDir) {
-                        SettingsIdentityPage(config, controller, isDark, s, popRoute)
-                    }
-                    entry<AppRoute.Theme>(swipeDismiss = swipeDir) {
-                        SettingsThemePage(config, controller, isDark, s, popRoute)
-                    }
-                    entry<AppRoute.About>(swipeDismiss = swipeDir) {
-                        SettingsAboutPage(
-                            config = config,
-                            controller = controller,
-                            isDark = isDark,
-                            isWide = isWide,
-                            s = s,
-                            onBack = popRoute,
-                            onOpenLicenses = { pushRoute(AppRoute.Licenses) },
-                            onExportLogsClick = onExportLogsClick,
-                        )
-                    }
-                    entry<AppRoute.Licenses>(swipeDismiss = swipeDir) {
-                        OpenSourceLicensesPage(config, controller, isDark, s, popRoute)
-                    }
+
+                    // Modals hosted inside root Miuix Scaffold so MiuixPopupHost renders them across all routes
+                    RegionPickerSheet(config = config, controller = controller, s = s)
+                    IpAuditSheet(config = config, hookState = hookState, controller = controller, s = s)
+                    AllModuleDialogs(config = config, controller = controller, s = s)
                 }
 
-                // Modals hosted inside root Miuix Scaffold so MiuixPopupHost renders them across all routes
-                RegionPickerSheet(config = config, controller = controller, s = s)
-                IpAuditSheet(config = config, hookState = hookState, controller = controller, s = s)
-                AllModuleDialogs(config = config, controller = controller, s = s)
+                AboutUpdateDialog(
+                    engine = config.uiEngine,
+                    liquidGlass = config.liquidGlassEnabled,
+                    show = controller.showUpdateSheet || forceUpdateLocked,
+                    checking = controller.updateChecking,
+                    result = controller.updateResult,
+                    preferredMirrorId = config.preferredUpdateMirrorId,
+                    mirrorPings = controller.updateMirrorPings,
+                    mirrorPinging = controller.updateMirrorPinging,
+                    downloadState = controller.updateDownloadState,
+                    forceUpdate = forceUpdateLocked,
+                    s = s,
+                    onDismiss = {
+                        if (!forceUpdateLocked) controller.showUpdateSheet = false
+                    },
+                    onRecheck = {
+                        controller.probeUpdateMirrors()
+                        controller.checkForUpdates(force = true)
+                    },
+                    onProbeMirrors = controller::probeUpdateMirrors,
+                    onSelectMirror = controller::setPreferredUpdateMirror,
+                    onDownloadOrInstall = controller::downloadOrInstallUpdate,
+                    onOpenUrl = controller::openUrl,
+                    onExitApp = onExitApp,
+                )
             }
 
             if (config.uiEngine == UiEngine.MIUIX) {

@@ -62,6 +62,7 @@ class MainActivity : ComponentActivity() {
             var gateChecking by remember {
                 mutableStateOf(RemoteGate.isLocallyLocked(this@MainActivity))
             }
+            var forceUpdateLock by remember { mutableStateOf(false) }
             val config by ConfigRepository.config.collectAsState()
             val hookState by HookStatus.state.collectAsState()
             var resolvedDark by remember { mutableStateOf(false) }
@@ -137,10 +138,16 @@ class MainActivity : ComponentActivity() {
             }
 
             LaunchedEffect(Unit) {
-                RemoteGate.checkOnAppResume(this@MainActivity, BuildConfig.VERSION_CODE) { blocked ->
+                var gateForced = false
+                RemoteGate.checkOnAppResume(this@MainActivity, BuildConfig.VERSION_CODE) { blocked, forceUpdate ->
                     if (blocked) {
                         Process.killProcess(Process.myPid())
                         exitProcess(0)
+                    }
+                    if (forceUpdate) {
+                        gateForced = true
+                        forceUpdateLock = true
+                        controller.requireForceUpdate()
                     }
                     gateChecking = false
                 }
@@ -148,7 +155,7 @@ class MainActivity : ComponentActivity() {
                 HookStatus.refreshScopeAndTargets()
                 controller.refreshIpIfStale()
                 controller.loadInstalledApps()
-                if (config.autoCheckUpdates) {
+                if (config.autoCheckUpdates && !gateForced) {
                     controller.checkForUpdates(force = false, openDialogOnAvailable = true)
                 }
             }
@@ -169,10 +176,12 @@ class MainActivity : ComponentActivity() {
                     controller = controller,
                     isDark = isDark,
                     snackMessage = snackMessage,
+                    forceUpdateLocked = forceUpdateLock || controller.forceUpdateRequired,
                     onClearSnack = { snackMessage = null },
                     onExportClick = { exportLauncher.launch("opusetta-config.json") },
                     onImportClick = { importLauncher.launch(arrayOf("application/json", "text/plain", "*/*")) },
                     onExportLogsClick = { exportLogsLauncher.launch("opusetta-log.txt") },
+                    onExitApp = { finishAffinity() },
                 )
             }
         }

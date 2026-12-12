@@ -24,6 +24,7 @@
 
 package io.github.shintokosei.opusetta.ui
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
@@ -1416,33 +1417,10 @@ fun SettingsAboutPage(
             )
         }
     }
-
-    // "检测与获取更新" modal dialog (live GitHub release check + GitHub & Telegram jump links)
-    AboutUpdateDialog(
-        engine = engine,
-        liquidGlass = config.liquidGlassEnabled,
-        show = controller.showUpdateSheet,
-        checking = controller.updateChecking,
-        result = controller.updateResult,
-        preferredMirrorId = config.preferredUpdateMirrorId,
-        mirrorPings = controller.updateMirrorPings,
-        mirrorPinging = controller.updateMirrorPinging,
-        downloadState = controller.updateDownloadState,
-        s = s,
-        onDismiss = { controller.showUpdateSheet = false },
-        onRecheck = {
-            controller.probeUpdateMirrors()
-            controller.checkForUpdates(force = true)
-        },
-        onProbeMirrors = controller::probeUpdateMirrors,
-        onSelectMirror = controller::setPreferredUpdateMirror,
-        onDownloadOrInstall = controller::downloadOrInstallUpdate,
-        onOpenUrl = controller::openUrl,
-    )
 }
 
 @Composable
-private fun AboutUpdateDialog(
+internal fun AboutUpdateDialog(
     engine: UiEngine,
     liquidGlass: Boolean,
     show: Boolean,
@@ -1452,6 +1430,7 @@ private fun AboutUpdateDialog(
     mirrorPings: Map<UpdateMirror, MirrorPingState>,
     mirrorPinging: Boolean,
     downloadState: UpdateDownloadState,
+    forceUpdate: Boolean = false,
     s: Strings,
     onDismiss: () -> Unit,
     onRecheck: () -> Unit,
@@ -1459,6 +1438,7 @@ private fun AboutUpdateDialog(
     onSelectMirror: (UpdateMirror) -> Unit,
     onDownloadOrInstall: () -> Unit,
     onOpenUrl: (String) -> Unit,
+    onExitApp: () -> Unit = {},
 ) {
     LaunchedEffect(show) {
         if (show) {
@@ -1484,6 +1464,24 @@ private fun AboutUpdateDialog(
 
     @Composable
     fun UpdateStatusSection() {
+        if (forceUpdate) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(bottom = 10.dp)
+                    .clip(RoundedCornerShape(14.dp))
+                    .background(statusColors.warnContainer)
+                    .padding(horizontal = 12.dp, vertical = 10.dp),
+            ) {
+                M3Text(
+                    text = s.updateForceBanner,
+                    fontSize = 12.5.sp,
+                    lineHeight = 17.sp,
+                    fontWeight = FontWeight.Medium,
+                    color = statusColors.warn,
+                )
+            }
+        }
         val statusBg = when {
             checking -> if (engine == UiEngine.MIUIX) MiuixTheme.colorScheme.secondaryVariant else MaterialTheme.colorScheme.surfaceContainerHighest
             result is UpdateCheckResult.Available -> statusColors.okContainer
@@ -1731,11 +1729,15 @@ private fun AboutUpdateDialog(
         }
     }
 
+    if (show && forceUpdate) {
+        BackHandler(enabled = true) {}
+    }
+
     if (engine == UiEngine.MIUIX) {
         WindowDialog(
             show = show,
-            onDismissRequest = onDismiss,
-            title = s.aboutReleasesTitle,
+            onDismissRequest = { if (!forceUpdate) onDismiss() },
+            title = if (forceUpdate) s.updateForceTitle else s.aboutReleasesTitle,
             motion = if (liquidGlass) DialogMotion.Glass else DialogMotion.Default,
         ) {
             val dismiss = LocalDismissState.current
@@ -1771,7 +1773,7 @@ private fun AboutUpdateDialog(
                         title = "GitHub",
                         onClick = {
                             onOpenUrl(githubUrl)
-                            dismiss?.invoke() ?: onDismiss()
+                            if (!forceUpdate) dismiss?.invoke() ?: onDismiss()
                         },
                         endActions = {
                             M3Icon(
@@ -1786,7 +1788,7 @@ private fun AboutUpdateDialog(
                         title = "Telegram",
                         onClick = {
                             onOpenUrl("https://t.me/NL8525")
-                            dismiss?.invoke() ?: onDismiss()
+                            if (!forceUpdate) dismiss?.invoke() ?: onDismiss()
                         },
                         endActions = {
                             M3Icon(
@@ -1810,8 +1812,10 @@ private fun AboutUpdateDialog(
                     )
                     TextButton(
                         modifier = Modifier.weight(1f),
-                        onClick = { dismiss?.invoke() ?: onDismiss() },
-                        text = s.close,
+                        onClick = {
+                            if (forceUpdate) onExitApp() else (dismiss?.invoke() ?: onDismiss())
+                        },
+                        text = if (forceUpdate) s.updateExitApp else s.close,
                         colors = ButtonDefaults.textButtonColorsPrimary(),
                     )
                 }
@@ -1819,10 +1823,14 @@ private fun AboutUpdateDialog(
         }
     } else if (show) {
         AlertDialog(
-            onDismissRequest = onDismiss,
+            onDismissRequest = { if (!forceUpdate) onDismiss() },
+            properties = androidx.compose.ui.window.DialogProperties(
+                dismissOnBackPress = !forceUpdate,
+                dismissOnClickOutside = !forceUpdate,
+            ),
             shape = RoundedCornerShape(28.dp),
             containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-            title = { M3Text(s.aboutReleasesTitle, style = MaterialTheme.typography.headlineSmall) },
+            title = { M3Text(if (forceUpdate) s.updateForceTitle else s.aboutReleasesTitle, style = MaterialTheme.typography.headlineSmall) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     UpdateStatusSection()
@@ -1846,14 +1854,14 @@ private fun AboutUpdateDialog(
                                 title = "GitHub",
                                 onClick = {
                                     onOpenUrl(githubUrl)
-                                    onDismiss()
+                                    if (!forceUpdate) onDismiss()
                                 },
                             )
                             UpdateLinkRow(
                                 title = "Telegram",
                                 onClick = {
                                     onOpenUrl("https://t.me/NL8525")
-                                    onDismiss()
+                                    if (!forceUpdate) onDismiss()
                                 },
                             )
                         }
@@ -1872,10 +1880,10 @@ private fun AboutUpdateDialog(
                         )
                         DualActionButton(
                             engine = engine,
-                            text = s.close,
+                            text = if (forceUpdate) s.updateExitApp else s.close,
                             primary = true,
                             modifier = Modifier.weight(1f),
-                            onClick = onDismiss,
+                            onClick = { if (forceUpdate) onExitApp() else onDismiss() },
                         )
                     }
                 }

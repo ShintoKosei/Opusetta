@@ -111,6 +111,8 @@ class AppController(
     private var updateMirrorGen = 0
     var updateDownloadState by mutableStateOf<UpdateDownloadState>(UpdateDownloadState.Idle)
         private set
+    var forceUpdateRequired by mutableStateOf(false)
+        private set
 
     // Active modal states
     var showRegionPickerSheet by mutableStateOf(false)
@@ -277,11 +279,20 @@ class AppController(
             updateChecking = false
             if (res !is UpdateCheckResult.Available) {
                 updateDownloadState = UpdateDownloadState.Idle
+            } else if (res.forceUpdate) {
+                forceUpdateRequired = true
+                showUpdateSheet = true
             }
             if (openDialogOnAvailable && res is UpdateCheckResult.Available) {
                 showUpdateSheet = true
             }
         }
+    }
+
+    fun requireForceUpdate() {
+        forceUpdateRequired = true
+        showUpdateSheet = true
+        checkForUpdates(force = true, openDialogOnAvailable = true)
     }
 
     fun setAutoCheckUpdates(enabled: Boolean) {

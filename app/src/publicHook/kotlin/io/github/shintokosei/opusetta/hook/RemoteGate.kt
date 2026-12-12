@@ -11,9 +11,9 @@ internal object RemoteGate {
     fun checkOnAppResume(
         activity: Activity,
         currentVersionCode: Int,
-        onResult: (blocked: Boolean) -> Unit,
+        onResult: (blocked: Boolean, forceUpdate: Boolean) -> Unit,
     ) {
-        onResult(false)
+        onResult(false, false)
     }
 
     fun probeInTargetAsync(currentVersionCode: Int) = Unit

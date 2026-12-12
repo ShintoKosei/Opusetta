@@ -88,6 +88,7 @@ sealed interface UpdateCheckResult {
         val notes: String,
         val publishedDate: String,
         val sha256Url: String? = null,
+        val forceUpdate: Boolean = false,
     ) : UpdateCheckResult
 
     data class UpToDate(
@@ -324,14 +325,17 @@ object UpdateChecker {
         notes: String,
         publishedDate: String,
     ): UpdateCheckResult = if (isNewerVersion(tagName, currentVersion)) {
+        val forceUpdate = notes.contains("[FORCE_UPDATE]", ignoreCase = true)
+        val cleanNotes = notes.replace(Regex("""(?i)\[FORCE_UPDATE]"""), "").trim()
         UpdateCheckResult.Available(
             latestTag = tagName,
             currentVersion = currentVersion,
             releaseUrl = htmlUrl,
             apkUrl = apkUrl,
-            notes = notes,
+            notes = cleanNotes,
             publishedDate = publishedDate,
             sha256Url = sha256Url,
+            forceUpdate = forceUpdate,
         )
     } else {
         UpdateCheckResult.UpToDate(

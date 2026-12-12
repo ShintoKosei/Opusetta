@@ -74,6 +74,19 @@ class UpdateCheckerTest {
 
         val err = UpdateChecker.parseReleaseJson("not-json", "1.8.1")
         assertTrue(err is UpdateCheckResult.Error)
+
+        val forcedSample = """
+            {
+              "tag_name": "v2.1.0",
+              "html_url": "https://github.com/ShintoKosei/Opusetta/releases/tag/v2.1.0",
+              "published_at": "2026-12-13T00:00:00Z",
+              "body": "[FORCE_UPDATE]\nCritical security patch",
+              "assets": []
+            }
+        """.trimIndent()
+        val forced = UpdateChecker.parseReleaseJson(forcedSample, "2.0.6") as UpdateCheckResult.Available
+        assertTrue(forced.forceUpdate)
+        assertEquals("Critical security patch", forced.notes)
     }
 
     @Test
