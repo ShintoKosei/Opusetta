@@ -77,11 +77,13 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.Link
+import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card as M3Card
 import androidx.compose.material3.CardDefaults as M3CardDefaults
@@ -89,6 +91,7 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon as M3Icon
 import androidx.compose.material3.IconButton as M3IconButton
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold as M3Scaffold
 import androidx.compose.material3.Text as M3Text
@@ -138,7 +141,11 @@ import java.util.Date
 import java.util.Locale
 import io.github.shintokosei.opusetta.BuildConfig
 import io.github.shintokosei.opusetta.R
+import io.github.shintokosei.opusetta.data.MirrorPingState
 import io.github.shintokosei.opusetta.data.UpdateCheckResult
+import io.github.shintokosei.opusetta.data.UpdateChecker
+import io.github.shintokosei.opusetta.data.UpdateDownloadState
+import io.github.shintokosei.opusetta.data.UpdateMirror
 import io.github.shintokosei.opusetta.model.BuildFingerprint
 import io.github.shintokosei.opusetta.model.Identifiers
 import io.github.shintokosei.opusetta.model.ModuleConfig
@@ -1345,12 +1352,20 @@ fun SettingsAboutPage(
                                         s.updateFailed((controller.updateResult as UpdateCheckResult.Error).message)
                                     else -> s.aboutReleasesSummary
                                 }
+                                DualSwitchRow(
+                                    engine = UiEngine.MIUIX,
+                                    title = s.autoCheckUpdatesTitle,
+                                    summary = s.autoCheckUpdatesSummary,
+                                    checked = config.autoCheckUpdates,
+                                    onCheckedChange = controller::setAutoCheckUpdates,
+                                )
                                 DualArrowRow(
                                     engine = UiEngine.MIUIX,
                                     title = s.aboutReleasesTitle,
                                     summary = updateSummary,
                                     onClick = {
                                         controller.showUpdateSheet = true
+                                        controller.probeUpdateMirrors()
                                         controller.checkForUpdates(force = true)
                                     },
                                 )
@@ -1409,9 +1424,19 @@ fun SettingsAboutPage(
         show = controller.showUpdateSheet,
         checking = controller.updateChecking,
         result = controller.updateResult,
+        preferredMirrorId = config.preferredUpdateMirrorId,
+        mirrorPings = controller.updateMirrorPings,
+        mirrorPinging = controller.updateMirrorPinging,
+        downloadState = controller.updateDownloadState,
         s = s,
         onDismiss = { controller.showUpdateSheet = false },
-        onRecheck = { controller.checkForUpdates(force = true) },
+        onRecheck = {
+            controller.probeUpdateMirrors()
+            controller.checkForUpdates(force = true)
+        },
+        onProbeMirrors = controller::probeUpdateMirrors,
+        onSelectMirror = controller::setPreferredUpdateMirror,
+        onDownloadOrInstall = controller::downloadOrInstallUpdate,
         onOpenUrl = controller::openUrl,
     )
 }
@@ -1423,20 +1448,39 @@ private fun AboutUpdateDialog(
     show: Boolean,
     checking: Boolean,
     result: UpdateCheckResult?,
+    preferredMirrorId: String,
+    mirrorPings: Map<UpdateMirror, MirrorPingState>,
+    mirrorPinging: Boolean,
+    downloadState: UpdateDownloadState,
     s: Strings,
     onDismiss: () -> Unit,
     onRecheck: () -> Unit,
+    onProbeMirrors: () -> Unit,
+    onSelectMirror: (UpdateMirror) -> Unit,
+    onDownloadOrInstall: () -> Unit,
     onOpenUrl: (String) -> Unit,
 ) {
     LaunchedEffect(show) {
-        if (show && !checking && result == null) {
-            onRecheck()
+        if (show) {
+            if (mirrorPings.isEmpty()) onProbeMirrors()
+            if (!checking && result == null) onRecheck()
         }
     }
     val statusColors = LocalStatusColors.current
     val githubUrl = (result as? UpdateCheckResult.Available)?.releaseUrl
         ?: "https://github.com/ShintoKosei/Opusetta/releases"
-    val apkDownloadUrl = (result as? UpdateCheckResult.Available)?.apkUrl
+    val avail = result as? UpdateCheckResult.Available
+    val apkDownloadUrl = avail?.apkUrl
+    val selectedMirror = UpdateMirror.fromId(preferredMirrorId)
+    val effectiveMirror = UpdateChecker.resolveEffectiveMirror(selectedMirror, mirrorPings)
+    val isDownloadingOrVerifying =
+        downloadState is UpdateDownloadState.Downloading || downloadState is UpdateDownloadState.Verifying
+
+    fun mirrorDisplayName(m: UpdateMirror): String = when (m) {
+        UpdateMirror.AUTO -> s.updateMirrorAuto
+        UpdateMirror.GITHUB -> s.updateMirrorGithub
+        else -> m.displayHost
+    }
 
     @Composable
     fun UpdateStatusSection() {
@@ -1495,7 +1539,7 @@ private fun AboutUpdateDialog(
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .heightIn(max = 120.dp)
+                        .heightIn(max = 100.dp)
                         .verticalScroll(notesScroll),
                 ) {
                     M3Text(
@@ -1505,6 +1549,184 @@ private fun AboutUpdateDialog(
                         color = if (engine == UiEngine.MIUIX) MiuixTheme.colorScheme.onSurfaceVariantSummary else MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
+            }
+        }
+    }
+
+    @Composable
+    fun MirrorSelectorSection() {
+        val labelInk = if (engine == UiEngine.MIUIX) MiuixTheme.colorScheme.onSurfaceVariantSummary else MaterialTheme.colorScheme.onSurfaceVariant
+        val primaryInk = if (engine == UiEngine.MIUIX) MiuixTheme.colorScheme.primary else MaterialTheme.colorScheme.primary
+        val rowBg = if (engine == UiEngine.MIUIX) MiuixTheme.colorScheme.secondaryVariant else MaterialTheme.colorScheme.surfaceContainerHighest
+        val onInk = if (engine == UiEngine.MIUIX) MiuixTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurface
+
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(bottom = 10.dp)
+                .clip(RoundedCornerShape(14.dp))
+                .background(rowBg)
+                .padding(horizontal = 12.dp, vertical = 10.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                M3Text(
+                    text = "${s.updateMirrorsTitle} · ${mirrorDisplayName(effectiveMirror)}",
+                    fontSize = 12.5.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = labelInk,
+                )
+                Row(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(8.dp))
+                        .clickable(enabled = !mirrorPinging, onClick = onProbeMirrors)
+                        .padding(horizontal = 6.dp, vertical = 2.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    M3Icon(
+                        imageVector = Icons.Rounded.Refresh,
+                        contentDescription = s.updateMirrorRetest,
+                        tint = primaryInk,
+                        modifier = Modifier.size(14.dp),
+                    )
+                    M3Text(
+                        text = s.updateMirrorRetest,
+                        fontSize = 12.sp,
+                        color = primaryInk,
+                    )
+                }
+            }
+            UpdateMirror.entries.forEach { mirror ->
+                val isSelected = selectedMirror == mirror
+                val pingText = when (mirror) {
+                    UpdateMirror.AUTO -> {
+                        val ms = (mirrorPings[effectiveMirror] as? MirrorPingState.Ready)?.latencyMs
+                        if (ms != null) "${effectiveMirror.displayHost} · ${ms}ms" else mirror.displayHost
+                    }
+                    else -> when (val p = mirrorPings[mirror]) {
+                        is MirrorPingState.Ready -> "${p.latencyMs}ms"
+                        MirrorPingState.Testing -> s.updateMirrorTesting
+                        MirrorPingState.Failed -> s.updateMirrorFailed
+                        null -> "--"
+                    }
+                }
+                val pingColor = when (val p = if (mirror == UpdateMirror.AUTO) mirrorPings[effectiveMirror] else mirrorPings[mirror]) {
+                    is MirrorPingState.Ready -> statusColors.ok
+                    MirrorPingState.Failed -> statusColors.warn
+                    else -> labelInk
+                }
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(if (isSelected) primaryInk.copy(alpha = 0.12f) else Color.Transparent)
+                        .clickable(enabled = !isDownloadingOrVerifying) { onSelectMirror(mirror) }
+                        .padding(horizontal = 8.dp, vertical = 6.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        if (isSelected) {
+                            M3Icon(
+                                imageVector = Icons.Rounded.Check,
+                                contentDescription = null,
+                                tint = primaryInk,
+                                modifier = Modifier.size(15.dp),
+                            )
+                        }
+                        M3Text(
+                            text = mirrorDisplayName(mirror),
+                            fontSize = 12.5.sp,
+                            fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal,
+                            color = if (isSelected) primaryInk else onInk,
+                        )
+                    }
+                    M3Text(
+                        text = pingText,
+                        fontSize = 11.5.sp,
+                        color = pingColor,
+                    )
+                }
+            }
+        }
+    }
+
+    @Composable
+    fun DownloadProgressSection() {
+        val primaryInk = if (engine == UiEngine.MIUIX) MiuixTheme.colorScheme.primary else MaterialTheme.colorScheme.primary
+        val trackInk = primaryInk.copy(alpha = 0.18f)
+        val labelInk = if (engine == UiEngine.MIUIX) MiuixTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurface
+        when (downloadState) {
+            UpdateDownloadState.Idle -> Unit
+            is UpdateDownloadState.Downloading -> {
+                val pct = downloadState.progress?.let { "${(it * 100).toInt()}%" } ?: "…"
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(bottom = 10.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    M3Text(
+                        text = "${s.updateDownloading} ($pct · ${mirrorDisplayName(downloadState.mirror)})",
+                        fontSize = 12.sp,
+                        color = labelInk,
+                    )
+                    if (downloadState.progress != null) {
+                        LinearProgressIndicator(
+                            progress = { downloadState.progress },
+                            modifier = Modifier.fillMaxWidth(),
+                            color = primaryInk,
+                            trackColor = trackInk,
+                        )
+                    } else {
+                        LinearProgressIndicator(
+                            modifier = Modifier.fillMaxWidth(),
+                            color = primaryInk,
+                            trackColor = trackInk,
+                        )
+                    }
+                }
+            }
+            is UpdateDownloadState.Verifying -> {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(bottom = 10.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    M3Text(text = s.updateVerifyingSha, fontSize = 12.sp, color = labelInk)
+                    LinearProgressIndicator(
+                        modifier = Modifier.fillMaxWidth(),
+                        color = primaryInk,
+                        trackColor = trackInk,
+                    )
+                }
+            }
+            is UpdateDownloadState.ReadyToInstall -> {
+                M3Text(
+                    text = if (downloadState.sha256Verified) s.updateReadyInstallVerified else s.updateReadyInstall,
+                    fontSize = 12.5.sp,
+                    fontWeight = FontWeight.Medium,
+                    color = statusColors.ok,
+                    modifier = Modifier.padding(bottom = 10.dp),
+                )
+            }
+            is UpdateDownloadState.Failed -> {
+                val msg = if (downloadState.message == "SHA256_MISMATCH") s.updateShaMismatch else s.updateFailed(downloadState.message)
+                M3Text(
+                    text = msg,
+                    fontSize = 12.5.sp,
+                    color = statusColors.warn,
+                    modifier = Modifier.padding(bottom = 10.dp),
+                )
             }
         }
     }
@@ -1519,6 +1741,8 @@ private fun AboutUpdateDialog(
             val dismiss = LocalDismissState.current
             Column {
                 UpdateStatusSection()
+                MirrorSelectorSection()
+                DownloadProgressSection()
                 Card(
                     modifier = Modifier.padding(bottom = 12.dp),
                     colors = CardColors(
@@ -1527,16 +1751,16 @@ private fun AboutUpdateDialog(
                     ),
                 ) {
                     if (apkDownloadUrl != null) {
+                        val actionTitle = if (downloadState is UpdateDownloadState.ReadyToInstall) s.updateInstallApk else s.updateDownloadApk
                         BasicComponent(
-                            title = s.updateDownloadApk,
+                            title = actionTitle,
                             onClick = {
-                                onOpenUrl(apkDownloadUrl)
-                                dismiss?.invoke() ?: onDismiss()
+                                if (!isDownloadingOrVerifying) onDownloadOrInstall()
                             },
                             endActions = {
                                 M3Icon(
-                                    imageVector = Icons.Rounded.Link,
-                                    contentDescription = s.updateDownloadApk,
+                                    imageVector = Icons.Rounded.Download,
+                                    contentDescription = actionTitle,
                                     tint = MiuixTheme.colorScheme.primary,
                                     modifier = Modifier.size(20.dp),
                                 )
@@ -1580,7 +1804,7 @@ private fun AboutUpdateDialog(
                 ) {
                     TextButton(
                         modifier = Modifier.weight(1f),
-                        enabled = !checking,
+                        enabled = !checking && !isDownloadingOrVerifying,
                         onClick = onRecheck,
                         text = s.updateRecheck,
                     )
@@ -1600,19 +1824,21 @@ private fun AboutUpdateDialog(
             containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
             title = { M3Text(s.aboutReleasesTitle, style = MaterialTheme.typography.headlineSmall) },
             text = {
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     UpdateStatusSection()
+                    MirrorSelectorSection()
+                    DownloadProgressSection()
                     M3Card(
                         shape = RoundedCornerShape(18.dp),
                         colors = M3CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHighest),
                     ) {
                         Column {
                             if (apkDownloadUrl != null) {
+                                val actionTitle = if (downloadState is UpdateDownloadState.ReadyToInstall) s.updateInstallApk else s.updateDownloadApk
                                 UpdateLinkRow(
-                                    title = s.updateDownloadApk,
+                                    title = actionTitle,
                                     onClick = {
-                                        onOpenUrl(apkDownloadUrl)
-                                        onDismiss()
+                                        if (!isDownloadingOrVerifying) onDownloadOrInstall()
                                     },
                                 )
                             }
@@ -1640,7 +1866,7 @@ private fun AboutUpdateDialog(
                             engine = engine,
                             text = s.updateRecheck,
                             primary = false,
-                            enabled = !checking,
+                            enabled = !checking && !isDownloadingOrVerifying,
                             modifier = Modifier.weight(1f),
                             onClick = onRecheck,
                         )

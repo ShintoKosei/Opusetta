@@ -24,10 +24,13 @@
 
 package io.github.shintokosei.opusetta
 
+import io.github.shintokosei.opusetta.data.MirrorPingState
 import io.github.shintokosei.opusetta.data.UpdateCheckResult
 import io.github.shintokosei.opusetta.data.UpdateChecker
+import io.github.shintokosei.opusetta.data.UpdateMirror
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -71,5 +74,37 @@ class UpdateCheckerTest {
 
         val err = UpdateChecker.parseReleaseJson("not-json", "1.8.1")
         assertTrue(err is UpdateCheckResult.Error)
+    }
+
+    @Test
+    fun mirrorSelectionRewriteAndSha256SumsParsing() {
+        val pings = mapOf(
+            UpdateMirror.GITHUB to MirrorPingState.Ready(410L),
+            UpdateMirror.GHFAST to MirrorPingState.Ready(92L),
+            UpdateMirror.GHPROXY_COM to MirrorPingState.Ready(185L),
+            UpdateMirror.GHPROXY_NET to MirrorPingState.Failed,
+        )
+        assertEquals(UpdateMirror.GHFAST, UpdateChecker.selectFastestMirror(pings))
+        assertEquals(UpdateMirror.GHFAST, UpdateChecker.resolveEffectiveMirror(UpdateMirror.AUTO, pings))
+        assertEquals(UpdateMirror.GHPROXY_COM, UpdateChecker.resolveEffectiveMirror(UpdateMirror.GHPROXY_COM, pings))
+
+        val rawUrl = "https://github.com/ShintoKosei/Opusetta/releases/download/v2.0.4/Opusetta-v2.0.4-release.apk"
+        assertEquals(rawUrl, UpdateChecker.rewriteDownloadUrl(rawUrl, UpdateMirror.GITHUB))
+        val proxied = UpdateChecker.rewriteDownloadUrl(rawUrl, UpdateMirror.GHFAST)
+        assertEquals("https://ghfast.top/$rawUrl", proxied)
+        assertEquals(
+            "https://gh-proxy.com/$rawUrl",
+            UpdateChecker.rewriteDownloadUrl(proxied, UpdateMirror.GHPROXY_COM),
+        )
+
+        val validHex = "a".repeat(64)
+        val sums = "$validHex  Opusetta-v2.0.4-release.apk\n${"b".repeat(64)}  Opusetta-v2.0.4-debug.apk"
+        assertEquals(validHex, UpdateChecker.parseSha256Sums(sums, "Opusetta-v2.0.4-release.apk"))
+        assertNull(UpdateChecker.parseSha256Sums(sums, "missing.apk"))
+
+        val html = """<a href="/ShintoKosei/Opusetta/releases/tag/v2.0.9">v2.0.9</a>"""
+        val htmlRes = UpdateChecker.parseReleasesLatestHtml(html, "2.0.4")
+        assertTrue(htmlRes is UpdateCheckResult.Available)
+        assertEquals("v2.0.9", (htmlRes as UpdateCheckResult.Available).latestTag)
     }
 }

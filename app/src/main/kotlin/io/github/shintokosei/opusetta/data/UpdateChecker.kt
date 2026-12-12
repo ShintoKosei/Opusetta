@@ -24,11 +24,60 @@
 
 package io.github.shintokosei.opusetta.data
 
+import android.content.Context
+import android.content.Intent
+import android.net.Uri
+import android.os.Build
+import android.os.SystemClock
+import android.provider.Settings
+import androidx.core.content.FileProvider
 import org.json.JSONObject
 import java.io.BufferedReader
+import java.io.File
+import java.io.FileOutputStream
 import java.io.InputStreamReader
 import java.net.HttpURLConnection
 import java.net.URL
+import java.security.MessageDigest
+
+enum class UpdateMirror(
+    val id: String,
+    val displayHost: String,
+    val proxyPrefix: String?,
+) {
+    AUTO("auto", "Auto", null),
+    GITHUB("github", "github.com", null),
+    GHFAST("ghfast", "ghfast.top", "https://ghfast.top/"),
+    GHPROXY_COM("ghproxy_com", "gh-proxy.com", "https://gh-proxy.com/"),
+    GHPROXY_NET("ghproxy_net", "ghproxy.net", "https://ghproxy.net/"),
+    ;
+
+    companion object {
+        val concreteEntries: List<UpdateMirror> = listOf(GITHUB, GHFAST, GHPROXY_COM, GHPROXY_NET)
+
+        fun fromId(id: String): UpdateMirror = entries.firstOrNull { it.id == id } ?: AUTO
+    }
+}
+
+sealed interface MirrorPingState {
+    data object Testing : MirrorPingState
+    data class Ready(val latencyMs: Long) : MirrorPingState
+    data object Failed : MirrorPingState
+}
+
+sealed interface UpdateDownloadState {
+    data object Idle : UpdateDownloadState
+    data class Downloading(
+        val progress: Float?,
+        val downloadedBytes: Long,
+        val totalBytes: Long,
+        val mirror: UpdateMirror,
+    ) : UpdateDownloadState
+
+    data class Verifying(val mirror: UpdateMirror) : UpdateDownloadState
+    data class ReadyToInstall(val file: File, val sha256Verified: Boolean) : UpdateDownloadState
+    data class Failed(val message: String) : UpdateDownloadState
+}
 
 sealed interface UpdateCheckResult {
     data class Available(
@@ -38,6 +87,7 @@ sealed interface UpdateCheckResult {
         val apkUrl: String?,
         val notes: String,
         val publishedDate: String,
+        val sha256Url: String? = null,
     ) : UpdateCheckResult
 
     data class UpToDate(
@@ -50,15 +100,47 @@ sealed interface UpdateCheckResult {
 
 object UpdateChecker {
     const val RELEASES_PAGE_URL = "https://github.com/ShintoKosei/Opusetta/releases"
+    private const val LATEST_RELEASE_PAGE_URL = "$RELEASES_PAGE_URL/latest"
     private const val LATEST_RELEASE_API = "https://api.github.com/repos/ShintoKosei/Opusetta/releases/latest"
+    private val RELEASE_TAG_REGEX = Regex("""/ShintoKosei/Opusetta/releases/tag/(v?[0-9A-Za-z.\-_]+)""")
 
-    fun check(currentVersion: String): UpdateCheckResult {
+    fun check(
+        currentVersion: String,
+        preferredMirrorId: String = "auto",
+        pings: Map<UpdateMirror, MirrorPingState> = emptyMap(),
+    ): UpdateCheckResult {
+        val preferred = UpdateMirror.fromId(preferredMirrorId)
+        val effective = resolveEffectiveMirror(preferred, pings)
+        val apiRes = fetchApiLatest(currentVersion)
+        if (apiRes !is UpdateCheckResult.Error) return apiRes
+
+        val fallbackMirrors = buildList {
+            if (effective != UpdateMirror.GITHUB) add(effective)
+            if (preferred == UpdateMirror.AUTO) {
+                pings.entries
+                    .mapNotNull { (m, st) -> (st as? MirrorPingState.Ready)?.let { m to it.latencyMs } }
+                    .sortedBy { it.second }
+                    .map { it.first }
+                    .filterNot { it in this || it == UpdateMirror.AUTO }
+                    .forEach { add(it) }
+                UpdateMirror.concreteEntries.filterNot { it in this }.forEach { add(it) }
+            }
+        }.distinct()
+
+        for (mirror in fallbackMirrors) {
+            val htmlRes = fetchHtmlLatest(currentVersion, mirror)
+            if (htmlRes !is UpdateCheckResult.Error) return htmlRes
+        }
+        return apiRes
+    }
+
+    private fun fetchApiLatest(currentVersion: String): UpdateCheckResult {
         var conn: HttpURLConnection? = null
         return try {
             conn = (URL(LATEST_RELEASE_API).openConnection() as HttpURLConnection).apply {
                 requestMethod = "GET"
-                connectTimeout = 8_000
-                readTimeout = 8_000
+                connectTimeout = 5_500
+                readTimeout = 6_000
                 setRequestProperty("Accept", "application/vnd.github+json")
                 setRequestProperty("User-Agent", "Opusetta/$currentVersion")
             }
@@ -76,6 +158,108 @@ object UpdateChecker {
         }
     }
 
+    private fun fetchHtmlLatest(currentVersion: String, mirror: UpdateMirror): UpdateCheckResult {
+        var conn: HttpURLConnection? = null
+        return try {
+            val target = rewriteDownloadUrl(LATEST_RELEASE_PAGE_URL, mirror)
+            conn = (URL(target).openConnection() as HttpURLConnection).apply {
+                requestMethod = "GET"
+                instanceFollowRedirects = true
+                connectTimeout = 6_000
+                readTimeout = 7_000
+                setRequestProperty("User-Agent", "Opusetta/$currentVersion")
+            }
+            val code = conn.responseCode
+            if (code !in 200..299) {
+                return UpdateCheckResult.Error("HTTP $code")
+            }
+            val finalUrlTag = RELEASE_TAG_REGEX.find(conn.url?.toString().orEmpty())?.groupValues?.getOrNull(1)
+            if (!finalUrlTag.isNullOrBlank()) {
+                return buildResultForTag(
+                    tagName = finalUrlTag,
+                    currentVersion = currentVersion,
+                    htmlUrl = "https://github.com/ShintoKosei/Opusetta/releases/tag/$finalUrlTag",
+                    apkUrl = "https://github.com/ShintoKosei/Opusetta/releases/download/$finalUrlTag/Opusetta-$finalUrlTag-release.apk",
+                    sha256Url = "https://github.com/ShintoKosei/Opusetta/releases/download/$finalUrlTag/SHA256SUMS.txt",
+                    notes = "",
+                    publishedDate = "",
+                )
+            }
+            val html = conn.inputStream?.use {
+                BufferedReader(InputStreamReader(it, Charsets.UTF_8)).readText()
+            }.orEmpty()
+            parseReleasesLatestHtml(html, currentVersion)
+        } catch (t: Throwable) {
+            UpdateCheckResult.Error(t.message?.takeIf { it.isNotBlank() } ?: t.javaClass.simpleName)
+        } finally {
+            conn?.disconnect()
+        }
+    }
+
+    fun probeMirror(mirror: UpdateMirror): MirrorPingState {
+        if (mirror == UpdateMirror.AUTO) return MirrorPingState.Failed
+        var conn: HttpURLConnection? = null
+        val startMs = SystemClock.elapsedRealtime()
+        return try {
+            val url = rewriteDownloadUrl(RELEASES_PAGE_URL, mirror)
+            conn = (URL(url).openConnection() as HttpURLConnection).apply {
+                requestMethod = "HEAD"
+                instanceFollowRedirects = true
+                connectTimeout = 4_500
+                readTimeout = 4_500
+                setRequestProperty("User-Agent", "Opusetta-Updater")
+            }
+            val code = conn.responseCode
+            if (code in 200..399) {
+                MirrorPingState.Ready((SystemClock.elapsedRealtime() - startMs).coerceAtLeast(1L))
+            } else {
+                MirrorPingState.Failed
+            }
+        } catch (_: Throwable) {
+            MirrorPingState.Failed
+        } finally {
+            conn?.disconnect()
+        }
+    }
+
+    fun selectFastestMirror(pings: Map<UpdateMirror, MirrorPingState>): UpdateMirror? =
+        UpdateMirror.concreteEntries
+            .mapNotNull { mirror ->
+                val ready = pings[mirror] as? MirrorPingState.Ready ?: return@mapNotNull null
+                mirror to ready.latencyMs
+            }
+            .minByOrNull { it.second }
+            ?.first
+
+    fun resolveEffectiveMirror(
+        preferred: UpdateMirror,
+        pings: Map<UpdateMirror, MirrorPingState>,
+    ): UpdateMirror = if (preferred != UpdateMirror.AUTO) {
+        preferred
+    } else {
+        selectFastestMirror(pings) ?: UpdateMirror.GITHUB
+    }
+
+    fun rewriteDownloadUrl(rawUrl: String, mirror: UpdateMirror): String {
+        val cleaned = stripMirrorPrefix(rawUrl.trim())
+        val prefix = mirror.proxyPrefix ?: return cleaned
+        return if (cleaned.startsWith("https://", ignoreCase = true)) {
+            prefix + cleaned
+        } else {
+            cleaned
+        }
+    }
+
+    private fun stripMirrorPrefix(url: String): String {
+        for (m in UpdateMirror.concreteEntries) {
+            val p = m.proxyPrefix ?: continue
+            if (url.startsWith(p, ignoreCase = true)) {
+                return url.substring(p.length)
+            }
+        }
+        return url
+    }
+
     fun parseReleaseJson(raw: String, currentVersion: String): UpdateCheckResult = try {
         val json = JSONObject(raw)
         val tagName = json.optString("tag_name", "").trim()
@@ -86,36 +270,229 @@ object UpdateChecker {
             val notes = json.optString("body", "").trim()
             val publishedDate = json.optString("published_at", "").trim().take(10)
             var releaseApkUrl: String? = null
+            var sha256Url: String? = null
             val assets = json.optJSONArray("assets")
             if (assets != null) {
                 for (i in 0 until assets.length()) {
                     val asset = assets.optJSONObject(i) ?: continue
                     val name = asset.optString("name", "")
                     val dl = asset.optString("browser_download_url", "").trim()
-                    if (name.endsWith("-release.apk", ignoreCase = true) && dl.isNotBlank()) {
+                    if (dl.isBlank()) continue
+                    if (name.endsWith("-release.apk", ignoreCase = true) && releaseApkUrl == null) {
                         releaseApkUrl = dl
-                        break
+                    } else if (name.equals("SHA256SUMS.txt", ignoreCase = true) && sha256Url == null) {
+                        sha256Url = dl
                     }
                 }
             }
-            if (isNewerVersion(tagName, currentVersion)) {
-                UpdateCheckResult.Available(
-                    latestTag = tagName,
-                    currentVersion = currentVersion,
-                    releaseUrl = htmlUrl,
-                    apkUrl = releaseApkUrl,
-                    notes = notes,
-                    publishedDate = publishedDate,
-                )
-            } else {
-                UpdateCheckResult.UpToDate(
-                    currentVersion = currentVersion,
-                    latestTag = tagName,
-                )
-            }
+            buildResultForTag(
+                tagName = tagName,
+                currentVersion = currentVersion,
+                htmlUrl = htmlUrl,
+                apkUrl = releaseApkUrl,
+                sha256Url = sha256Url,
+                notes = notes,
+                publishedDate = publishedDate,
+            )
         }
     } catch (t: Throwable) {
         UpdateCheckResult.Error(t.message?.takeIf { it.isNotBlank() } ?: "Invalid JSON")
+    }
+
+    fun parseReleasesLatestHtml(html: String, currentVersion: String): UpdateCheckResult {
+        val tag = RELEASE_TAG_REGEX.find(html)?.groupValues?.getOrNull(1)?.trim()
+        if (tag.isNullOrBlank()) {
+            return UpdateCheckResult.Error("Missing release tag")
+        }
+        return buildResultForTag(
+            tagName = tag,
+            currentVersion = currentVersion,
+            htmlUrl = "https://github.com/ShintoKosei/Opusetta/releases/tag/$tag",
+            apkUrl = "https://github.com/ShintoKosei/Opusetta/releases/download/$tag/Opusetta-$tag-release.apk",
+            sha256Url = "https://github.com/ShintoKosei/Opusetta/releases/download/$tag/SHA256SUMS.txt",
+            notes = "",
+            publishedDate = "",
+        )
+    }
+
+    private fun buildResultForTag(
+        tagName: String,
+        currentVersion: String,
+        htmlUrl: String,
+        apkUrl: String?,
+        sha256Url: String?,
+        notes: String,
+        publishedDate: String,
+    ): UpdateCheckResult = if (isNewerVersion(tagName, currentVersion)) {
+        UpdateCheckResult.Available(
+            latestTag = tagName,
+            currentVersion = currentVersion,
+            releaseUrl = htmlUrl,
+            apkUrl = apkUrl,
+            notes = notes,
+            publishedDate = publishedDate,
+            sha256Url = sha256Url,
+        )
+    } else {
+        UpdateCheckResult.UpToDate(
+            currentVersion = currentVersion,
+            latestTag = tagName,
+        )
+    }
+
+    fun parseSha256Sums(raw: String, expectedAssetFileName: String): String? {
+        raw.lineSequence().forEach { line ->
+            val trimmed = line.trim()
+            if (trimmed.isEmpty()) return@forEach
+            val parts = trimmed.split(Regex("""\s+"""), limit = 2)
+            if (parts.size == 2) {
+                val hash = parts[0].lowercase()
+                val name = parts[1].removePrefix("*").substringAfterLast('/')
+                if (hash.length == 64 && hash.all { it in '0'..'9' || it in 'a'..'f' } &&
+                    name.equals(expectedAssetFileName, ignoreCase = true)
+                ) {
+                    return hash
+                }
+            }
+        }
+        return null
+    }
+
+    fun downloadAndVerifyApk(
+        cacheDir: File,
+        available: UpdateCheckResult.Available,
+        mirror: UpdateMirror,
+        onState: (UpdateDownloadState) -> Unit,
+    ): UpdateDownloadState {
+        val rawApkUrl = available.apkUrl ?: return UpdateDownloadState.Failed("No release APK URL")
+        val targetUrl = rewriteDownloadUrl(rawApkUrl, mirror)
+        val updatesDir = File(cacheDir, "updates").apply { mkdirs() }
+        val partFile = File(updatesDir, "Opusetta-update.apk.part")
+        val finalFile = File(updatesDir, "Opusetta-update.apk")
+
+        var conn: HttpURLConnection? = null
+        return try {
+            onState(UpdateDownloadState.Downloading(progress = null, downloadedBytes = 0L, totalBytes = -1L, mirror = mirror))
+            conn = (URL(targetUrl).openConnection() as HttpURLConnection).apply {
+                requestMethod = "GET"
+                instanceFollowRedirects = true
+                connectTimeout = 10_000
+                readTimeout = 20_000
+                setRequestProperty("User-Agent", "Opusetta-Updater")
+            }
+            val code = conn.responseCode
+            if (code !in 200..299) {
+                return UpdateDownloadState.Failed("HTTP $code").also(onState)
+            }
+            val total = conn.contentLengthLong
+            val digest = MessageDigest.getInstance("SHA-256")
+            var downloaded = 0L
+            var lastReportMs = 0L
+
+            conn.inputStream.use { input ->
+                FileOutputStream(partFile).use { output ->
+                    val buf = ByteArray(16 * 1024)
+                    while (true) {
+                        val read = input.read(buf)
+                        if (read < 0) break
+                        output.write(buf, 0, read)
+                        digest.update(buf, 0, read)
+                        downloaded += read
+                        val now = SystemClock.elapsedRealtime()
+                        if (now - lastReportMs >= 90L) {
+                            lastReportMs = now
+                            val frac = if (total > 0L) (downloaded.toFloat() / total.toFloat()).coerceIn(0f, 1f) else null
+                            onState(UpdateDownloadState.Downloading(frac, downloaded, total, mirror))
+                        }
+                    }
+                }
+            }
+
+            val actualSha = digest.digest().joinToString("") { "%02x".format(it) }
+            var shaVerified = false
+            val rawShaUrl = available.sha256Url
+            if (!rawShaUrl.isNullOrBlank()) {
+                onState(UpdateDownloadState.Verifying(mirror))
+                val expectedAssetName = rawApkUrl.substringAfterLast('/')
+                val shaText = fetchSmallText(rewriteDownloadUrl(rawShaUrl, mirror))
+                val expectedHash = shaText?.let { parseSha256Sums(it, expectedAssetName) }
+                if (expectedHash != null) {
+                    if (!expectedHash.equals(actualSha, ignoreCase = true)) {
+                        partFile.delete()
+                        return UpdateDownloadState.Failed("SHA256_MISMATCH").also(onState)
+                    }
+                    shaVerified = true
+                }
+            }
+
+            if (finalFile.exists()) finalFile.delete()
+            if (!partFile.renameTo(finalFile)) {
+                partFile.copyTo(finalFile, overwrite = true)
+                partFile.delete()
+            }
+            UpdateDownloadState.ReadyToInstall(finalFile, shaVerified).also(onState)
+        } catch (t: Throwable) {
+            partFile.delete()
+            UpdateDownloadState.Failed(t.message?.takeIf { it.isNotBlank() } ?: t.javaClass.simpleName).also(onState)
+        } finally {
+            conn?.disconnect()
+        }
+    }
+
+    private fun fetchSmallText(url: String): String? {
+        var conn: HttpURLConnection? = null
+        return try {
+            conn = (URL(url).openConnection() as HttpURLConnection).apply {
+                requestMethod = "GET"
+                instanceFollowRedirects = true
+                connectTimeout = 5_000
+                readTimeout = 5_000
+                setRequestProperty("User-Agent", "Opusetta-Updater")
+            }
+            if (conn.responseCode !in 200..299) return null
+            conn.inputStream?.use {
+                BufferedReader(InputStreamReader(it, Charsets.UTF_8)).readText()
+            }
+        } catch (_: Throwable) {
+            null
+        } finally {
+            conn?.disconnect()
+        }
+    }
+
+    enum class InstallLaunchOutcome {
+        LAUNCHED_INSTALLER,
+        REQUESTED_PERMISSION,
+        FAILED,
+    }
+
+    fun installApk(context: Context, apkFile: File): InstallLaunchOutcome {
+        if (!apkFile.exists()) return InstallLaunchOutcome.FAILED
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && !context.packageManager.canRequestPackageInstalls()) {
+            val permOk = runCatching {
+                val intent = Intent(
+                    Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+                    Uri.parse("package:${context.packageName}"),
+                ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                context.startActivity(intent)
+                true
+            }.getOrDefault(false)
+            return if (permOk) InstallLaunchOutcome.REQUESTED_PERMISSION else InstallLaunchOutcome.FAILED
+        }
+        val launched = runCatching {
+            val contentUri = FileProvider.getUriForFile(
+                context,
+                "${context.packageName}.fileprovider",
+                apkFile,
+            )
+            val intent = Intent(Intent.ACTION_VIEW).apply {
+                setDataAndType(contentUri, "application/vnd.android.package-archive")
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+            context.startActivity(intent)
+            true
+        }.getOrDefault(false)
+        return if (launched) InstallLaunchOutcome.LAUNCHED_INSTALLER else InstallLaunchOutcome.FAILED
     }
 
     fun isNewerVersion(latestTag: String, currentVersion: String): Boolean {

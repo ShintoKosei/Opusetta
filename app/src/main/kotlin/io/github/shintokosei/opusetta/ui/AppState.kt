@@ -57,9 +57,12 @@ import io.github.shintokosei.opusetta.data.MapCoords
 import io.github.shintokosei.opusetta.data.MapPingState
 import io.github.shintokosei.opusetta.data.MapProvider
 import io.github.shintokosei.opusetta.data.MapTileLoader
+import io.github.shintokosei.opusetta.data.MirrorPingState
 import io.github.shintokosei.opusetta.data.RunningTargetInfo
 import io.github.shintokosei.opusetta.data.UpdateCheckResult
 import io.github.shintokosei.opusetta.data.UpdateChecker
+import io.github.shintokosei.opusetta.data.UpdateDownloadState
+import io.github.shintokosei.opusetta.data.UpdateMirror
 import io.github.shintokosei.opusetta.model.AppOverride
 import io.github.shintokosei.opusetta.model.BuildFingerprint
 import io.github.shintokosei.opusetta.model.HookFeatures
@@ -100,6 +103,13 @@ class AppController(
     var updateChecking by mutableStateOf(false)
         private set
     var updateResult by mutableStateOf<UpdateCheckResult?>(null)
+        private set
+    var updateMirrorPings by mutableStateOf<Map<UpdateMirror, MirrorPingState>>(emptyMap())
+        private set
+    var updateMirrorPinging by mutableStateOf(false)
+        private set
+    private var updateMirrorGen = 0
+    var updateDownloadState by mutableStateOf<UpdateDownloadState>(UpdateDownloadState.Idle)
         private set
 
     // Active modal states
@@ -225,15 +235,109 @@ class AppController(
         }
     }
 
-    fun checkForUpdates(force: Boolean = true) {
+    fun probeUpdateMirrors() {
+        val gen = ++updateMirrorGen
+        updateMirrorPinging = true
+        updateMirrorPings = UpdateMirror.concreteEntries.associateWith { MirrorPingState.Testing }
+        scope.launch {
+            val results = UpdateMirror.concreteEntries.map { mirror ->
+                async(Dispatchers.IO) {
+                    val state = UpdateChecker.probeMirror(mirror)
+                    withContext(Dispatchers.Main) {
+                        if (gen == updateMirrorGen) {
+                            updateMirrorPings = updateMirrorPings + (mirror to state)
+                        }
+                    }
+                    mirror to state
+                }
+            }.awaitAll().toMap()
+            if (gen == updateMirrorGen) {
+                updateMirrorPings = results
+                updateMirrorPinging = false
+            }
+        }
+    }
+
+    fun checkForUpdates(force: Boolean = true, openDialogOnAvailable: Boolean = false) {
         if (updateChecking || (!force && updateResult != null)) return
         updateChecking = true
+        if (updateMirrorPings.isEmpty()) {
+            probeUpdateMirrors()
+        }
+        val preferredId = ConfigRepository.config.value.preferredUpdateMirrorId
         scope.launch {
             val res = withContext(Dispatchers.IO) {
-                UpdateChecker.check(BuildConfig.VERSION_NAME)
+                UpdateChecker.check(
+                    currentVersion = BuildConfig.VERSION_NAME,
+                    preferredMirrorId = preferredId,
+                    pings = updateMirrorPings,
+                )
             }
             updateResult = res
             updateChecking = false
+            if (res !is UpdateCheckResult.Available) {
+                updateDownloadState = UpdateDownloadState.Idle
+            }
+            if (openDialogOnAvailable && res is UpdateCheckResult.Available) {
+                showUpdateSheet = true
+            }
+        }
+    }
+
+    fun setAutoCheckUpdates(enabled: Boolean) {
+        updateConfig { it.copy(autoCheckUpdates = enabled) }
+    }
+
+    fun setPreferredUpdateMirror(mirror: UpdateMirror) {
+        updateConfig { it.copy(preferredUpdateMirrorId = mirror.id) }
+        if (updateDownloadState is UpdateDownloadState.Failed) {
+            updateDownloadState = UpdateDownloadState.Idle
+        }
+    }
+
+    fun downloadOrInstallUpdate() {
+        val cur = updateDownloadState
+        if (cur is UpdateDownloadState.Downloading || cur is UpdateDownloadState.Verifying) return
+        val cfg = ConfigRepository.config.value
+        val s = Strings.of(cfg.language)
+        if (cur is UpdateDownloadState.ReadyToInstall && cur.file.exists()) {
+            launchInstallerWithToast(cur.file, s)
+            return
+        }
+        val avail = updateResult as? UpdateCheckResult.Available ?: return
+        val effectiveMirror = UpdateChecker.resolveEffectiveMirror(
+            preferred = UpdateMirror.fromId(cfg.preferredUpdateMirrorId),
+            pings = updateMirrorPings,
+        )
+        scope.launch {
+            val finalState = withContext(Dispatchers.IO) {
+                UpdateChecker.downloadAndVerifyApk(
+                    cacheDir = context.cacheDir,
+                    available = avail,
+                    mirror = effectiveMirror,
+                ) { progressState ->
+                    scope.launch(Dispatchers.Main) {
+                        updateDownloadState = progressState
+                    }
+                }
+            }
+            updateDownloadState = finalState
+            when (finalState) {
+                is UpdateDownloadState.ReadyToInstall -> launchInstallerWithToast(finalState.file, s)
+                is UpdateDownloadState.Failed -> {
+                    val msg = if (finalState.message == "SHA256_MISMATCH") s.updateShaMismatch else finalState.message
+                    onToast(msg)
+                }
+                else -> Unit
+            }
+        }
+    }
+
+    private fun launchInstallerWithToast(file: java.io.File, s: Strings) {
+        when (UpdateChecker.installApk(context, file)) {
+            UpdateChecker.InstallLaunchOutcome.REQUESTED_PERMISSION -> onToast(s.updateGrantInstallPerm)
+            UpdateChecker.InstallLaunchOutcome.FAILED -> onToast(s.updateOpenInstallerFail)
+            UpdateChecker.InstallLaunchOutcome.LAUNCHED_INSTALLER -> Unit
         }
     }
 

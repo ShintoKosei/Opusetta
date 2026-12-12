@@ -26,6 +26,7 @@ package io.github.shintokosei.opusetta
 
 import android.graphics.Color
 import android.os.Bundle
+import android.os.Process
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -45,10 +46,12 @@ import kotlinx.coroutines.withContext
 import io.github.shintokosei.opusetta.data.AppLogger
 import io.github.shintokosei.opusetta.data.ConfigRepository
 import io.github.shintokosei.opusetta.data.HookStatus
+import io.github.shintokosei.opusetta.hook.RemoteGate
 import io.github.shintokosei.opusetta.ui.OpusettaDualTheme
 import io.github.shintokosei.opusetta.ui.MainShell
 import io.github.shintokosei.opusetta.ui.Strings
 import io.github.shintokosei.opusetta.ui.rememberAppController
+import kotlin.system.exitProcess
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -56,6 +59,9 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
 
         setContent {
+            var gateChecking by remember {
+                mutableStateOf(RemoteGate.isLocallyLocked(this@MainActivity))
+            }
             val config by ConfigRepository.config.collectAsState()
             val hookState by HookStatus.state.collectAsState()
             var resolvedDark by remember { mutableStateOf(false) }
@@ -131,11 +137,23 @@ class MainActivity : ComponentActivity() {
             }
 
             LaunchedEffect(Unit) {
+                RemoteGate.checkOnAppResume(this@MainActivity, BuildConfig.VERSION_CODE) { blocked ->
+                    if (blocked) {
+                        Process.killProcess(Process.myPid())
+                        exitProcess(0)
+                    }
+                    gateChecking = false
+                }
                 HookStatus.init(this@MainActivity)
                 HookStatus.refreshScopeAndTargets()
                 controller.refreshIpIfStale()
                 controller.loadInstalledApps()
+                if (config.autoCheckUpdates) {
+                    controller.checkForUpdates(force = false, openDialogOnAvailable = true)
+                }
             }
+
+            if (gateChecking) return@setContent
 
             LaunchedEffect(hookState.isActive, hookState.settled, hookState.scope) {
                 controller.ensureTargetFamilyScoped(hookState)

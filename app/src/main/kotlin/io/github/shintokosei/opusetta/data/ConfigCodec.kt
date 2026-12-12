@@ -74,6 +74,8 @@ object ConfigCodec {
             put("colorSpecIndex", config.colorSpecIndex)
             put("predictiveBackStyle", config.predictiveBackStyle.name)
             put("enableFileLogging", config.enableFileLogging)
+            put("autoCheckUpdates", config.autoCheckUpdates)
+            put("preferredUpdateMirrorId", config.preferredUpdateMirrorId)
             put("themeMode", config.themeMode.name)
             put("language", config.language.name)
         }
@@ -160,6 +162,9 @@ object ConfigCodec {
                     PredictiveBackStyle.valueOf(root.optString("predictiveBackStyle", "AOSP"))
                 }.getOrDefault(PredictiveBackStyle.AOSP),
                 enableFileLogging = root.optBoolean("enableFileLogging", false),
+                autoCheckUpdates = root.optBoolean("autoCheckUpdates", true),
+                preferredUpdateMirrorId = root.optString("preferredUpdateMirrorId", "auto")
+                    .ifBlank { "auto" },
                 themeMode = runCatching { ThemeMode.valueOf(root.optString("themeMode", "SYSTEM")) }
                     .getOrDefault(ThemeMode.SYSTEM),
                 language = runCatching { UiLanguage.valueOf(root.optString("language", "ZH")) }

@@ -1,0 +1,23 @@
+# Opusetta Repository Guidelines & Pitfalls
+
+## Repository Layout & Git Policy
+
+- **Public shell (`ShintoKosei/Opusetta`)**: Contains UI, settings, update client, public models, and `app/src/publicHook/` no-op boundary stubs.
+- **Incremental pushes by default**: Commit and push normally to `ShintoKosei/Opusetta` `main`. Do **not** rewrite/force-push public git history on normal releases; reserve history rewrites strictly for cases where code must be moved out of the public tree into `core-private/`.
+- **Workflow separation**: `.github/workflows/ci.yml` (`Open-Source Shell CI`) validates the open-source shell only. Never add Telegram notification bots, channel tokens, or release publishing secrets to the public repository workflows.
+- **Boundary stubs (`publicHook` vs `core-private`)**: Any API called directly from `app/src/main/` that has an overlay implementation in `core-private/` must keep a source-compatible stub in `app/src/publicHook/`. Always verify both configurations before pushing:
+  - `.\gradlew.bat testDebugUnitTest assembleDebug --no-daemon --console=plain`
+  - `.\gradlew.bat -PforcePublicCore testDebugUnitTest assembleDebug --no-daemon --console=plain`
+
+## Build & Tooling Pitfalls
+
+- **JDK / SDK target**: Uses JDK 21 and `compileSdk = 37` (`minorApiLevel = 2`).
+- **Serial Gradle on Windows**: Never run two `gradlew.bat` builds simultaneously against the same repo root; they contend on Gradle file locks. Run `core-private` and `-PforcePublicCore` sequentially.
+- **Keep existing UI parity**: Any settings toggle or dialog (`AboutUpdateDialog`, mirror selection, etc.) must render and function identically across both `UiEngine.MIUIX` (`WindowDialog`) and `UiEngine.MATERIAL3` (`AlertDialog`).
+- **About page scroll behavior**: Do not attach unbound `MiuixScrollBehavior` where it intercepts upward drag gestures on the About `LazyColumn`.
+
+## Networking & In-App Updater Standards
+
+- **HTTPS-only (`network_security_config.xml`)**: `cleartextTrafficPermitted="false"` is enforced app-wide. All remote API, mirror, tile, and IP endpoints must use `https://`.
+- **Cloudflare Bot Fight Mode `403` pitfall**: Cloudflare-fronted endpoints reject default scripting/minimal `User-Agent` headers (e.g., `Python-urllib`). All Kotlin HTTP clients (`UpdateChecker`, `MapTileLoader`, etc.) and verification scripts must explicitly set a descriptive `User-Agent: Opusetta/<version>`.
+- **GitHub API reachability in CN**: `api.github.com` may be rate-limited or unreachable on some networks. `UpdateChecker` must retain fallback HTML/redirect release discovery (`releases/latest`) through configured acceleration mirrors (`ghfast.top`, `gh-proxy.com`, `ghproxy.net`) and verify APK downloads against `SHA256SUMS.txt` when present before invoking `FileProvider` (`${applicationId}.fileprovider`) with `REQUEST_INSTALL_PACKAGES`.
