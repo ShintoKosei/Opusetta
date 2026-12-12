@@ -87,6 +87,7 @@ import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -764,6 +765,35 @@ private fun OverviewQuickStatsRow(
     }
 }
 
+private val GENERIC_PKG_PREFIXES = setOf(
+    "com", "org", "net", "io", "app", "cn", "co", "me", "tv", "gg", "jp", "uk", "de", "fr",
+    "gov", "edu", "dev", "xyz", "top", "github", "gitlab",
+)
+private val GENERIC_PKG_SUFFIXES = setOf(
+    "android", "app", "mobile", "client", "main", "lite", "pro", "global", "intl",
+    "beta", "debug", "release", "official", "phone", "tablet", "google", "play",
+)
+
+internal fun resolveTargetDisplayName(
+    packageName: String,
+    resolvedLabel: String? = null,
+): String {
+    val label = resolvedLabel?.trim().orEmpty()
+    if (label.isNotEmpty() && label != packageName) return label
+    when (packageName) {
+        ModuleConfig.RECOMMENDED_PACKAGE -> return "Claude"
+        ModuleConfig.RECOMMENDED_DUET_PACKAGE -> return "Claude Duet"
+    }
+    val parts = packageName.split('.').filter { it.isNotBlank() }
+    if (parts.size <= 1) return packageName
+    val trimmed = parts.dropLastWhile { it.lowercase(Locale.ROOT) in GENERIC_PKG_SUFFIXES }
+    val meaningful = trimmed.dropWhile { it.lowercase(Locale.ROOT) in GENERIC_PKG_PREFIXES }
+    val candidate = meaningful.lastOrNull() ?: return packageName
+    return candidate.replaceFirstChar { ch ->
+        if (ch.isLowerCase()) ch.titlecase(Locale.ROOT) else ch.toString()
+    }
+}
+
 @Composable
 private fun LspHeroStatusCard(
     engine: UiEngine,
@@ -774,18 +804,29 @@ private fun LspHeroStatusCard(
 ) {
     val statusColors = LocalStatusColors.current
     val running = hookState.isActive && config.masterEnabled
+    val context = LocalContext.current
 
-    val installedByPkg = controller.installedApps.associateBy { it.packageName }
+    val installedByPkg = remember(controller.installedApps) {
+        controller.installedApps.associateBy { it.packageName }
+    }
+    val targetDisplayNames = remember(hookState.scope, hookState.runningTargets, installedByPkg) {
+        val pm = context.packageManager
+        val allPkgs = buildSet {
+            addAll(hookState.scope)
+            hookState.runningTargets.forEach { add(it.packageName) }
+        }
+        allPkgs.associateWith { pkg ->
+            val knownLabel = installedByPkg[pkg]?.label?.takeIf { it.isNotBlank() }
+                ?: runCatching {
+                    pm.getApplicationLabel(pm.getApplicationInfo(pkg, 0)).toString().trim()
+                }.getOrNull()
+            resolveTargetDisplayName(pkg, knownLabel)
+        }
+    }
     val scopedNames = hookState.scope
         .sortedWith(compareBy<String> { it !in ModuleConfig.RECOMMENDED_PACKAGES }.thenBy { it })
         .take(3)
-        .map { pkg ->
-            when (pkg) {
-                ModuleConfig.RECOMMENDED_PACKAGE -> "Claude"
-                ModuleConfig.RECOMMENDED_DUET_PACKAGE -> "Claude Duet"
-                else -> installedByPkg[pkg]?.label ?: pkg.substringAfterLast('.')
-            }
-        }
+        .map { pkg -> targetDisplayNames[pkg] ?: resolveTargetDisplayName(pkg) }
 
     val titleText = when {
         running -> s.statusModuleActive
@@ -949,12 +990,9 @@ private fun LspHeroStatusCard(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     val summaryLine = hookState.runningTargets.joinToString(" · ") { t ->
-                        val shortName = when (t.packageName) {
-                            ModuleConfig.RECOMMENDED_PACKAGE -> "Claude"
-                            ModuleConfig.RECOMMENDED_DUET_PACKAGE -> "Claude Duet"
-                            else -> t.packageName.substringAfterLast('.')
-                        }
-                        "$shortName (${t.pid})"
+                        val displayName = targetDisplayNames[t.packageName]
+                            ?: resolveTargetDisplayName(t.packageName)
+                        "$displayName (${t.pid})"
                     }
                     DualBodyText(
                         engine = engine,
