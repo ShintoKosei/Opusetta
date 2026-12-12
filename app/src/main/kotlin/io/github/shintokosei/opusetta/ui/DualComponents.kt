@@ -40,6 +40,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Check
@@ -340,6 +341,7 @@ fun DualArrowRow(
     title: String,
     summary: String? = null,
     endText: String? = null,
+    showDotBadge: Boolean = false,
     enabled: Boolean = true,
     onClick: () -> Unit,
 ) {
@@ -348,6 +350,15 @@ fun DualArrowRow(
             title = title,
             summary = summary,
             endActions = {
+                if (showDotBadge) {
+                    Box(
+                        modifier = Modifier
+                            .padding(end = if (!endText.isNullOrBlank()) 6.dp else 2.dp)
+                            .size(8.dp)
+                            .clip(CircleShape)
+                            .background(Color(0xFFE53935)),
+                    )
+                }
                 if (!endText.isNullOrBlank()) {
                     Text(
                         text = endText,
@@ -381,6 +392,15 @@ fun DualArrowRow(
             },
             trailingContent = {
                 Row(verticalAlignment = Alignment.CenterVertically) {
+                    if (showDotBadge) {
+                        Box(
+                            modifier = Modifier
+                                .padding(end = 6.dp)
+                                .size(8.dp)
+                                .clip(CircleShape)
+                                .background(Color(0xFFE53935)),
+                        )
+                    }
                     if (!endText.isNullOrBlank()) {
                         M3Text(
                             text = endText,

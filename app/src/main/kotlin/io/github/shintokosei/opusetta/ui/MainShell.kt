@@ -63,6 +63,7 @@ import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.PagerDefaults
 import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Bolt
@@ -111,6 +112,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.graphicsLayer
@@ -415,6 +417,7 @@ private fun HomeTabsStage(
     val currentTitle = pageTitles.getOrElse(selectedTab) { s.appName }
     val navIcons = listOf(Icons.Rounded.Home, Icons.Rounded.LocationOn, Icons.Rounded.GridView, Icons.Rounded.Settings)
     val scopeBadgeCount = if (config.showNavBadge) hookState.scope.size else 0
+    val hasUpdateBadge = controller.updateResult is io.github.shintokosei.opusetta.data.UpdateCheckResult.Available
 
     val mapProviderEntries = listOf(
         MapProvider.AMAP to s.mapProviderAmap,
@@ -700,6 +703,17 @@ private fun HomeTabsStage(
                                                             ) {
                                                                 Text(scopeBadgeCount.toString())
                                                             }
+                                                        },
+                                                    ) { iconContent() }
+                                                } else if (idx == 3 && hasUpdateBadge) {
+                                                    BadgedBox(
+                                                        badge = {
+                                                            Box(
+                                                                modifier = Modifier
+                                                                    .size(8.dp)
+                                                                    .clip(CircleShape)
+                                                                    .background(Color(0xFFE53935)),
+                                                            )
                                                         },
                                                     ) { iconContent() }
                                                 } else {
@@ -1139,7 +1153,17 @@ private fun HomeTabsStage(
                         M3NavigationRailItem(
                             selected = selectedTab == idx,
                             onClick = { selectTab(idx) },
-                            icon = { M3Icon(navIcons[idx], contentDescription = label) },
+                            icon = {
+                                if (idx == 3 && hasUpdateBadge) {
+                                    M3BadgedBox(
+                                        badge = { M3Badge(containerColor = Color(0xFFE53935)) },
+                                    ) {
+                                        M3Icon(navIcons[idx], contentDescription = label)
+                                    }
+                                } else {
+                                    M3Icon(navIcons[idx], contentDescription = label)
+                                }
+                            },
                             label = { M3Text(label) },
                         )
                     }
@@ -1184,6 +1208,12 @@ private fun HomeTabsStage(
                                                         M3Text(scopeBadgeCount.toString())
                                                     }
                                                 },
+                                            ) {
+                                                M3Icon(navIcons[idx], contentDescription = label)
+                                            }
+                                        } else if (idx == 3 && hasUpdateBadge) {
+                                            M3BadgedBox(
+                                                badge = { M3Badge(containerColor = Color(0xFFE53935)) },
                                             ) {
                                                 M3Icon(navIcons[idx], contentDescription = label)
                                             }

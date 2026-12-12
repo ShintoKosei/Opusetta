@@ -320,6 +320,7 @@ fun SettingsTab(
                     engine = engine,
                     title = s.aboutTitle,
                     summary = verSummary,
+                    showDotBadge = upd is UpdateCheckResult.Available,
                     onClick = { onPushRoute(AppRoute.About) },
                 )
             }
@@ -1364,6 +1365,7 @@ fun SettingsAboutPage(
                                     engine = UiEngine.MIUIX,
                                     title = s.aboutReleasesTitle,
                                     summary = updateSummary,
+                                    showDotBadge = controller.updateResult is UpdateCheckResult.Available,
                                     onClick = {
                                         controller.showUpdateSheet = true
                                         controller.probeUpdateMirrors()
@@ -1729,6 +1731,38 @@ internal fun AboutUpdateDialog(
         }
     }
 
+    val dialogTitle = if (forceUpdate) s.updateForceTitle else s.aboutReleasesTitle
+    val downloadBtnText = if (downloadState is UpdateDownloadState.ReadyToInstall) s.updateInstallApk else s.updateDownloadShort
+
+    @Composable
+    fun RecheckCircleButton() {
+        val btnBg = if (engine == UiEngine.MIUIX) MiuixTheme.colorScheme.secondaryVariant else MaterialTheme.colorScheme.surfaceContainerHighest
+        val btnTint = if (engine == UiEngine.MIUIX) MiuixTheme.colorScheme.primary else MaterialTheme.colorScheme.primary
+        Box(
+            modifier = Modifier
+                .size(34.dp)
+                .clip(CircleShape)
+                .background(btnBg)
+                .clickable(enabled = !checking && !isDownloadingOrVerifying, onClick = onRecheck),
+            contentAlignment = Alignment.Center,
+        ) {
+            if (checking) {
+                CircularProgressIndicator(
+                    modifier = Modifier.size(16.dp),
+                    strokeWidth = 2.dp,
+                    color = btnTint,
+                )
+            } else {
+                M3Icon(
+                    imageVector = Icons.Rounded.Refresh,
+                    contentDescription = s.updateRecheck,
+                    tint = btnTint,
+                    modifier = Modifier.size(18.dp),
+                )
+            }
+        }
+    }
+
     if (show && forceUpdate) {
         BackHandler(enabled = true) {}
     }
@@ -1737,11 +1771,27 @@ internal fun AboutUpdateDialog(
         WindowDialog(
             show = show,
             onDismissRequest = { if (!forceUpdate) onDismiss() },
-            title = if (forceUpdate) s.updateForceTitle else s.aboutReleasesTitle,
+            title = null,
             motion = if (liquidGlass) DialogMotion.Glass else DialogMotion.Default,
         ) {
             val dismiss = LocalDismissState.current
             Column(modifier = Modifier.heightIn(max = 560.dp)) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(bottom = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                ) {
+                    M3Text(
+                        text = dialogTitle,
+                        fontSize = 19.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MiuixTheme.colorScheme.onSurface,
+                        modifier = Modifier.weight(1f),
+                    )
+                    RecheckCircleButton()
+                }
                 Column(
                     modifier = Modifier
                         .weight(1f, fill = false)
@@ -1757,23 +1807,6 @@ internal fun AboutUpdateDialog(
                             contentColor = MiuixTheme.colorScheme.onSurface,
                         ),
                     ) {
-                        if (apkDownloadUrl != null) {
-                            val actionTitle = if (downloadState is UpdateDownloadState.ReadyToInstall) s.updateInstallApk else s.updateDownloadApk
-                            BasicComponent(
-                                title = actionTitle,
-                                onClick = {
-                                    if (!isDownloadingOrVerifying) onDownloadOrInstall()
-                                },
-                                endActions = {
-                                    M3Icon(
-                                        imageVector = Icons.Rounded.Download,
-                                        contentDescription = actionTitle,
-                                        tint = MiuixTheme.colorScheme.primary,
-                                        modifier = Modifier.size(20.dp),
-                                    )
-                                },
-                            )
-                        }
                         BasicComponent(
                             title = "GitHub",
                             onClick = {
@@ -1810,19 +1843,22 @@ internal fun AboutUpdateDialog(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
-                    TextButton(
-                        modifier = Modifier.weight(1f),
-                        enabled = !checking && !isDownloadingOrVerifying,
-                        onClick = onRecheck,
-                        text = s.updateRecheck,
-                    )
+                    if (apkDownloadUrl != null) {
+                        TextButton(
+                            modifier = Modifier.weight(1f),
+                            enabled = !isDownloadingOrVerifying,
+                            onClick = onDownloadOrInstall,
+                            text = downloadBtnText,
+                            colors = ButtonDefaults.textButtonColorsPrimary(),
+                        )
+                    }
                     TextButton(
                         modifier = Modifier.weight(1f),
                         onClick = {
                             if (forceUpdate) onExitApp() else (dismiss?.invoke() ?: onDismiss())
                         },
                         text = if (forceUpdate) s.updateExitApp else s.close,
-                        colors = ButtonDefaults.textButtonColorsPrimary(),
+                        colors = if (apkDownloadUrl != null) ButtonDefaults.textButtonColors() else ButtonDefaults.textButtonColorsPrimary(),
                     )
                 }
             }
@@ -1836,7 +1872,20 @@ internal fun AboutUpdateDialog(
             ),
             shape = RoundedCornerShape(28.dp),
             containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-            title = { M3Text(if (forceUpdate) s.updateForceTitle else s.aboutReleasesTitle, style = MaterialTheme.typography.headlineSmall) },
+            title = {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                ) {
+                    M3Text(
+                        text = dialogTitle,
+                        style = MaterialTheme.typography.headlineSmall,
+                        modifier = Modifier.weight(1f),
+                    )
+                    RecheckCircleButton()
+                }
+            },
             text = {
                 Column(
                     modifier = Modifier.heightIn(max = 520.dp),
@@ -1856,15 +1905,6 @@ internal fun AboutUpdateDialog(
                             colors = M3CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHighest),
                         ) {
                             Column {
-                                if (apkDownloadUrl != null) {
-                                    val actionTitle = if (downloadState is UpdateDownloadState.ReadyToInstall) s.updateInstallApk else s.updateDownloadApk
-                                    UpdateLinkRow(
-                                        title = actionTitle,
-                                        onClick = {
-                                            if (!isDownloadingOrVerifying) onDownloadOrInstall()
-                                        },
-                                    )
-                                }
                                 UpdateLinkRow(
                                     title = "GitHub",
                                     onClick = {
@@ -1886,18 +1926,20 @@ internal fun AboutUpdateDialog(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(10.dp),
                     ) {
-                        DualActionButton(
-                            engine = engine,
-                            text = s.updateRecheck,
-                            primary = false,
-                            enabled = !checking && !isDownloadingOrVerifying,
-                            modifier = Modifier.weight(1f),
-                            onClick = onRecheck,
-                        )
+                        if (apkDownloadUrl != null) {
+                            DualActionButton(
+                                engine = engine,
+                                text = downloadBtnText,
+                                primary = true,
+                                enabled = !isDownloadingOrVerifying,
+                                modifier = Modifier.weight(1f),
+                                onClick = onDownloadOrInstall,
+                            )
+                        }
                         DualActionButton(
                             engine = engine,
                             text = if (forceUpdate) s.updateExitApp else s.close,
-                            primary = true,
+                            primary = apkDownloadUrl == null,
                             modifier = Modifier.weight(1f),
                             onClick = { if (forceUpdate) onExitApp() else onDismiss() },
                         )

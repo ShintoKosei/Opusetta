@@ -294,6 +294,7 @@ class Strings(val isEn: Boolean) {
     fun updateAvailableSummary(tag: String): String = t("发现新版本 $tag", "Update available: $tag")
     fun updateFailed(err: String): String = t("检查更新失败：$err", "Update check failed: $err")
     val updateRecheck get() = t("重新检查", "Check Again")
+    val updateDownloadShort get() = t("下载", "Download")
     val updateDownloadApk get() = t("下载并安装更新", "Download & Install Update")
     val updateInstallApk get() = t("调起系统安装器", "Install Downloaded APK")
     val updateMirrorsTitle get() = t("下载源优选", "Download Mirror")
