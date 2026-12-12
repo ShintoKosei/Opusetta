@@ -1741,64 +1741,70 @@ internal fun AboutUpdateDialog(
             motion = if (liquidGlass) DialogMotion.Glass else DialogMotion.Default,
         ) {
             val dismiss = LocalDismissState.current
-            Column {
-                UpdateStatusSection()
-                MirrorSelectorSection()
-                DownloadProgressSection()
-                Card(
-                    modifier = Modifier.padding(bottom = 12.dp),
-                    colors = CardColors(
-                        color = MiuixTheme.colorScheme.secondaryVariant,
-                        contentColor = MiuixTheme.colorScheme.onSurface,
-                    ),
+            Column(modifier = Modifier.heightIn(max = 560.dp)) {
+                Column(
+                    modifier = Modifier
+                        .weight(1f, fill = false)
+                        .verticalScroll(rememberScrollState()),
                 ) {
-                    if (apkDownloadUrl != null) {
-                        val actionTitle = if (downloadState is UpdateDownloadState.ReadyToInstall) s.updateInstallApk else s.updateDownloadApk
+                    UpdateStatusSection()
+                    MirrorSelectorSection()
+                    DownloadProgressSection()
+                    Card(
+                        modifier = Modifier.padding(bottom = 12.dp),
+                        colors = CardColors(
+                            color = MiuixTheme.colorScheme.secondaryVariant,
+                            contentColor = MiuixTheme.colorScheme.onSurface,
+                        ),
+                    ) {
+                        if (apkDownloadUrl != null) {
+                            val actionTitle = if (downloadState is UpdateDownloadState.ReadyToInstall) s.updateInstallApk else s.updateDownloadApk
+                            BasicComponent(
+                                title = actionTitle,
+                                onClick = {
+                                    if (!isDownloadingOrVerifying) onDownloadOrInstall()
+                                },
+                                endActions = {
+                                    M3Icon(
+                                        imageVector = Icons.Rounded.Download,
+                                        contentDescription = actionTitle,
+                                        tint = MiuixTheme.colorScheme.primary,
+                                        modifier = Modifier.size(20.dp),
+                                    )
+                                },
+                            )
+                        }
                         BasicComponent(
-                            title = actionTitle,
+                            title = "GitHub",
                             onClick = {
-                                if (!isDownloadingOrVerifying) onDownloadOrInstall()
+                                onOpenUrl(githubUrl)
+                                if (!forceUpdate) dismiss?.invoke() ?: onDismiss()
                             },
                             endActions = {
                                 M3Icon(
-                                    imageVector = Icons.Rounded.Download,
-                                    contentDescription = actionTitle,
-                                    tint = MiuixTheme.colorScheme.primary,
+                                    imageVector = Icons.Rounded.Link,
+                                    contentDescription = "GitHub",
+                                    tint = MiuixTheme.colorScheme.onSurfaceVariantActions,
+                                    modifier = Modifier.size(20.dp),
+                                )
+                            },
+                        )
+                        BasicComponent(
+                            title = "Telegram",
+                            onClick = {
+                                onOpenUrl("https://t.me/NL8525")
+                                if (!forceUpdate) dismiss?.invoke() ?: onDismiss()
+                            },
+                            endActions = {
+                                M3Icon(
+                                    imageVector = Icons.Rounded.Link,
+                                    contentDescription = "Telegram",
+                                    tint = MiuixTheme.colorScheme.onSurfaceVariantActions,
                                     modifier = Modifier.size(20.dp),
                                 )
                             },
                         )
                     }
-                    BasicComponent(
-                        title = "GitHub",
-                        onClick = {
-                            onOpenUrl(githubUrl)
-                            if (!forceUpdate) dismiss?.invoke() ?: onDismiss()
-                        },
-                        endActions = {
-                            M3Icon(
-                                imageVector = Icons.Rounded.Link,
-                                contentDescription = "GitHub",
-                                tint = MiuixTheme.colorScheme.onSurfaceVariantActions,
-                                modifier = Modifier.size(20.dp),
-                            )
-                        },
-                    )
-                    BasicComponent(
-                        title = "Telegram",
-                        onClick = {
-                            onOpenUrl("https://t.me/NL8525")
-                            if (!forceUpdate) dismiss?.invoke() ?: onDismiss()
-                        },
-                        endActions = {
-                            M3Icon(
-                                imageVector = Icons.Rounded.Link,
-                                contentDescription = "Telegram",
-                                tint = MiuixTheme.colorScheme.onSurfaceVariantActions,
-                                modifier = Modifier.size(20.dp),
-                            )
-                        },
-                    )
                 }
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -1832,38 +1838,48 @@ internal fun AboutUpdateDialog(
             containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
             title = { M3Text(if (forceUpdate) s.updateForceTitle else s.aboutReleasesTitle, style = MaterialTheme.typography.headlineSmall) },
             text = {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    UpdateStatusSection()
-                    MirrorSelectorSection()
-                    DownloadProgressSection()
-                    M3Card(
-                        shape = RoundedCornerShape(18.dp),
-                        colors = M3CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHighest),
+                Column(
+                    modifier = Modifier.heightIn(max = 520.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .weight(1f, fill = false)
+                            .verticalScroll(rememberScrollState()),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
-                        Column {
-                            if (apkDownloadUrl != null) {
-                                val actionTitle = if (downloadState is UpdateDownloadState.ReadyToInstall) s.updateInstallApk else s.updateDownloadApk
+                        UpdateStatusSection()
+                        MirrorSelectorSection()
+                        DownloadProgressSection()
+                        M3Card(
+                            shape = RoundedCornerShape(18.dp),
+                            colors = M3CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHighest),
+                        ) {
+                            Column {
+                                if (apkDownloadUrl != null) {
+                                    val actionTitle = if (downloadState is UpdateDownloadState.ReadyToInstall) s.updateInstallApk else s.updateDownloadApk
+                                    UpdateLinkRow(
+                                        title = actionTitle,
+                                        onClick = {
+                                            if (!isDownloadingOrVerifying) onDownloadOrInstall()
+                                        },
+                                    )
+                                }
                                 UpdateLinkRow(
-                                    title = actionTitle,
+                                    title = "GitHub",
                                     onClick = {
-                                        if (!isDownloadingOrVerifying) onDownloadOrInstall()
+                                        onOpenUrl(githubUrl)
+                                        if (!forceUpdate) onDismiss()
+                                    },
+                                )
+                                UpdateLinkRow(
+                                    title = "Telegram",
+                                    onClick = {
+                                        onOpenUrl("https://t.me/NL8525")
+                                        if (!forceUpdate) onDismiss()
                                     },
                                 )
                             }
-                            UpdateLinkRow(
-                                title = "GitHub",
-                                onClick = {
-                                    onOpenUrl(githubUrl)
-                                    if (!forceUpdate) onDismiss()
-                                },
-                            )
-                            UpdateLinkRow(
-                                title = "Telegram",
-                                onClick = {
-                                    onOpenUrl("https://t.me/NL8525")
-                                    if (!forceUpdate) onDismiss()
-                                },
-                            )
                         }
                     }
                     Row(
