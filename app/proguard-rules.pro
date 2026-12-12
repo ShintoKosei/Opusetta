@@ -13,4 +13,12 @@
 -keep public class * extends io.github.libxposed.api.XposedModule {
     public <init>();
 }
--keep class io.github.libxposed.service.** { *; }
+-keep class io.github.libxposed.service.XposedProvider { *; }
+-keep class io.github.libxposed.service.HookedProcess { *; }
+-keep class io.github.libxposed.service.HookedProcess$* { *; }
+-keep class io.github.libxposed.service.IXposedService { *; }
+-keep class io.github.libxposed.service.IXposedService$** { *; }
+-keep class io.github.libxposed.service.IXposedScopeCallback { *; }
+-keep class io.github.libxposed.service.IXposedScopeCallback$** { *; }
+-keep class io.github.libxposed.service.IHotReloadCallback { *; }
+-keep class io.github.libxposed.service.IHotReloadCallback$** { *; }
