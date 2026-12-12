@@ -47,8 +47,8 @@ android {
         applicationId = "io.github.shintokosei.opusetta"
         minSdk = 27
         targetSdk = 36
-        versionCode = 29
-        versionName = "2.0.4"
+        versionCode = 30
+        versionName = "2.0.5"
         buildConfigField("boolean", "HAS_PRIVATE_CORE", usePrivateCore.toString())
         if (usePrivateNative) {
             ndk {
