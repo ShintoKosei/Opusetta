@@ -348,6 +348,14 @@ object IpAuditEvaluator {
 }
 
 object IpAudit {
+    @Volatile
+    var lastReport: IpAuditReport? = null
+        private set
+
+    @Volatile
+    var lastExitCountryIso: String = ""
+        private set
+
     val EXTERNAL_CHECKERS: List<ExternalCheckerLink> = listOf(
         ExternalCheckerLink(
             titleZh = "目标服务连通性检测",
@@ -407,7 +415,7 @@ object IpAudit {
             val pure = await(fPure, 5500)
             val info = await(fInfo, 5500)
 
-            IpAuditEvaluator.buildReport(
+            val report = IpAuditEvaluator.buildReport(
                 claudeAiTrace = ai,
                 claudeComTrace = com,
                 ipv4Trace = v4,
@@ -423,6 +431,13 @@ object IpAudit {
                 config = config,
                 isEn = isEn,
             )
+            val exitIso = listOfNotNull(ai?.country, com?.country, pure?.country, info?.country, v4?.country)
+                .map { it.trim().uppercase(Locale.ROOT) }
+                .firstOrNull { it.length == 2 && it[0] in 'A'..'Z' && it[1] in 'A'..'Z' }
+                .orEmpty()
+            lastExitCountryIso = exitIso
+            lastReport = report
+            report
         } finally {
             pool.shutdownNow()
         }

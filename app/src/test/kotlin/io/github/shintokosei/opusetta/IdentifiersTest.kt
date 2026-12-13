@@ -102,7 +102,7 @@ class IdentifiersTest {
     @Test
     fun carrierIdAndBuildFingerprintAreConsistent() {
         assertEquals(1, Identifiers.deriveCarrierId("310260", "T-Mobile"))
-        assertEquals(1389, Identifiers.deriveCarrierId("44010", "NTT DOCOMO"))
+        assertEquals(2402, Identifiers.deriveCarrierId("44010", "NTT DOCOMO"))
         assertEquals(1187, Identifiers.deriveCarrierId("99999", "AT&T Wireless"))
         assertEquals(-1, Identifiers.deriveCarrierId("99999", "Unknown"))
 

@@ -276,6 +276,12 @@ class AppController(
             }
             updateResult = res
             updateChecking = false
+            val updateLogStatus = when (res) {
+                is UpdateCheckResult.Available -> "available:${res.latestTag}(force=${res.forceUpdate})"
+                is UpdateCheckResult.UpToDate -> "up_to_date"
+                is UpdateCheckResult.Error -> "error"
+            }
+            AppLogger.append(context, ConfigRepository.config.value.enableFileLogging, "Update", "Check result=$updateLogStatus")
             if (res !is UpdateCheckResult.Available) {
                 updateDownloadState = UpdateDownloadState.Idle
             } else if (res.forceUpdate) {
@@ -325,6 +331,7 @@ class AppController(
                     cacheDir = context.cacheDir,
                     available = avail,
                     mirror = effectiveMirror,
+                    context = context,
                 ) { progressState ->
                     scope.launch(Dispatchers.Main) {
                         updateDownloadState = progressState
@@ -335,7 +342,10 @@ class AppController(
             when (finalState) {
                 is UpdateDownloadState.ReadyToInstall -> launchInstallerWithToast(finalState.file, s)
                 is UpdateDownloadState.Failed -> {
-                    val msg = if (finalState.message == "SHA256_MISMATCH") s.updateShaMismatch else finalState.message
+                    val msg = when (finalState.message) {
+                        "SHA256_MISMATCH", "SIGNATURE_MISMATCH" -> s.updateShaMismatch
+                        else -> finalState.message
+                    }
                     onToast(msg)
                 }
                 else -> Unit
@@ -346,6 +356,7 @@ class AppController(
     private fun launchInstallerWithToast(file: java.io.File, s: Strings) {
         when (UpdateChecker.installApk(context, file)) {
             UpdateChecker.InstallLaunchOutcome.REQUESTED_PERMISSION -> onToast(s.updateGrantInstallPerm)
+            UpdateChecker.InstallLaunchOutcome.SIGNATURE_MISMATCH -> onToast(s.updateShaMismatch)
             UpdateChecker.InstallLaunchOutcome.FAILED -> onToast(s.updateOpenInstallerFail)
             UpdateChecker.InstallLaunchOutcome.LAUNCHED_INSTALLER -> Unit
         }
@@ -370,6 +381,13 @@ class AppController(
             city = cityLabel?.takeIf { it.isNotBlank() } ?: cur.city,
         )
         saveRegionPreset(updated)
+        val safeId = if (cfg.isBuiltInRegion(cfg.activeRegionId)) cfg.activeRegionId else "custom"
+        AppLogger.append(
+            context,
+            cfg.enableFileLogging,
+            "Location",
+            "Applied manual coordinates (preset=$safeId, custom_coords=true)",
+        )
         val s = strings(cfg)
         onToast(s.mapAppliedMsg(wgsLat, wgsLon))
     }
@@ -425,6 +443,10 @@ class AppController(
 
     fun selectRegion(regionId: String) {
         updateConfig { it.copy(activeRegionId = regionId) }
+        val cfg = ConfigRepository.config.value
+        val region = cfg.findRegion(regionId)
+        val safeId = if (cfg.isBuiltInRegion(region.id)) region.id else "custom"
+        AppLogger.append(context, cfg.enableFileLogging, "Region", "Selected preset=$safeId iso=${region.iso}")
     }
 
     fun saveRegionPreset(preset: RegionPreset) {
@@ -513,7 +535,15 @@ class AppController(
         }
     }
 
-    fun setMasterEnabled(enabled: Boolean) = updateConfig { it.copy(masterEnabled = enabled) }
+    fun setMasterEnabled(enabled: Boolean) {
+        updateConfig { it.copy(masterEnabled = enabled) }
+        AppLogger.append(
+            context,
+            ConfigRepository.config.value.enableFileLogging,
+            "Module",
+            "Master switch=${if (enabled) "ON" else "OFF"}",
+        )
+    }
     fun requestMasterToggle(enabled: Boolean) {
         if (enabled) {
             setMasterEnabled(true)
@@ -546,7 +576,11 @@ class AppController(
     fun setPredictiveBackStyle(style: PredictiveBackStyle) = updateConfig { it.copy(predictiveBackStyle = style) }
     fun setEnableFileLogging(enabled: Boolean) {
         updateConfig { it.copy(enableFileLogging = enabled) }
-        AppLogger.append(context, enabled, "Settings", "File logging enabled")
+        if (enabled) {
+            AppLogger.append(context, true, "Settings", "File logging enabled")
+        } else {
+            AppLogger.clear(context)
+        }
     }
     fun setUsageDiagnosticsEnabled(enabled: Boolean) = updateConfig { it.copy(usageDiagnosticsEnabled = enabled) }
     fun setLanguage(lang: UiLanguage) = updateConfig {
@@ -642,6 +676,13 @@ class AppController(
             }
             ipAuditReport = report
             ipAuditBusy = false
+            val exitIso = IpAudit.lastExitCountryIso.ifBlank { "NONE" }
+            AppLogger.append(
+                context,
+                ConfigRepository.config.value.enableFileLogging,
+                "IpAudit",
+                "Completed verdict=${report.overall.name} exit_iso=$exitIso",
+            )
         }
     }
 
@@ -704,6 +745,12 @@ class AppController(
     fun importConfig(raw: String) {
         val s = strings()
         val res = ConfigRepository.importJson(context, raw)
+        val loggingNow = ConfigRepository.config.value.enableFileLogging
+        if (!loggingNow) {
+            AppLogger.clear(context)
+        } else {
+            AppLogger.append(context, true, "Config", "Import ${if (res.isSuccess) "succeeded" else "failed"}")
+        }
         onToast(if (res.isSuccess) s.importedMsg else s.importFailedMsg)
     }
 

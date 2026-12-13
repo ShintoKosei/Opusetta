@@ -89,6 +89,7 @@ sealed interface UpdateCheckResult {
         val publishedDate: String,
         val sha256Url: String? = null,
         val forceUpdate: Boolean = false,
+        val officialSha256: String? = null,
     ) : UpdateCheckResult
 
     data class UpToDate(
@@ -272,6 +273,7 @@ object UpdateChecker {
             val publishedDate = json.optString("published_at", "").trim().take(10)
             var releaseApkUrl: String? = null
             var sha256Url: String? = null
+            var officialSha256: String? = null
             val assets = json.optJSONArray("assets")
             if (assets != null) {
                 for (i in 0 until assets.length()) {
@@ -281,6 +283,7 @@ object UpdateChecker {
                     if (dl.isBlank()) continue
                     if (name.endsWith("-release.apk", ignoreCase = true) && releaseApkUrl == null) {
                         releaseApkUrl = dl
+                        officialSha256 = parseOfficialAssetDigest(asset.optString("digest", ""))
                     } else if (name.equals("SHA256SUMS.txt", ignoreCase = true) && sha256Url == null) {
                         sha256Url = dl
                     }
@@ -294,6 +297,7 @@ object UpdateChecker {
                 sha256Url = sha256Url,
                 notes = notes,
                 publishedDate = publishedDate,
+                officialSha256 = officialSha256,
             )
         }
     } catch (t: Throwable) {
@@ -324,6 +328,7 @@ object UpdateChecker {
         sha256Url: String?,
         notes: String,
         publishedDate: String,
+        officialSha256: String? = null,
     ): UpdateCheckResult = if (isNewerVersion(tagName, currentVersion)) {
         val forceUpdate = notes.contains("[FORCE_UPDATE]", ignoreCase = true)
         val cleanNotes = notes.replace(Regex("""(?i)\[FORCE_UPDATE]"""), "").trim()
@@ -336,6 +341,7 @@ object UpdateChecker {
             publishedDate = publishedDate,
             sha256Url = sha256Url,
             forceUpdate = forceUpdate,
+            officialSha256 = officialSha256,
         )
     } else {
         UpdateCheckResult.UpToDate(
@@ -362,10 +368,70 @@ object UpdateChecker {
         return null
     }
 
+    fun parseOfficialAssetDigest(raw: String?): String? {
+        val s = raw?.trim().orEmpty()
+        if (!s.startsWith("sha256:", ignoreCase = true)) return null
+        val hex = s.substring(7).trim().lowercase()
+        return if (hex.length == 64 && hex.all { it in '0'..'9' || it in 'a'..'f' }) hex else null
+    }
+
+    /**
+     * Only permit direct official github.com URLs for SHA256SUMS.txt; never fetch checksums via third-party mirrors.
+     */
+    fun directOfficialSha256Url(rawShaUrl: String?): String? {
+        val cleaned = stripMirrorPrefix(rawShaUrl?.trim().orEmpty())
+        if (!cleaned.startsWith("https://github.com/ShintoKosei/Opusetta/releases/download/", ignoreCase = true)) {
+            return null
+        }
+        return cleaned
+    }
+
+    fun hasMatchingCertDigest(selfDigests: Set<String>, apkDigests: Set<String>): Boolean =
+        selfDigests.isNotEmpty() && apkDigests.isNotEmpty() && selfDigests.any { it in apkDigests }
+
+    fun verifyApkSignatureMatchesSelf(context: Context, apkFile: File): Boolean = runCatching {
+        if (!apkFile.isFile) return@runCatching false
+        val pm = context.packageManager
+        val selfDigests = readPackageCertDigests(pm, context.packageName)
+        val apkDigests = readArchiveCertDigests(pm, apkFile.absolutePath)
+        hasMatchingCertDigest(selfDigests, apkDigests)
+    }.getOrDefault(false)
+
+    private fun sha256Hex(bytes: ByteArray): String =
+        MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { "%02x".format(it) }
+
+    @Suppress("DEPRECATION")
+    private fun readPackageCertDigests(pm: android.content.pm.PackageManager, pkg: String): Set<String> {
+        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            val info = pm.getPackageInfo(pkg, android.content.pm.PackageManager.GET_SIGNING_CERTIFICATES)
+            val si = info.signingInfo ?: return emptySet()
+            val sigs = if (si.hasMultipleSigners()) si.apkContentsSigners else si.signingCertificateHistory
+            sigs?.map { sha256Hex(it.toByteArray()) }?.toSet().orEmpty()
+        } else {
+            pm.getPackageInfo(pkg, android.content.pm.PackageManager.GET_SIGNATURES)
+                .signatures?.map { sha256Hex(it.toByteArray()) }?.toSet().orEmpty()
+        }
+    }
+
+    @Suppress("DEPRECATION")
+    private fun readArchiveCertDigests(pm: android.content.pm.PackageManager, archivePath: String): Set<String> {
+        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            val info = pm.getPackageArchiveInfo(archivePath, android.content.pm.PackageManager.GET_SIGNING_CERTIFICATES)
+                ?: return emptySet()
+            val si = info.signingInfo ?: return emptySet()
+            val sigs = if (si.hasMultipleSigners()) si.apkContentsSigners else si.signingCertificateHistory
+            sigs?.map { sha256Hex(it.toByteArray()) }?.toSet().orEmpty()
+        } else {
+            pm.getPackageArchiveInfo(archivePath, android.content.pm.PackageManager.GET_SIGNATURES)
+                ?.signatures?.map { sha256Hex(it.toByteArray()) }?.toSet().orEmpty()
+        }
+    }
+
     fun downloadAndVerifyApk(
         cacheDir: File,
         available: UpdateCheckResult.Available,
         mirror: UpdateMirror,
+        context: Context? = null,
         onState: (UpdateDownloadState) -> Unit,
     ): UpdateDownloadState {
         val rawApkUrl = available.apkUrl ?: return UpdateDownloadState.Failed("No release APK URL")
@@ -414,19 +480,21 @@ object UpdateChecker {
 
             val actualSha = digest.digest().joinToString("") { "%02x".format(it) }
             var shaVerified = false
-            val rawShaUrl = available.sha256Url
-            if (!rawShaUrl.isNullOrBlank()) {
-                onState(UpdateDownloadState.Verifying(mirror))
-                val expectedAssetName = rawApkUrl.substringAfterLast('/')
-                val shaText = fetchSmallText(rewriteDownloadUrl(rawShaUrl, mirror))
-                val expectedHash = shaText?.let { parseSha256Sums(it, expectedAssetName) }
-                if (expectedHash != null) {
-                    if (!expectedHash.equals(actualSha, ignoreCase = true)) {
-                        partFile.delete()
-                        return UpdateDownloadState.Failed("SHA256_MISMATCH").also(onState)
-                    }
-                    shaVerified = true
+            onState(UpdateDownloadState.Verifying(mirror))
+            val expectedAssetName = rawApkUrl.substringAfterLast('/')
+            val expectedHash = available.officialSha256 ?: directOfficialSha256Url(available.sha256Url)?.let { officialUrl ->
+                fetchSmallText(officialUrl)?.let { parseSha256Sums(it, expectedAssetName) }
+            }
+            if (expectedHash != null) {
+                if (!expectedHash.equals(actualSha, ignoreCase = true)) {
+                    partFile.delete()
+                    return UpdateDownloadState.Failed("SHA256_MISMATCH").also(onState)
                 }
+                shaVerified = true
+            }
+            if (context != null && !verifyApkSignatureMatchesSelf(context, partFile)) {
+                partFile.delete()
+                return UpdateDownloadState.Failed("SIGNATURE_MISMATCH").also(onState)
             }
 
             if (finalFile.exists()) finalFile.delete()
@@ -467,11 +535,16 @@ object UpdateChecker {
     enum class InstallLaunchOutcome {
         LAUNCHED_INSTALLER,
         REQUESTED_PERMISSION,
+        SIGNATURE_MISMATCH,
         FAILED,
     }
 
     fun installApk(context: Context, apkFile: File): InstallLaunchOutcome {
         if (!apkFile.exists()) return InstallLaunchOutcome.FAILED
+        if (!verifyApkSignatureMatchesSelf(context, apkFile)) {
+            apkFile.delete()
+            return InstallLaunchOutcome.SIGNATURE_MISMATCH
+        }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && !context.packageManager.canRequestPackageInstalls()) {
             val permOk = runCatching {
                 val intent = Intent(

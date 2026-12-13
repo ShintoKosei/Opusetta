@@ -94,6 +94,12 @@ class MainActivity : ComponentActivity() {
                             }.getOrDefault(false)
                         }
                         val s = Strings.of(this@MainActivity, config)
+                        AppLogger.append(
+                            this@MainActivity,
+                            config.enableFileLogging,
+                            "Config",
+                            "Export ${if (ok) "succeeded" else "failed"}",
+                        )
                         snackMessage = if (ok) s.exportedMsg else s.exportFailedMsg
                     }
                 }

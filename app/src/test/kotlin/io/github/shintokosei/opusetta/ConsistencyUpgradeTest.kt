@@ -1,0 +1,155 @@
+/*
+ * Opusetta - An Xposed/LSPosed module for Android region & device integrity.
+ * Copyright (C) 2026 ShintoKosei
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ */
+
+package io.github.shintokosei.opusetta
+
+import io.github.shintokosei.opusetta.model.BuiltInDevices
+import io.github.shintokosei.opusetta.model.Identifiers
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import java.net.InetAddress
+
+class ConsistencyUpgradeTest {
+
+    @Test
+    fun publicAndUlaIpv6AndFakeIpAreStrippedWhileLanAndLinkLocalPreserved() {
+        // Global Unicast IPv6 (2000::/3 — including China ISP 2408/2409/240e and global 2606)
+        assertTrue(Identifiers.isLeakyLocalAddress(InetAddress.getByName("2408:8207:1234::1")))
+        assertTrue(Identifiers.isLeakyLocalAddress(InetAddress.getByName("2409:8a00:abcd::42")))
+        assertTrue(Identifiers.isLeakyLocalAddress(InetAddress.getByName("240e:390:1234::99")))
+        assertTrue(Identifiers.isLeakyLocalAddress(InetAddress.getByName("2606:4700:4700::1111")))
+        // ULA IPv6 (fc00::/7)
+        assertTrue(Identifiers.isLeakyLocalAddress(InetAddress.getByName("fc00::1")))
+        assertTrue(Identifiers.isLeakyLocalAddress(InetAddress.getByName("fd12:3456:789a::1")))
+        // TUN Fake-IP / tunnel ranges
+        assertTrue(Identifiers.isLeakyLocalAddress(InetAddress.getByName("198.18.0.1")))
+        assertTrue(Identifiers.isLeakyLocalAddress(InetAddress.getByName("198.19.255.254")))
+        assertTrue(Identifiers.isLeakyLocalAddress(InetAddress.getByName("172.19.0.1")))
+
+        // Clean LAN IPv4, loopback, and standard fe80:: link-local must stay intact
+        assertFalse(Identifiers.isLeakyLocalAddress(InetAddress.getByName("192.168.1.100")))
+        assertFalse(Identifiers.isLeakyLocalAddress(InetAddress.getByName("10.0.0.15")))
+        assertFalse(Identifiers.isLeakyLocalAddress(InetAddress.getByName("127.0.0.1")))
+        assertFalse(Identifiers.isLeakyLocalAddress(InetAddress.getByName("::1")))
+        assertFalse(Identifiers.isLeakyLocalAddress(InetAddress.getByName("fe80::1a2b:3c4d:5e6f:7081")))
+    }
+
+    @Test
+    fun virtualInterfacesTunnelDnsAndProxyKeysAreDetected() {
+        assertTrue(Identifiers.isVirtualInterfaceName("tun0"))
+        assertTrue(Identifiers.isVirtualInterfaceName("utun3"))
+        assertTrue(Identifiers.isVirtualInterfaceName("wg0"))
+        assertTrue(Identifiers.isVirtualInterfaceName("ppp0"))
+        assertFalse(Identifiers.isVirtualInterfaceName("wlan0"))
+        assertFalse(Identifiers.isVirtualInterfaceName("rmnet_data0"))
+
+        assertTrue(Identifiers.isTunnelOrLeakyDns(InetAddress.getByName("198.18.0.2"), "us"))
+        assertTrue(Identifiers.isTunnelOrLeakyDns(InetAddress.getByName("172.19.0.2"), "us"))
+        assertTrue(Identifiers.isTunnelOrLeakyDns(InetAddress.getByName("223.5.5.5"), "us"))
+        assertFalse(Identifiers.isTunnelOrLeakyDns(InetAddress.getByName("223.5.5.5"), "cn"))
+        assertFalse(Identifiers.isTunnelOrLeakyDns(InetAddress.getByName("8.8.8.8"), "us"))
+        assertEquals(2, Identifiers.regionalPublicDns("us").size)
+
+        assertTrue(Identifiers.isProxySystemPropertyKey("http.proxyHost"))
+        assertTrue(Identifiers.isProxySystemPropertyKey("HTTPS.PROXYPORT"))
+        assertTrue(Identifiers.isProxySystemPropertyKey("socksProxyHost"))
+        assertTrue(Identifiers.isProxySystemPropertyKey("socks.proxyPort"))
+        assertTrue(Identifiers.isProxySystemPropertyKey("ftp.proxyHost"))
+        assertTrue(Identifiers.isProxySystemPropertyKey("httpProxyHost"))
+        assertFalse(Identifiers.isProxySystemPropertyKey("http.agent"))
+
+        assertTrue(Identifiers.isProxySettingsKey("http_proxy"))
+        assertTrue(Identifiers.isProxySettingsKey("global_http_proxy_host"))
+        assertTrue(Identifiers.isProxySettingsKey("socks_proxy"))
+        assertFalse(Identifiers.isProxySettingsKey("android_id"))
+    }
+
+    @Test
+    fun aospCarrierIdTableAndSingleSimPropSanitizationAreAccurate() {
+        val expected = mapOf(
+            "310260" to 1,     // T-Mobile US
+            "310410" to 1187,  // AT&T
+            "311480" to 1839,  // Verizon
+            "302720" to 1435,  // Rogers
+            "23430" to 1345,   // EE
+            "23415" to 28,     // Vodafone UK
+            "26202" to 29,     // Vodafone DE
+            "26201" to 1952,   // Telekom DE
+            "20801" to 32,     // Orange FR
+            "44010" to 2402,   // NTT docomo
+            "44020" to 1790,   // SoftBank
+            "44051" to 2120,   // KDDI
+            "45005" to 1890,   // SKT
+            "52501" to 1492,   // Singtel
+            "46692" to 1499,   // Chunghwa
+            "50501" to 1346,   // Telstra
+        )
+        for ((mccMnc, cid) in expected) {
+            assertEquals("Mismatch for $mccMnc", cid, Identifiers.deriveCarrierId(mccMnc))
+        }
+
+        assertEquals("us", Identifiers.sanitizeSingleSimPropValue("us,cn"))
+        assertEquals("cn", Identifiers.sanitizeSingleSimPropValue(",cn"))
+        assertEquals("46000", Identifiers.sanitizeSingleSimPropValue("46000,"))
+        assertEquals("310260", Identifiers.sanitizeSingleSimPropValue("310260"))
+    }
+
+    @Test
+    fun scopedUuidV4AndMediaDrmDeriveDeterministicallyAndRotateOnReinstallOrSeedChange() {
+        val uuidRegex = Regex("^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$")
+
+        val appSet1 = Identifiers.deriveScopedUuidV4("seed_a", 1_700_000_000_000L, "appset")
+        val appSet2 = Identifiers.deriveScopedUuidV4("seed_a", 1_700_000_000_000L, "appset")
+        val adId1 = Identifiers.deriveScopedUuidV4("seed_a", 1_700_000_000_000L, "adid")
+        val appSetReinstalled = Identifiers.deriveScopedUuidV4("seed_a", 1_700_000_099_999L, "appset")
+        val appSetRotatedSeed = Identifiers.deriveScopedUuidV4("seed_b", 1_700_000_000_000L, "appset")
+
+        assertTrue("Invalid RFC 4122 v4 UUID: $appSet1", uuidRegex.matches(appSet1))
+        assertTrue("Invalid RFC 4122 v4 UUID: $adId1", uuidRegex.matches(adId1))
+        assertEquals(appSet1, appSet2)
+        assertNotEquals(appSet1, adId1)
+        assertNotEquals(appSet1, appSetReinstalled)
+        assertNotEquals(appSet1, appSetRotatedSeed)
+
+        val drm1 = Identifiers.deriveMediaDrmDeviceUniqueId("seed_a", 1_700_000_000_000L)
+        val drm2 = Identifiers.deriveMediaDrmDeviceUniqueId("seed_a", 1_700_000_000_000L)
+        val drmDiff = Identifiers.deriveMediaDrmDeviceUniqueId("seed_b", 1_700_000_000_000L)
+        assertEquals(32, drm1.size)
+        assertTrue(drm1.contentEquals(drm2))
+        assertFalse(drm1.contentEquals(drmDiff))
+    }
+
+    @Test
+    fun deviceHardwareSynthesizerAlignsFirmwareBasebandTacMmsUaAndEsim() {
+        val pixelHw = Identifiers.deriveDeviceHardware(BuiltInDevices.PIXEL_9_PRO, "15")
+        assertEquals("caiman", pixelHw.board)
+        assertEquals("Google", pixelHw.strongboxManufacturer)
+        assertEquals("Titan M2", pixelHw.strongboxModel)
+        assertEquals(8, pixelHw.tac8.length)
+        assertTrue(pixelHw.tac8.all(Char::isDigit))
+        assertTrue(pixelHw.mmsUserAgent.contains("Pixel 9 Pro"))
+        assertTrue(pixelHw.supportsEsim)
+        assertTrue(pixelHw.radioVersion.startsWith("g5400q"))
+
+        val imei = Identifiers.deriveImei("310260", pixelHw.tac8)
+        assertEquals(15, imei.length)
+        assertTrue(imei.startsWith(pixelHw.tac8))
+        assertEquals(imei.last() - '0', Identifiers.luhnDigit(imei.dropLast(1)))
+
+        val s25u = Identifiers.deriveDeviceHardware(BuiltInDevices.GALAXY_S25_ULTRA, "15")
+        assertEquals("SM-S938B", s25u.sku)
+        assertEquals("SM8750", s25u.socModel)
+        assertTrue(s25u.mmsUserAgent.contains("SM-S938B"))
+        assertTrue(s25u.supportsEsim)
+    }
+}

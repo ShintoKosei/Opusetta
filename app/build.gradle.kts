@@ -1,11 +1,15 @@
 import org.gradle.api.DefaultTask
 import org.gradle.api.file.DirectoryProperty
 import org.gradle.api.file.RegularFileProperty
+import org.gradle.api.provider.ListProperty
+import org.gradle.api.tasks.Input
 import org.gradle.api.tasks.InputFile
 import org.gradle.api.tasks.OutputDirectory
 import org.gradle.api.tasks.PathSensitive
 import org.gradle.api.tasks.PathSensitivity
 import org.gradle.api.tasks.TaskAction
+import java.security.KeyStore
+import java.security.MessageDigest
 import java.util.Properties
 
 abstract class GenerateZhStringsMirrorTask : DefaultTask() {
@@ -13,13 +17,17 @@ abstract class GenerateZhStringsMirrorTask : DefaultTask() {
     @get:PathSensitive(PathSensitivity.RELATIVE)
     abstract val sourceStringsXml: RegularFileProperty
 
+    @get:Input
+    abstract val localeTags: ListProperty<String>
+
     @get:OutputDirectory
     abstract val outputResDir: DirectoryProperty
 
     @TaskAction
     fun generate() {
         val src = sourceStringsXml.get().asFile
-        val dst = outputResDir.get().file("values-zh/strings.xml").asFile
+        val outRoot = outputResDir.get().asFile
+        val dst = File(outRoot, "values-zh/strings.xml")
         dst.parentFile.mkdirs()
         // Mirror canonical Simplified Chinese values/strings.xml into values-zh/strings.xml at build time
         // so devices with [zh-CN, en-US] system locales match values-zh instead of falling back to values-en.
@@ -28,6 +36,27 @@ abstract class GenerateZhStringsMirrorTask : DefaultTask() {
             .filterNot { it.contains("translatable=\"false\"") }
             .joinToString("\n") + "\n"
         dst.writeText(filtered, Charsets.UTF_8)
+
+        // Generate xml/locales_config.xml from discovered res/values-* tags so community translation PRs
+        // automatically register with Android's per-app language picker without manual XML edits.
+        val localesConfig = File(outRoot, "xml/locales_config.xml")
+        localesConfig.parentFile.mkdirs()
+        val entries = linkedSetOf<String>()
+        localeTags.get().forEach { tag ->
+            entries += tag
+            if (tag.equals("zh-Hans", ignoreCase = true)) {
+                entries += "zh"
+            }
+        }
+        val xml = buildString {
+            appendLine("<?xml version=\"1.0\" encoding=\"utf-8\"?>")
+            appendLine("<locale-config xmlns:android=\"http://schemas.android.com/apk/res/android\">")
+            entries.forEach { tag ->
+                appendLine("    <locale android:name=\"$tag\" />")
+            }
+            appendLine("</locale-config>")
+        }
+        localesConfig.writeText(xml, Charsets.UTF_8)
     }
 }
 
@@ -98,6 +127,35 @@ val privateProguardFile = privateCoreDir.resolve("proguard-private.pro")
 val privateNativeCmake = privateCoreDir.resolve("src/main/cpp/CMakeLists.txt")
 val usePrivateNative = usePrivateCore && privateNativeCmake.isFile
 
+fun extractKeystoreCertSha256(ksFile: File, storePass: String, alias: String): String {
+    return runCatching {
+        if (!ksFile.isFile) return ""
+        val ks = KeyStore.getInstance(KeyStore.getDefaultType())
+        ksFile.inputStream().use { ks.load(it, storePass.toCharArray()) }
+        val cert = ks.getCertificate(alias) ?: return ""
+        MessageDigest.getInstance("SHA-256")
+            .digest(cert.encoded)
+            .joinToString("") { "%02x".format(it) }
+    }.getOrDefault("")
+}
+
+val debugKeystoreFile = File(
+    System.getenv("ANDROID_USER_HOME")?.takeIf { it.isNotBlank() }
+        ?: File(System.getProperty("user.home"), ".android").absolutePath,
+    "debug.keystore",
+)
+val envCertSha256 = System.getenv("CR_SIGN_CERT_SHA256")?.trim().orEmpty()
+val debugCertSha256 = envCertSha256.ifBlank {
+    extractKeystoreCertSha256(debugKeystoreFile, "android", "androiddebugkey")
+}
+val releaseCertSha256 = envCertSha256.ifBlank {
+    if (hasReleaseSigning) {
+        extractKeystoreCertSha256(file(releaseStorePath!!), releaseStorePassword!!, releaseKeyAlias!!)
+    } else {
+        debugCertSha256
+    }
+}
+
 android {
     namespace = "io.github.shintokosei.opusetta"
     compileSdk {
@@ -110,8 +168,8 @@ android {
         applicationId = "io.github.shintokosei.opusetta"
         minSdk = 27
         targetSdk = 36
-        versionCode = 38
-        versionName = "2.1.0"
+        versionCode = 39
+        versionName = "2.2.0"
         buildConfigField("boolean", "HAS_PRIVATE_CORE", usePrivateCore.toString())
         buildConfigField("String", "SUPPORTED_LOCALES", "\"${packagedLocaleTags.joinToString(",")}\"")
         if (usePrivateNative) {
@@ -122,7 +180,10 @@ android {
                 cmake {
                     val ollvmEnabled = project.findProperty("crOllvm")?.toString() == "true" ||
                         System.getenv("CR_OLLVM") == "1"
-                    arguments("-DCR_OLLVM=${if (ollvmEnabled) "ON" else "OFF"}")
+                    arguments(
+                        "-DCR_OLLVM=${if (ollvmEnabled) "ON" else "OFF"}",
+                        "-DCR_SIGN_CERT_SHA256=$debugCertSha256",
+                    )
                 }
             }
         }
@@ -193,7 +254,10 @@ android {
             if (usePrivateNative) {
                 externalNativeBuild {
                     cmake {
-                        arguments("-DCR_RELEASE_SIGN_VERIFY=ON")
+                        arguments(
+                            "-DCR_RELEASE_SIGN_VERIFY=ON",
+                            "-DCR_SIGN_CERT_SHA256=$releaseCertSha256",
+                        )
                     }
                 }
             }
@@ -249,15 +313,23 @@ android {
 }
 
 androidComponents {
+    val privateManifestFile = privateCoreDir.resolve("src/main/AndroidManifest.xml")
     onVariants { variant ->
+        if (usePrivateCore && privateManifestFile.isFile) {
+            variant.sources.manifests.addStaticManifestFile(privateManifestFile.absolutePath)
+        }
         val cap = variant.name.replaceFirstChar { it.uppercaseChar() }
         val mirrorTask = tasks.register<GenerateZhStringsMirrorTask>("generate${cap}ZhStringsMirror") {
             sourceStringsXml.set(layout.projectDirectory.file("src/main/res/values/strings.xml"))
+            localeTags.set(packagedLocaleTags)
         }
         variant.sources.res?.addGeneratedSourceDirectory(
             mirrorTask,
             GenerateZhStringsMirrorTask::outputResDir,
         )
+        tasks.matching { it.name == "test${cap}UnitTest" }.configureEach {
+            dependsOn(mirrorTask)
+        }
     }
 }
 

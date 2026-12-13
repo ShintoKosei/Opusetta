@@ -24,16 +24,25 @@
 
 package io.github.shintokosei.opusetta.ui
 
+import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
@@ -42,6 +51,7 @@ import androidx.compose.foundation.gestures.calculateCentroidSize
 import androidx.compose.foundation.gestures.calculatePan
 import androidx.compose.foundation.gestures.calculateZoom
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -51,9 +61,14 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -61,6 +76,7 @@ import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.MyLocation
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Remove
@@ -76,10 +92,15 @@ import androidx.compose.runtime.mutableDoubleStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.composed
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -88,10 +109,14 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChanged
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -112,8 +137,12 @@ import io.github.shintokosei.opusetta.data.PlaceSearchResult
 import io.github.shintokosei.opusetta.model.Identifiers
 import io.github.shintokosei.opusetta.model.ModuleConfig
 import io.github.shintokosei.opusetta.model.UiEngine
+import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.glass.GlassTextField
+import top.yukonga.miuix.kmp.icon.MiuixIcons
+import top.yukonga.miuix.kmp.icon.symbol.Close1
+import top.yukonga.miuix.kmp.symbol.rememberSymbolPainter
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import java.util.Locale
 import kotlin.math.abs
@@ -174,42 +203,86 @@ fun LocationTab(
     }
 
     val searchState = rememberTextFieldState()
+    val context = LocalContext.current
+    val focusManager = LocalFocusManager.current
+    val keyboardController = LocalSoftwareKeyboardController.current
+    val candidateListState = rememberLazyListState()
     var searchBusy by remember { mutableStateOf(false) }
     var searchResults by remember { mutableStateOf<List<PlaceSearchResult>>(emptyList()) }
+    var displayedResults by remember { mutableStateOf<List<PlaceSearchResult>>(emptyList()) }
+    var candidatesExpanded by remember { mutableStateOf(false) }
+    val currentExpanded by rememberUpdatedState(candidatesExpanded)
     var showManualDialog by remember { mutableStateOf(false) }
+
+    fun collapseCandidates() {
+        if (candidatesExpanded) {
+            candidatesExpanded = false
+        }
+        focusManager.clearFocus(force = true)
+        keyboardController?.hide()
+    }
+
+    BackHandler(enabled = candidatesExpanded) {
+        collapseCandidates()
+    }
 
     fun buildPresetHits(q: String): List<PlaceSearchResult> = config.allRegions
         .filter { r ->
             r.labelZh.contains(q, true) || r.labelEn.contains(q, true) ||
                 r.city.contains(q, true) || r.iso.equals(q, true)
         }
-        .take(3)
+        .take(4)
         .map { r ->
             PlaceSearchResult(
                 displayName = "${r.displayLabel(s.isEn)} (${r.city})",
                 shortName = r.city.ifBlank { r.displayLabel(s.isEn) },
                 lat = r.lat,
                 lon = r.lon,
+                badge = Identifiers.flagEmoji(r.iso),
             )
         }
 
-    // Live search as user types (empty query -> hides suggestions; non-empty -> instant local match + 350ms Nominatim)
-    LaunchedEffect(searchState.text.toString()) {
-        val q = searchState.text.toString().trim()
+    // Live search as user types (empty query -> collapses; non-empty -> instant coord/preset + provider-aligned chain)
+    val queryText = searchState.text.toString()
+    LaunchedEffect(queryText, provider) {
+        val q = queryText.trim()
         if (q.isEmpty()) {
             searchResults = emptyList()
+            candidatesExpanded = false
             searchBusy = false
             return@LaunchedEffect
         }
+        val coordHit = MapTileLoader.parseCoordinateQuery(q)
         val localHits = buildPresetHits(q)
-        searchResults = localHits
-        delay(350L)
-        searchBusy = true
-        val remote = withContext(Dispatchers.IO) { MapTileLoader.searchPlace(q, s.isEn) }
-        val merged = (localHits + remote).distinctBy {
-            "${(it.lat * 1000).roundToInt()},${(it.lon * 1000).roundToInt()}"
+        val immediate = MapTileLoader.mergeAndDeduplicateResults(coordHit, localHits, emptyList(), maxResults = 15)
+        searchResults = immediate
+        if (immediate.isNotEmpty()) {
+            displayedResults = immediate
         }
+        candidatesExpanded = true
+        if (coordHit != null) {
+            searchBusy = false
+            return@LaunchedEffect
+        }
+        delay(320L)
+        searchBusy = true
+        val remote = withContext(Dispatchers.IO) {
+            MapTileLoader.searchPlace(
+                context = context,
+                query = q,
+                provider = provider,
+                biasLat = centerLat,
+                biasLon = centerLon,
+                isEn = s.isEn,
+                limit = 12,
+            )
+        }
+        val merged = MapTileLoader.mergeAndDeduplicateResults(coordHit, localHits, remote, maxResults = 15)
         searchResults = merged
+        if (merged.isNotEmpty()) {
+            displayedResults = merged
+            candidateListState.scrollToItem(0)
+        }
         searchBusy = false
     }
 
@@ -217,18 +290,41 @@ fun LocationTab(
         val q = searchState.text.toString().trim()
         if (q.isEmpty()) {
             searchResults = emptyList()
+            collapseCandidates()
             return
         }
+        val coordHit = MapTileLoader.parseCoordinateQuery(q)
         val presetHits = buildPresetHits(q)
+        candidatesExpanded = true
+        if (coordHit != null) {
+            val merged = MapTileLoader.mergeAndDeduplicateResults(coordHit, presetHits, emptyList(), maxResults = 15)
+            searchResults = merged
+            if (merged.isNotEmpty()) displayedResults = merged
+            return
+        }
         searchBusy = true
         scope.launch {
-            val remote = withContext(Dispatchers.IO) { MapTileLoader.searchPlace(q, s.isEn) }
-            val merged = (presetHits + remote).distinctBy {
-                "${(it.lat * 1000).roundToInt()},${(it.lon * 1000).roundToInt()}"
+            val remote = withContext(Dispatchers.IO) {
+                MapTileLoader.searchPlace(
+                    context = context,
+                    query = q,
+                    provider = provider,
+                    biasLat = centerLat,
+                    biasLon = centerLon,
+                    isEn = s.isEn,
+                    limit = 12,
+                )
             }
+            val merged = MapTileLoader.mergeAndDeduplicateResults(null, presetHits, remote, maxResults = 15)
             searchResults = merged
+            if (merged.isNotEmpty()) {
+                displayedResults = merged
+                candidateListState.scrollToItem(0)
+            } else {
+                candidatesExpanded = false
+                controller.onToast(s.mapSearchNotFound)
+            }
             searchBusy = false
-            if (merged.isEmpty()) controller.onToast(s.mapSearchNotFound)
         }
     }
 
@@ -353,16 +449,61 @@ fun LocationTab(
                     label = s.mapSearchHint,
                     useLabelAsPlaceholder = true,
                     lineLimits = TextFieldLineLimits.SingleLine,
-                    modifier = Modifier.weight(1f),
+                    trailingIcon = if (queryText.isNotEmpty()) {
+                        {
+                            Icon(
+                                painter = rememberSymbolPainter(MiuixIcons.Symbol.Close1),
+                                contentDescription = s.close,
+                                tint = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                                modifier = Modifier
+                                    .padding(end = 12.dp)
+                                    .size(18.dp)
+                                    .clickable {
+                                        searchState.edit { replace(0, length, "") }
+                                        searchResults = emptyList()
+                                        collapseCandidates()
+                                    },
+                            )
+                        }
+                    } else null,
+                    modifier = Modifier
+                        .weight(1f)
+                        .onFocusChanged { fs ->
+                            if (fs.isFocused && searchState.text.isNotBlank()) {
+                                candidatesExpanded = true
+                            }
+                        },
                 )
             } else {
                 OutlinedTextField(
-                    value = searchState.text.toString(),
+                    value = queryText,
                     onValueChange = { txt -> searchState.edit { replace(0, length, txt) } },
                     placeholder = { M3Text(s.mapSearchHint, maxLines = 1, overflow = TextOverflow.Ellipsis) },
                     singleLine = true,
+                    trailingIcon = if (queryText.isNotEmpty()) {
+                        {
+                            M3Icon(
+                                imageVector = Icons.Rounded.Close,
+                                contentDescription = s.close,
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier
+                                    .size(20.dp)
+                                    .clickable {
+                                        searchState.edit { replace(0, length, "") }
+                                        searchResults = emptyList()
+                                        collapseCandidates()
+                                    },
+                            )
+                        }
+                    } else null,
                     shape = RoundedCornerShape(18.dp),
-                    modifier = Modifier.weight(1f),
+                    modifier = Modifier
+                        .weight(1f)
+                        .onFocusChanged { fs ->
+                            if (fs.isFocused && searchState.text.isNotBlank()) {
+                                candidatesExpanded = true
+                            }
+                        },
                 )
             }
             Box(
@@ -404,6 +545,9 @@ fun LocationTab(
                             val touchSlop = viewConfiguration.touchSlop
 
                             awaitFirstDown(requireUnconsumed = false)
+                            if (currentExpanded) {
+                                collapseCandidates()
+                            }
                             do {
                                 val event = awaitPointerEvent()
                                 val canceled = event.changes.any { it.isConsumed }
@@ -557,41 +701,6 @@ fun LocationTab(
                     .size(36.dp),
             )
 
-            // Floating Search Results Overlay right inside the top of map (only shown when query is non-empty)
-            if (searchState.text.isNotBlank() && searchResults.isNotEmpty()) {
-                Column(
-                    modifier = Modifier
-                        .align(Alignment.TopCenter)
-                        .fillMaxWidth()
-                        .padding(10.dp)
-                        .clip(RoundedCornerShape(16.dp))
-                        .background(overlayBg)
-                        .padding(6.dp),
-                    verticalArrangement = Arrangement.spacedBy(2.dp),
-                ) {
-                    searchResults.forEach { res ->
-                        Column(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clip(RoundedCornerShape(10.dp))
-                                .clickable {
-                                    centerLat = res.lat
-                                    centerLon = res.lon
-                                    pickedCity = res.shortName
-                                    scope.launch {
-                                        zoomAnim.animateTo(14f.coerceIn(provider.minZoom.toFloat(), provider.maxZoom.toFloat()))
-                                    }
-                                    searchResults = emptyList()
-                                }
-                                .padding(horizontal = 10.dp, vertical = 7.dp),
-                        ) {
-                            DualBodyText(engine = engine, text = res.shortName)
-                            DualBodyText(engine = engine, text = res.displayName, secondary = true)
-                        }
-                    }
-                }
-            }
-
             // Top-left provider + live zoom + CRS pill
             Box(
                 modifier = Modifier
@@ -629,7 +738,13 @@ fun LocationTab(
             Column(
                 modifier = Modifier
                     .align(Alignment.CenterEnd)
-                    .padding(end = 10.dp),
+                    .padding(end = 10.dp)
+                    .pointerInput(Unit) {
+                        awaitEachGesture {
+                            awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+                            if (currentExpanded) collapseCandidates()
+                        }
+                    },
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 MapOverlayCircleButton(
@@ -672,12 +787,177 @@ fun LocationTab(
                     },
                 )
             }
+
+            // Floating MIUI-styled Multi-Candidate Search Overlay (smooth vertical slide+fade, visible capsule scrollbar)
+            val showCandidates = candidatesExpanded && queryText.isNotBlank() && searchResults.isNotEmpty()
+            val candidateCardBg = if (engine == UiEngine.MIUIX) {
+                MiuixTheme.colorScheme.surface.copy(alpha = 0.96f)
+            } else {
+                MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.96f)
+            }
+            val candidateCardBorder = if (engine == UiEngine.MIUIX) {
+                MiuixTheme.colorScheme.outline.copy(alpha = 0.12f)
+            } else {
+                MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.24f)
+            }
+            val candidateBadgeBg = if (engine == UiEngine.MIUIX) {
+                MiuixTheme.colorScheme.surfaceContainerHigh
+            } else {
+                MaterialTheme.colorScheme.surfaceContainerHighest
+            }
+            val candidatePrimaryInk = if (engine == UiEngine.MIUIX) {
+                MiuixTheme.colorScheme.onSurface
+            } else {
+                MaterialTheme.colorScheme.onSurface
+            }
+            val candidateSecondaryInk = if (engine == UiEngine.MIUIX) {
+                MiuixTheme.colorScheme.onSurfaceVariantSummary
+            } else {
+                MaterialTheme.colorScheme.onSurfaceVariant
+            }
+            androidx.compose.animation.AnimatedVisibility(
+                visible = showCandidates,
+                modifier = Modifier
+                    .align(Alignment.TopCenter)
+                    .fillMaxWidth()
+                    .padding(horizontal = 10.dp, vertical = 10.dp),
+                enter = fadeIn(tween(180)) + expandVertically(
+                    expandFrom = Alignment.Top,
+                    animationSpec = spring(dampingRatio = 0.84f, stiffness = 520f),
+                ),
+                exit = fadeOut(tween(150)) + shrinkVertically(
+                    shrinkTowards = Alignment.Top,
+                    animationSpec = tween(210, easing = FastOutSlowInEasing),
+                ),
+            ) {
+                val cardShape = RoundedCornerShape(18.dp)
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(max = 264.dp)
+                        .shadow(elevation = 8.dp, shape = cardShape, clip = false)
+                        .clip(cardShape)
+                        .background(candidateCardBg)
+                        .border(1.dp, candidateCardBorder, cardShape)
+                        .clickable(
+                            interactionSource = remember { MutableInteractionSource() },
+                            indication = null,
+                        ) {},
+                ) {
+                    LazyColumn(
+                        state = candidateListState,
+                        contentPadding = PaddingValues(start = 6.dp, top = 6.dp, end = 12.dp, bottom = 6.dp),
+                        verticalArrangement = Arrangement.spacedBy(2.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .miuiCapsuleScrollbar(
+                                listState = candidateListState,
+                                thumbColor = candidatePrimaryInk,
+                            ),
+                    ) {
+                        itemsIndexed(
+                            items = displayedResults,
+                            key = { idx, it -> "${idx}_${it.shortName}_${it.lat}_${it.lon}" },
+                        ) { _, res ->
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clip(RoundedCornerShape(12.dp))
+                                    .clickable {
+                                        centerLat = res.lat
+                                        centerLon = res.lon
+                                        pickedCity = res.shortName
+                                        scope.launch {
+                                            zoomAnim.animateTo(
+                                                14f.coerceIn(provider.minZoom.toFloat(), provider.maxZoom.toFloat()),
+                                            )
+                                        }
+                                        collapseCandidates()
+                                    }
+                                    .padding(horizontal = 10.dp, vertical = 8.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            ) {
+                                Column(modifier = Modifier.weight(1f)) {
+                                    if (engine == UiEngine.MIUIX) {
+                                        Text(
+                                            text = res.shortName,
+                                            style = MiuixTheme.textStyles.body2,
+                                            fontWeight = FontWeight.SemiBold,
+                                            color = candidatePrimaryInk,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                        )
+                                        if (res.displayName.isNotBlank() && res.displayName != res.shortName) {
+                                            Text(
+                                                text = res.displayName,
+                                                style = MiuixTheme.textStyles.footnote1,
+                                                color = candidateSecondaryInk,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis,
+                                            )
+                                        }
+                                    } else {
+                                        M3Text(
+                                            text = res.shortName,
+                                            style = MaterialTheme.typography.bodyMedium,
+                                            fontWeight = FontWeight.SemiBold,
+                                            color = candidatePrimaryInk,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                        )
+                                        if (res.displayName.isNotBlank() && res.displayName != res.shortName) {
+                                            M3Text(
+                                                text = res.displayName,
+                                                style = MaterialTheme.typography.bodySmall,
+                                                color = candidateSecondaryInk,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis,
+                                            )
+                                        }
+                                    }
+                                }
+                                if (res.badge.isNotBlank()) {
+                                    Box(
+                                        modifier = Modifier
+                                            .clip(RoundedCornerShape(8.dp))
+                                            .background(candidateBadgeBg)
+                                            .padding(horizontal = 7.dp, vertical = 3.dp),
+                                    ) {
+                                        if (engine == UiEngine.MIUIX) {
+                                            Text(
+                                                text = res.badge,
+                                                style = MiuixTheme.textStyles.footnote2,
+                                                color = candidateSecondaryInk,
+                                                maxLines = 1,
+                                            )
+                                        } else {
+                                            M3Text(
+                                                text = res.badge,
+                                                style = MaterialTheme.typography.labelSmall,
+                                                color = candidateSecondaryInk,
+                                                maxLines = 1,
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
         }
 
         // 3. Compact Docked Coordinate Readout & Apply Card
         DualGroupCard(
             engine = engine,
             insideMargin = PaddingValues(12.dp),
+            modifier = Modifier.pointerInput(Unit) {
+                awaitEachGesture {
+                    awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+                    if (currentExpanded) collapseCandidates()
+                }
+            },
         ) {
             val wgsStr = String.format(Locale.ROOT, "%.5f, %.5f", centerLat, centerLon)
             val gcjStr = String.format(Locale.ROOT, "%.5f, %.5f", gcjCoord.lat, gcjCoord.lon)
@@ -766,6 +1046,58 @@ fun LocationTab(
             showManualDialog = false
         },
     )
+}
+
+private fun Modifier.miuiCapsuleScrollbar(
+    listState: LazyListState,
+    thumbColor: Color,
+): Modifier = composed {
+    val isScrollable = listState.canScrollForward || listState.canScrollBackward
+    val targetAlpha = when {
+        !isScrollable -> 0f
+        listState.isScrollInProgress -> 0.62f
+        else -> 0.28f
+    }
+    val thumbAlpha by animateFloatAsState(
+        targetValue = targetAlpha,
+        animationSpec = tween(durationMillis = if (listState.isScrollInProgress) 100 else 280),
+        label = "miuiCapsuleScrollbarAlpha",
+    )
+    drawWithContent {
+        drawContent()
+        if (thumbAlpha <= 0.01f) return@drawWithContent
+        val layoutInfo = listState.layoutInfo
+        val visibleItems = layoutInfo.visibleItemsInfo
+        val totalItems = layoutInfo.totalItemsCount
+        if (totalItems <= 0 || visibleItems.isEmpty()) return@drawWithContent
+
+        val avgItemPx = visibleItems.sumOf { it.size }.toFloat() / visibleItems.size
+        if (avgItemPx <= 1f) return@drawWithContent
+        val viewportPx = (layoutInfo.viewportEndOffset - layoutInfo.viewportStartOffset).toFloat().coerceAtLeast(1f)
+        val visibleFraction = (viewportPx / (totalItems * avgItemPx)).coerceIn(0.08f, 1f)
+        if (visibleFraction >= 0.995f) return@drawWithContent
+
+        val firstItem = visibleItems.first()
+        val firstSize = firstItem.size.toFloat().coerceAtLeast(1f)
+        val firstItemProgress = firstItem.index + ((-firstItem.offset).coerceAtLeast(0) / firstSize)
+        val maxScrollItems = (totalItems - (viewportPx / avgItemPx)).coerceAtLeast(0.001f)
+        val scrollProgress = (firstItemProgress / maxScrollItems).coerceIn(0f, 1f)
+
+        val insetV = 8.dp.toPx()
+        val trackHeight = (size.height - insetV * 2f).coerceAtLeast(1f)
+        val thumbHeight = (trackHeight * visibleFraction).coerceIn(24.dp.toPx(), trackHeight)
+        val thumbWidth = 3.dp.toPx()
+        val thumbX = size.width - 4.dp.toPx() - thumbWidth
+        val thumbTop = insetV + (trackHeight - thumbHeight) * scrollProgress
+        val radius = 1.5.dp.toPx()
+
+        drawRoundRect(
+            color = thumbColor.copy(alpha = thumbAlpha),
+            topLeft = Offset(thumbX, thumbTop),
+            size = Size(thumbWidth, thumbHeight),
+            cornerRadius = CornerRadius(radius, radius),
+        )
+    }
 }
 
 private data class VisibleTileSlot(

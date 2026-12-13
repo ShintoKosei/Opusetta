@@ -120,4 +120,35 @@ class UpdateCheckerTest {
         assertTrue(htmlRes is UpdateCheckResult.Available)
         assertEquals("v2.0.9", (htmlRes as UpdateCheckResult.Available).latestTag)
     }
+
+    @Test
+    fun officialDigestParsingDirectShaUrlAndCertDigestMatching() {
+        val digestHex = "0123456789abcdef".repeat(4)
+        val sample = """
+            {
+              "tag_name": "v2.1.1",
+              "html_url": "https://github.com/ShintoKosei/Opusetta/releases/tag/v2.1.1",
+              "published_at": "2026-12-13T00:00:00Z",
+              "body": "Hardening",
+              "assets": [
+                {
+                  "name": "Opusetta-v2.1.1-release.apk",
+                  "browser_download_url": "https://github.com/ShintoKosei/Opusetta/releases/download/v2.1.1/Opusetta-v2.1.1-release.apk",
+                  "digest": "sha256:$digestHex"
+                }
+              ]
+            }
+        """.trimIndent()
+        val avail = UpdateChecker.parseReleaseJson(sample, "2.1.0") as UpdateCheckResult.Available
+        assertEquals(digestHex, avail.officialSha256)
+
+        val officialSha = "https://github.com/ShintoKosei/Opusetta/releases/download/v2.1.1/SHA256SUMS.txt"
+        assertEquals(officialSha, UpdateChecker.directOfficialSha256Url(officialSha))
+        assertEquals(officialSha, UpdateChecker.directOfficialSha256Url("https://ghfast.top/$officialSha"))
+        assertNull(UpdateChecker.directOfficialSha256Url("https://evil.example.com/SHA256SUMS.txt"))
+
+        assertTrue(UpdateChecker.hasMatchingCertDigest(setOf(digestHex), setOf(digestHex)))
+        assertFalse(UpdateChecker.hasMatchingCertDigest(setOf(digestHex), setOf("f".repeat(64))))
+        assertFalse(UpdateChecker.hasMatchingCertDigest(emptySet(), setOf(digestHex)))
+    }
 }

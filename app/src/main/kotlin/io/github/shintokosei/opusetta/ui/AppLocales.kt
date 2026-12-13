@@ -93,10 +93,21 @@ object AppLocales {
         return if (locale.language.equals("zh", ignoreCase = true)) UiLanguage.ZH else UiLanguage.EN
     }
 
+    internal fun fallbackLocalesFor(target: Locale): List<Locale> {
+        val lang = target.language.lowercase(Locale.ROOT)
+        return if (lang != "zh" && lang != "en") {
+            listOf(target, Locale.ENGLISH)
+        } else {
+            listOf(target)
+        }
+    }
+
     /**
-     * Resolves Resources with a strictly single-element LocaleList so devices whose system
-     * preference chain is [zh-CN, en-US] never fall back to values-en when Simplified Chinese
-     * (served via build-generated values-zh/strings.xml) or another explicit locale is active.
+     * Resolves Resources with a controlled LocaleList:
+     * - Chinese and English use a strictly single-element LocaleList so [zh-CN, en-US] devices
+     *   never bleed into values-en when Simplified Chinese is active.
+     * - Third languages fall back to English before base values/strings.xml (Simplified Chinese)
+     *   so partially translated community locales degrade gracefully.
      */
     fun localizedResources(
         context: Context,
@@ -105,7 +116,7 @@ object AppLocales {
     ): Pair<Resources, Locale> {
         val target = resolveLocale(languageTag, fallback)
         val cfg = Configuration(context.resources.configuration)
-        cfg.setLocales(LocaleList(target))
+        cfg.setLocales(LocaleList(*fallbackLocalesFor(target).toTypedArray()))
         val localized = context.createConfigurationContext(cfg).resources
         return localized to target
     }

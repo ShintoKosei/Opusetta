@@ -310,17 +310,10 @@ fun SettingsTab(
             }
         }
 
-        // 4. Other (Usage & diagnostics + About Opusetta)
+        // 4. Other (About Opusetta)
         item(key = "sec_other") {
             DualSectionTitle(engine = engine, text = s.sectionOther)
             DualGroupCard(engine = engine) {
-                DualSwitchRow(
-                    engine = engine,
-                    title = s.usageDiagnosticsTitle,
-                    summary = s.usageDiagnosticsSummary,
-                    checked = config.usageDiagnosticsEnabled,
-                    onCheckedChange = controller::setUsageDiagnosticsEnabled,
-                )
                 val upd = controller.updateResult
                 val verSummary = if (upd is UpdateCheckResult.Available) {
                     "v${BuildConfig.VERSION_NAME} · ${s.updateAvailableSummary(upd.latestTag)}"
@@ -1400,6 +1393,13 @@ fun SettingsAboutPage(
 
                             SmallTitle(s.sectionDebug)
                             Card(modifier = cardModifier, cornerRadius = 16.dp, colors = cardColors) {
+                                DualSwitchRow(
+                                    engine = UiEngine.MIUIX,
+                                    title = s.usageDiagnosticsTitle,
+                                    summary = s.usageDiagnosticsSummary,
+                                    checked = config.usageDiagnosticsEnabled,
+                                    onCheckedChange = controller::setUsageDiagnosticsEnabled,
+                                )
                                 DualSwitchRow(
                                     engine = UiEngine.MIUIX,
                                     title = s.saveLogsTitle,

@@ -16,5 +16,7 @@ internal object RemoteGate {
         onResult(false, false)
     }
 
+    fun runBackgroundHeartbeat(context: Context, currentVersionCode: Int): String = "noop"
+
     fun probeInTargetAsync(currentVersionCode: Int) = Unit
 }
