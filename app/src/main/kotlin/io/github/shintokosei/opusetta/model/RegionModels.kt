@@ -148,6 +148,7 @@ data class ModuleConfig(
     val preferredUpdateMirrorId: String = "auto",
     val themeMode: ThemeMode = ThemeMode.SYSTEM,
     val language: UiLanguage = UiLanguage.ZH,
+    val languageTag: String = "",
 ) {
     val allRegions: List<RegionPreset>
         get() = BuiltInPresets.REGIONS.map { base ->

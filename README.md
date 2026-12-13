@@ -12,6 +12,7 @@
 
 ![Android](https://img.shields.io/badge/Android-io.github.shintokosei.opusetta-DB7656?logo=android&logoColor=white)
 ![LSPosed](https://img.shields.io/badge/libxposed-API%20102-3482FF)
+[![Weblate](https://img.shields.io/badge/Weblate-%E8%B4%A1%E7%8C%AE%E7%BF%BB%E8%AF%91-2ECCAA?logo=weblate&logoColor=white)](https://l10n.8526.nl/engage/opusetta/)
 ![License](https://img.shields.io/badge/License-GPL--3.0-blue)
 
 <br clear="right" />
@@ -79,6 +80,14 @@ git clone https://github.com/ShintoKosei/Opusetta.git
 - **有限的网络访问用途**：模块管理界面仅在您主动触发「出口 IP 检测 / 本机 IP 体检」或浏览「定位」地图瓦片时发起只读网络请求；目标应用是否可用仍取决于您自身的出口 IP 信誉。
 - **配置与发布安全**：配置导入/导出完全由系统文件选择器（SAF）在本地完成；正式版由私有构建流水线通过加密 Secrets 完成签名并附带 `SHA256SUMS.txt` 校验文件。
 - **免责声明**：本项目仅供 Android 系统机制研究、隐私保护测试与个人学习交流使用，严禁用于任何违反当地法律法规或侵害第三方权益的用途。使用本模块修改设备环境信息可能违反目标服务的使用条款，因使用本项目引发的任何账号风控、功能受限、封禁或其他直接或间接后果，均由使用者自行承担，开发者与贡献者不承担任何责任。
+
+---
+
+## 贡献翻译
+
+Opusetta 界面文案基于标准 Android XML 资源托管于自建 Weblate 平台，欢迎协助将本模块翻译为更多语言：
+
+- 前往 [Weblate（l10n.8526.nl）](https://l10n.8526.nl/engage/opusetta/) 参与协作翻译。
 
 ---
 

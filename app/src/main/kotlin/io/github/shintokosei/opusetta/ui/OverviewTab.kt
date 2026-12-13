@@ -879,27 +879,30 @@ private fun LspHeroStatusCard(
     }
     val scopedLine = if (hookState.isActive) s.lspScopedCountLine(hookState.scope.size) else null
 
-    val cardBg = if (running) {
-        activeHeroSurfaceColor(engine)
-    } else if (engine == UiEngine.MIUIX) {
-        statusColors.warnContainer
-    } else {
-        MaterialTheme.colorScheme.errorContainer
+    val isDark = LocalGlassChrome.current.isDark
+    val useLspGreen = running && !config.monetEnabled
+    val cardBg = when {
+        useLspGreen -> if (isDark) Color(0xFF153522) else Color(0xFFDCF2E2)
+        running -> activeHeroSurfaceColor(engine)
+        engine == UiEngine.MIUIX -> statusColors.warnContainer
+        else -> MaterialTheme.colorScheme.errorContainer
     }
-    val titleFg = if (engine == UiEngine.MIUIX) {
-        if (running) MiuixTheme.colorScheme.onSurface else statusColors.warn
-    } else {
-        if (running) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onErrorContainer
+    val titleFg = when {
+        useLspGreen -> if (isDark) Color(0xFFA7E3B8) else Color(0xFF14532D)
+        running -> if (engine == UiEngine.MIUIX) MiuixTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurface
+        engine == UiEngine.MIUIX -> statusColors.warn
+        else -> MaterialTheme.colorScheme.onErrorContainer
     }
-    val subFg = if (running) {
-        if (engine == UiEngine.MIUIX) MiuixTheme.colorScheme.onSurfaceVariantSummary else MaterialTheme.colorScheme.onSurfaceVariant
-    } else {
-        titleFg.copy(alpha = 0.84f)
+    val subFg = when {
+        useLspGreen -> titleFg.copy(alpha = if (isDark) 0.82f else 0.80f)
+        running -> if (engine == UiEngine.MIUIX) MiuixTheme.colorScheme.onSurfaceVariantSummary else MaterialTheme.colorScheme.onSurfaceVariant
+        else -> titleFg.copy(alpha = 0.84f)
     }
-    val watermarkTint = if (engine == UiEngine.MIUIX) {
-        if (running) MiuixTheme.colorScheme.primary.copy(alpha = 0.44f) else statusColors.warn.copy(alpha = 0.36f)
-    } else {
-        if (running) MaterialTheme.colorScheme.primary.copy(alpha = 0.44f) else MaterialTheme.colorScheme.error.copy(alpha = 0.36f)
+    val watermarkTint = when {
+        useLspGreen -> titleFg.copy(alpha = if (isDark) 0.36f else 0.34f)
+        running -> if (engine == UiEngine.MIUIX) MiuixTheme.colorScheme.primary.copy(alpha = 0.44f) else MaterialTheme.colorScheme.primary.copy(alpha = 0.44f)
+        engine == UiEngine.MIUIX -> statusColors.warn.copy(alpha = 0.36f)
+        else -> MaterialTheme.colorScheme.error.copy(alpha = 0.36f)
     }
 
     val shape = RoundedCornerShape(if (engine == UiEngine.MIUIX) 20.dp else 24.dp)
@@ -1075,7 +1078,7 @@ private fun ActiveRegionEntryCard(
                     )
                     Spacer(Modifier.height(4.dp))
                     Text(
-                        text = "${s.browseAllRegions} ($totalCount) · ${s.t("长按自定义", "Long-press to edit")}",
+                        text = "${s.browseAllRegions} ($totalCount) · ${s.longPressToEdit}",
                         style = MiuixTheme.textStyles.footnote1,
                         fontWeight = FontWeight.Medium,
                         color = MiuixTheme.colorScheme.primary,
@@ -1135,7 +1138,7 @@ private fun ActiveRegionEntryCard(
                     )
                     Spacer(Modifier.height(4.dp))
                     M3Text(
-                        text = "${s.browseAllRegions} ($totalCount) · ${s.t("长按自定义", "Long-press to edit")}",
+                        text = "${s.browseAllRegions} ($totalCount) · ${s.longPressToEdit}",
                         style = MaterialTheme.typography.labelMedium,
                         color = MaterialTheme.colorScheme.primary,
                     )

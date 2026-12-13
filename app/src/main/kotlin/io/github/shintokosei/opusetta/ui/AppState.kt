@@ -143,13 +143,16 @@ class AppController(
     var launcherIconHidden by mutableStateOf(isLauncherAliasDisabled(context))
         private set
 
+    private fun strings(cfg: ModuleConfig = ConfigRepository.config.value): Strings =
+        Strings.of(context, cfg)
+
     private fun isLauncherAliasDisabled(ctx: Context): Boolean = runCatching {
         val cn = ComponentName(ctx, "io.github.shintokosei.opusetta.MainActivityLauncher")
         ctx.packageManager.getComponentEnabledSetting(cn) == PackageManager.COMPONENT_ENABLED_STATE_DISABLED
     }.getOrDefault(false)
 
     fun toggleLauncherIconHidden(hide: Boolean) {
-        val s = Strings.of(ConfigRepository.config.value.language)
+        val s = strings()
         val ok = runCatching {
             val cn = ComponentName(context, "io.github.shintokosei.opusetta.MainActivityLauncher")
             val newState = if (hide) {
@@ -219,7 +222,7 @@ class AppController(
             mapPinging = false
             if (applyFastest && mapAutoPreferred) {
                 val best = MapTileLoader.selectFastestProvider(allResults, preferGlobal = preferGlobal)
-                val s = Strings.of(ConfigRepository.config.value.language)
+                val s = strings()
                 if (best != null) {
                     mapProvider = best
                     val ms = (allResults[best] as? MapPingState.Ready)?.latencyMs ?: 0L
@@ -306,7 +309,7 @@ class AppController(
         val cur = updateDownloadState
         if (cur is UpdateDownloadState.Downloading || cur is UpdateDownloadState.Verifying) return
         val cfg = ConfigRepository.config.value
-        val s = Strings.of(cfg.language)
+        val s = strings(cfg)
         if (cur is UpdateDownloadState.ReadyToInstall && cur.file.exists()) {
             launchInstallerWithToast(cur.file, s)
             return
@@ -354,7 +357,7 @@ class AppController(
         val cfg = ConfigRepository.config.value
         val region = cfg.findRegion(cfg.activeRegionId)
         val firstSsid = Identifiers.generateNearbyWifi(region.iso, region.city, nextSeed, 1).firstOrNull()?.ssid ?: "Wi-Fi"
-        val s = Strings.of(cfg.language)
+        val s = strings(cfg)
         onToast(s.wifiRegeneratedMsg(firstSsid))
     }
 
@@ -367,7 +370,7 @@ class AppController(
             city = cityLabel?.takeIf { it.isNotBlank() } ?: cur.city,
         )
         saveRegionPreset(updated)
-        val s = Strings.of(cfg.language)
+        val s = strings(cfg)
         onToast(s.mapAppliedMsg(wgsLat, wgsLon))
     }
 
@@ -444,7 +447,7 @@ class AppController(
                 )
             }
         }
-        val s = Strings.of(ConfigRepository.config.value.language)
+        val s = strings()
         onToast(s.syncedMsg)
     }
 
@@ -453,7 +456,7 @@ class AppController(
             if (id !in cfg.regionOverrides) cfg
             else cfg.copy(regionOverrides = cfg.regionOverrides - id)
         }
-        val s = Strings.of(ConfigRepository.config.value.language)
+        val s = strings()
         onToast(s.restoredPresetMsg)
     }
 
@@ -485,7 +488,7 @@ class AppController(
                 activeDeviceId = device.id,
             )
         }
-        val s = Strings.of(ConfigRepository.config.value.language)
+        val s = strings()
         onToast(s.syncedMsg)
     }
 
@@ -505,7 +508,7 @@ class AppController(
             cfg.copy(appOverrides = map)
         }
         if (notify) {
-            val s = Strings.of(ConfigRepository.config.value.language)
+            val s = strings()
             onToast(s.syncedMsg)
         }
     }
@@ -546,10 +549,20 @@ class AppController(
         AppLogger.append(context, enabled, "Settings", "File logging enabled")
     }
     fun setUsageDiagnosticsEnabled(enabled: Boolean) = updateConfig { it.copy(usageDiagnosticsEnabled = enabled) }
-    fun setLanguage(lang: UiLanguage) = updateConfig { it.copy(language = lang) }
+    fun setLanguage(lang: UiLanguage) = updateConfig {
+        it.copy(language = lang, languageTag = if (lang == UiLanguage.EN) AppLocales.EN_TAG else AppLocales.ZH_HANS_TAG)
+    }
+
+    fun setLanguageTag(tag: String) = updateConfig { cur ->
+        val clean = tag.trim()
+        cur.copy(
+            languageTag = clean,
+            language = AppLocales.toLegacyUiLanguage(clean, cur.language),
+        )
+    }
 
     fun hotReloadTarget(info: RunningTargetInfo) {
-        val s = Strings.of(ConfigRepository.config.value.language)
+        val s = strings()
         HookStatus.hotReloadTarget(info) { status, msg ->
             scope.launch(Dispatchers.Main) {
                 onToast(
@@ -569,7 +582,7 @@ class AppController(
             hotReloadTarget(targets.first())
             return
         }
-        val s = Strings.of(ConfigRepository.config.value.language)
+        val s = strings()
         val ok = java.util.concurrent.atomic.AtomicInteger(0)
         val fail = java.util.concurrent.atomic.AtomicInteger(0)
         val remaining = java.util.concurrent.atomic.AtomicInteger(targets.size)
@@ -594,7 +607,7 @@ class AppController(
     }
 
     fun hotReloadAll() {
-        val s = Strings.of(ConfigRepository.config.value.language)
+        val s = strings()
         HookStatus.hotReloadAllTargets { ok, fail, lastMsg ->
             scope.launch(Dispatchers.Main) {
                 if (ok == 0 && fail == 0) {
@@ -609,7 +622,7 @@ class AppController(
     }
 
     fun launchApp(packageName: String) {
-        val s = Strings.of(ConfigRepository.config.value.language)
+        val s = strings()
         val ok = runCatching {
             val intent = context.packageManager.getLaunchIntentForPackage(packageName) ?: return@runCatching false
             intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
@@ -622,7 +635,7 @@ class AppController(
     fun runIpAudit(config: ModuleConfig, hookState: HookState) {
         if (ipAuditBusy) return
         ipAuditBusy = true
-        val isEn = config.language == UiLanguage.EN
+        val isEn = strings(config).isEn
         scope.launch {
             val report = withContext(Dispatchers.IO) {
                 IpAudit.run(context, config, hookState, isEn)
@@ -633,7 +646,7 @@ class AppController(
     }
 
     fun openUrl(url: String) {
-        val s = Strings.of(ConfigRepository.config.value.language)
+        val s = strings()
         val ok = runCatching {
             val intent = Intent(Intent.ACTION_VIEW, Uri.parse(url)).apply {
                 addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
@@ -654,7 +667,7 @@ class AppController(
         }
         autoScopeRequested = true
         if (missing.isEmpty()) return
-        val s = Strings.of(ConfigRepository.config.value.language)
+        val s = strings()
         HookStatus.requestScopeList(missing) { ok, _ ->
             if (ok) {
                 scope.launch(Dispatchers.Main) { onToast(s.autoScopeClaudeMsg) }
@@ -668,7 +681,7 @@ class AppController(
     }
 
     fun toggleScope(packageName: String, currentlyScoped: Boolean) {
-        val s = Strings.of(ConfigRepository.config.value.language)
+        val s = strings()
         if (!HookStatus.state.value.serviceBound) {
             onToast(s.scopeRequiresLsp)
             return
@@ -689,13 +702,13 @@ class AppController(
     }
 
     fun importConfig(raw: String) {
-        val s = Strings.of(ConfigRepository.config.value.language)
+        val s = strings()
         val res = ConfigRepository.importJson(context, raw)
         onToast(if (res.isSuccess) s.importedMsg else s.importFailedMsg)
     }
 
     fun resetConfig() {
-        val s = Strings.of(ConfigRepository.config.value.language)
+        val s = strings()
         ConfigRepository.reset(context)
         onToast(s.resetDoneMsg)
     }

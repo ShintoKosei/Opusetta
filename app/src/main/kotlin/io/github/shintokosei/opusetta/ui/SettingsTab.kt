@@ -977,14 +977,21 @@ fun SettingsThemePage(
         LazyColumn(modifier = listModifier, contentPadding = cp) {
             item(key = "theme_list") {
                 DualGroupCard(engine = engine) {
-                    // Top: Language selector (moved inside Theme Settings top!)
+                    // Top: Dynamic Weblate language selector (Follow System + packaged locales)
+                    val localeOptions = remember(s.languageFollowSystem) {
+                        AppLocales.buildOptions(s.languageFollowSystem)
+                    }
+                    val activeLocaleTag = AppLocales.effectiveTag(config.languageTag, config.language)
+                    val selectedLocaleIdx = localeOptions
+                        .indexOfFirst { it.tag.equals(activeLocaleTag, ignoreCase = true) }
+                        .let { if (it >= 0) it else 0 }
                     DualDropdownRow(
                         engine = engine,
                         title = s.languageTitle,
-                        items = listOf("简体中文", "English"),
-                        selectedIndex = if (config.language == UiLanguage.ZH) 0 else 1,
+                        items = localeOptions.map { it.label },
+                        selectedIndex = selectedLocaleIdx,
                         onSelectedIndexChange = { idx ->
-                            controller.setLanguage(if (idx == 0) UiLanguage.ZH else UiLanguage.EN)
+                            localeOptions.getOrNull(idx)?.let { controller.setLanguageTag(it.tag) }
                         },
                     )
                     DualDropdownRow(
@@ -1348,6 +1355,12 @@ fun SettingsAboutPage(
                                     title = s.aboutSourceTitle,
                                     summary = s.aboutSourceSummary,
                                     onClick = { controller.openUrl("https://github.com/ShintoKosei/Opusetta") },
+                                )
+                                DualArrowRow(
+                                    engine = UiEngine.MIUIX,
+                                    title = s.aboutTranslateTitle,
+                                    summary = s.aboutTranslateSummary,
+                                    onClick = { controller.openUrl(AppLocales.WEBLATE_ENGAGE_URL) },
                                 )
                                 DualArrowRow(
                                     engine = UiEngine.MIUIX,

@@ -93,8 +93,8 @@ class MainActivity : ComponentActivity() {
                                 true
                             }.getOrDefault(false)
                         }
-                        val s = Strings.of(config.language)
-                        snackMessage = if (ok) s.exportedMsg else "Export failed"
+                        val s = Strings.of(this@MainActivity, config)
+                        snackMessage = if (ok) s.exportedMsg else s.exportFailedMsg
                     }
                 }
             }
@@ -112,7 +112,7 @@ class MainActivity : ComponentActivity() {
                         if (raw != null) {
                             controller.importConfig(raw)
                         } else {
-                            snackMessage = Strings.of(config.language).importFailedMsg
+                            snackMessage = Strings.of(this@MainActivity, config).importFailedMsg
                         }
                     }
                 }
@@ -131,8 +131,8 @@ class MainActivity : ComponentActivity() {
                                 true
                             }.getOrDefault(false)
                         }
-                        val s = Strings.of(config.language)
-                        snackMessage = if (ok) s.exportedLogsMsg else "Export failed"
+                        val s = Strings.of(this@MainActivity, config)
+                        snackMessage = if (ok) s.exportedLogsMsg else s.exportFailedMsg
                     }
                 }
             }

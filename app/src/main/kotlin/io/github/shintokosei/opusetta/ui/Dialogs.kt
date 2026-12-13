@@ -254,15 +254,15 @@ private fun RegionEditorDialog(
         parsedLon != null && parsedLon in -180.0..180.0
 
     val dialogTitle = when {
-        src == null -> s.t("新增自定义地区", "Add Custom Region")
-        isBuiltIn -> s.t("查看 / 自定义预设地区", "Inspect / Customize Preset")
-        else -> s.t("编辑自定义地区", "Edit Custom Region")
+        src == null -> s.dialogRegionAddTitle
+        isBuiltIn -> s.dialogRegionInspectTitle
+        else -> s.dialogRegionEditTitle
     }
     val dialogSummary = when {
         src == null -> null
-        isModifiedBuiltIn -> s.t("当前预设已自定义，可继续修改或一键恢复内置默认值。", "This built-in preset has custom overrides; edit or restore default below.")
-        isBuiltIn -> s.t("内置安全地区预设，可直接查看参数并自定义覆写。", "Built-in safe region preset. Inspect values or customize any field.")
-        else -> s.t("自定义地区预设，修改后立即同步。", "Custom region preset. Changes sync immediately.")
+        isModifiedBuiltIn -> s.dialogRegionModifiedSummary
+        isBuiltIn -> s.dialogRegionBuiltinSummary
+        else -> s.dialogRegionCustomSummary
     }
 
     DualModalDialog(
@@ -280,20 +280,20 @@ private fun RegionEditorDialog(
                     secondary = true,
                 )
             }
-            DualFormInput(engine, s.t("名称 (如 瑞士 · 苏黎世)", "Label (e.g. Switzerland · Zurich)"), label, { label = it })
+            DualFormInput(engine, s.dialogRegionFieldLabel, label, { label = it })
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                DualFormInput(engine, s.t("国家码 (2位)", "ISO (2-char)"), iso, { iso = it }, Modifier.weight(1f))
+                DualFormInput(engine, s.dialogRegionFieldIso, iso, { iso = it }, Modifier.weight(1f))
                 DualFormInput(engine, "Locale", locale, { locale = it }, Modifier.weight(1f))
             }
-            DualFormInput(engine, s.t("时区 (IANA)", "Timezone (IANA)"), timezone, { timezone = it })
+            DualFormInput(engine, s.dialogRegionFieldTimezone, timezone, { timezone = it })
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                DualFormInput(engine, s.t("运营商", "Carrier"), carrier, { carrier = it }, Modifier.weight(1f))
+                DualFormInput(engine, s.dialogRegionFieldCarrier, carrier, { carrier = it }, Modifier.weight(1f))
                 DualFormInput(engine, "MCC/MNC", mccMnc, { mccMnc = it }, Modifier.weight(1f))
             }
-            DualFormInput(engine, s.t("城市名", "City"), city, { city = it })
+            DualFormInput(engine, s.dialogRegionFieldCity, city, { city = it })
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                DualFormInput(engine, s.t("纬度 Lat", "Latitude"), latStr, { latStr = it }, Modifier.weight(1f))
-                DualFormInput(engine, s.t("经度 Lon", "Longitude"), lonStr, { lonStr = it }, Modifier.weight(1f))
+                DualFormInput(engine, s.dialogRegionFieldLat, latStr, { latStr = it }, Modifier.weight(1f))
+                DualFormInput(engine, s.dialogRegionFieldLon, lonStr, { lonStr = it }, Modifier.weight(1f))
             }
 
             if (isModifiedBuiltIn) {
@@ -388,7 +388,7 @@ private fun DeviceEditorDialog(
         onDismiss = { controller.showDeviceDialog = false },
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            DualFormInput(engine, s.t("展示名称", "Display Name"), displayName, { displayName = it })
+            DualFormInput(engine, s.dialogDeviceFieldName, displayName, { displayName = it })
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 DualFormInput(engine, "BRAND", brand, { brand = it }, Modifier.weight(1f))
                 DualFormInput(engine, "MANUFACTURER", manufacturer, { manufacturer = it }, Modifier.weight(1f))
@@ -401,7 +401,7 @@ private fun DeviceEditorDialog(
 
             if (config.customDevices.isNotEmpty()) {
                 Spacer(Modifier.height(4.dp))
-                DualBodyText(engine, s.t("已保存的自定义机型：", "Saved custom devices:"), secondary = true)
+                DualBodyText(engine, s.dialogDeviceSavedHeader, secondary = true)
                 config.customDevices.forEach { d ->
                     Row(
                         modifier = Modifier
@@ -478,15 +478,15 @@ private fun SeedEditorDialog(
         engine = engine,
         show = controller.showSeedDialog,
         title = s.androidIdSeedTitle,
-        summary = s.t("留空则按 国家_语言 自动派生；填写任意文本可固定生成新 ID。", "Leave blank for automatic iso_locale seed; enter any string for a custom deterministic ID."),
+        summary = s.dialogSeedSummary,
         onDismiss = { controller.showSeedDialog = false },
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            DualFormInput(engine, s.t("种子字符串 (留空=自动)", "Seed string (blank = auto)"), seed, { seed = it })
+            DualFormInput(engine, s.dialogSeedField, seed, { seed = it })
             DualBodyText(engine, "${s.envAndroidId}: $preview", secondary = true)
             DualActionButton(
                 engine = engine,
-                text = s.t("随机生成新 ID", "Generate Random ID"),
+                text = s.dialogSeedGenerateRandom,
                 primary = false,
                 modifier = Modifier.fillMaxWidth(),
                 onClick = { seed = Identifiers.generateRandomSeed("aid") },

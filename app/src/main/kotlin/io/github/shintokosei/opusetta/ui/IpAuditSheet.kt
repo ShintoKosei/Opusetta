@@ -217,9 +217,9 @@ private fun AuditCheckCard(
 ) {
     val statusColors = LocalStatusColors.current
     val (badgeText, accent, badgeBg) = when (item.level) {
-        AuditLevel.PASS -> Triple(s.t("通过", "PASS"), statusColors.ok, statusColors.okContainer)
-        AuditLevel.WARN -> Triple(s.t("提醒", "WARN"), statusColors.warn, statusColors.warnContainer)
-        AuditLevel.FAIL -> Triple(s.t("高危", "FAIL"), Color(0xFFD93025), Color(0x26D93025))
+        AuditLevel.PASS -> Triple(s.ipAuditLevelPass, statusColors.ok, statusColors.okContainer)
+        AuditLevel.WARN -> Triple(s.ipAuditLevelWarn, statusColors.warn, statusColors.warnContainer)
+        AuditLevel.FAIL -> Triple(s.ipAuditLevelFail, Color(0xFFD93025), Color(0x26D93025))
     }
 
     @Composable

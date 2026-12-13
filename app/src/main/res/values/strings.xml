@@ -1,4 +1,377 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">Opusetta</string>
+    <string name="app_name" translatable="false">Opusetta</string>
+    <string name="app_subtitle">设备环境伪装 · API 102</string>
+    <string name="list_separator">、</string>
+
+    <!-- Tabs -->
+    <string name="tab_overview">主页</string>
+    <string name="tab_location">定位</string>
+    <string name="tab_targets">作用域</string>
+    <string name="tab_settings">设置</string>
+
+    <!-- Status -->
+    <string name="status_running">运行中</string>
+    <string name="status_inactive">未激活</string>
+    <string name="status_paused">已暂停</string>
+    <string name="status_module_active">模块已激活</string>
+    <string name="status_module_inactive">模块未激活</string>
+    <string name="status_hint_enable">请在 LSPosed 中启用本模块并勾选目标应用后重启目标应用</string>
+    <string name="lsp_api_line">LSP API %1$d</string>
+    <string name="lsp_scoped_none">尚未勾选目标应用</string>
+    <string name="lsp_scoped_count">已勾选 %1$d 个应用</string>
+    <string name="lsp_scoped_names">已勾选 %1$s</string>
+    <string name="lsp_scoped_names_more">已勾选 %1$s 等 %2$d 个应用</string>
+    <string name="status_scope_count">已勾选 %1$d 个应用 · %2$d 个运行中</string>
+    <string name="stat_scoped_title">作用域</string>
+    <string name="stat_features_title">伪装信息</string>
+    <string name="lsp_scoped_count_line">已勾选 %1$d 个应用</string>
+    <string name="disable_master_title">关闭全局伪装总开关？</string>
+    <string name="disable_master_message">关闭后，所有默认继承全局配置的应用将立即透传真实系统 API（SIM、地区、时区、定位与设备标识）。若未开启启动前熔断守卫，将直接暴露本机真实环境！</string>
+    <string name="disable_master_confirm">确认关闭</string>
+    <string name="live_monitoring_badge">实时监测</string>
+    <string name="hot_reload_action">热重载</string>
+    <string name="hot_reload_all_action">全部热重载</string>
+    <string name="hot_reload_ing_badge">重载中…</string>
+    <string name="stale_badge">待热重载</string>
+    <string name="launch_app_action">打开</string>
+    <string name="hot_reload_success_msg">热重载成功，无需重启目标应用</string>
+    <string name="hot_reload_summary_ok">已热重载 %1$d 个进程</string>
+    <string name="hot_reload_summary_partial">热重载完成：成功 %1$d，失败 %2$d</string>
+    <string name="hot_reload_fail">热重载失败</string>
+    <string name="hot_reload_fail_detail">热重载失败：%1$s</string>
+    <string name="launch_app_failed_msg">无法启动该应用</string>
+
+    <!-- IP Geo & Audit -->
+    <string name="exit_ip">出口 IP</string>
+    <string name="exit_ip_mask_toggle_desc">切换隐藏/显示完整 IP</string>
+    <string name="checking">检测中…</string>
+    <string name="check_failed_retry">检测失败 · 点击重试</string>
+    <string name="tap_to_check">点击检测</string>
+    <string name="refresh">刷新</string>
+    <string name="apply_matched_region">同步地区</string>
+    <string name="ip_audit_action">本机IP体检</string>
+    <string name="ip_risk_score_label">风险评分 %1$d</string>
+    <string name="ip_audit_title">本机 IP 与防封体检</string>
+    <string name="ip_audit_running">正在并行检测目标服务出口、IPv4/IPv6 双栈、IPPure/IPInfo 多库与系统 DNS…</string>
+    <string name="ip_audit_re_run">重新体检</string>
+    <string name="ip_audit_pass_banner">体检通过 · 出口与基础防封状态良好</string>
+    <string name="ip_audit_warn_banner">存在风控提醒 · 建议按下方详情优化</string>
+    <string name="ip_audit_fail_banner">检测到高危泄露 · 请修复后再打开目标应用</string>
+    <string name="ip_audit_level_pass">通过</string>
+    <string name="ip_audit_level_warn">提醒</string>
+    <string name="ip_audit_level_fail">高危</string>
+    <string name="ip_audit_external_section">在线专业体检（跳转浏览器）</string>
+    <string name="ip_audit_open_browser_fail">无法打开浏览器</string>
+    <string name="ip_datacenter_warn">当前为机房 / 数据中心 IP。服务端风控会单独识别机房段，设备伪装无法改变 IP 信誉，建议更换住宅出口。</string>
+    <string name="ip_proxy_warn">当前 IP 被标记为代理 / VPN 段，风控较为敏感，建议换用干净的住宅出口。</string>
+    <string name="ip_mismatch_warn">出口 IP 位于 %1$s，而当前设备伪装为 %2$s，地区不一致可能触发风控异常。</string>
+    <string name="disclaimer">模块仅改写本机目标进程内的设备侧信号，是否可用仍取决于出口 IP 信誉。修改 Build 机型后需重启目标应用生效。</string>
+
+    <!-- Regions -->
+    <string name="section_regions">伪装地区</string>
+    <string name="add_custom_region">自定义</string>
+    <string name="browse_all_regions">浏览全部地区</string>
+    <string name="long_press_to_edit">长按自定义</string>
+    <string name="region_picker_title">选择伪装地区</string>
+    <string name="region_search_hint">搜索地区、国家码、城市或运营商</string>
+    <string name="region_picker_hint">点击切换 · 星标置顶收藏 · 长按查看并自定义/恢复预设</string>
+    <string name="pinned_regions_section">已置顶收藏</string>
+    <string name="pinned_home_empty_title">暂无收藏的预设地区</string>
+    <string name="pinned_home_empty_summary">点击打开地区库，点亮星标即可把常用地区固定在主页</string>
+    <string name="all_safe_regions_section">按国家分类</string>
+    <string name="area_all">全部</string>
+    <string name="area_europe">欧洲</string>
+    <string name="area_americas">北美</string>
+    <string name="area_apac">亚太</string>
+    <string name="area_mea_latam">拉美/中东</string>
+    <string name="area_guarded">熔断地区</string>
+    <string name="claude_guarded_badge">熔断保护区</string>
+    <string name="pin_region_action">置顶收藏</string>
+    <string name="unpin_region_action">取消置顶</string>
+    <string name="modified_tag">已修改</string>
+    <string name="restore_preset_default">恢复预设默认</string>
+    <string name="restored_preset_msg">已恢复该预设默认值</string>
+    <string name="built_in_tag">内置</string>
+    <string name="custom_tag">自定义</string>
+    <string name="section_env_preview">目标应用将读到的环境</string>
+    <string name="env_country_carrier">国家 / 运营商</string>
+    <string name="env_mcc_mnc">MCC / MNC</string>
+    <string name="env_locale_tz">语言 / 时区</string>
+    <string name="env_location">定位坐标</string>
+    <string name="env_android_id" translatable="false">ANDROID_ID</string>
+    <string name="env_device_model">设备型号</string>
+    <string name="env_signals">信号状态</string>
+    <string name="env_guard">启动前熔断守卫</string>
+    <string name="env_nearby_wifi">附近 Wi-Fi 模拟</string>
+    <string name="tap_to_regenerate">点击换新</string>
+    <string name="tap_to_view_wifi">查看热点</string>
+    <string name="tap_to_pick_location">地图选点</string>
+    <string name="wifi_preview_title">已生成的附近 Wi-Fi 列表</string>
+    <string name="wifi_preview_summary">以下为目标应用读取 WifiManager.getScanResults() 时将看到的合成热点</string>
+    <string name="wifi_view_row_title">查看随机附近 Wi-Fi 内容</string>
+    <string name="wifi_regenerate_batch">换一批</string>
+    <string name="close">关闭</string>
+    <string name="wifi_regenerated_msg">已随机生成附近 Wi-Fi（主热点：%1$s）</string>
+    <string name="disabled_label">已关闭</string>
+    <string name="enabled_label">已开启</string>
+    <string name="drift_on_format">" (±%1$dm / %2$ds 漂移)"</string>
+
+    <!-- Region / Device / Seed Dialogs -->
+    <string name="dialog_region_add_title">新增自定义地区</string>
+    <string name="dialog_region_inspect_title">查看 / 自定义预设地区</string>
+    <string name="dialog_region_edit_title">编辑自定义地区</string>
+    <string name="dialog_region_modified_summary">当前预设已自定义，可继续修改或一键恢复内置默认值。</string>
+    <string name="dialog_region_builtin_summary">内置安全地区预设，可直接查看参数并自定义覆写。</string>
+    <string name="dialog_region_custom_summary">自定义地区预设，修改后立即同步。</string>
+    <string name="dialog_region_field_label">名称 (如 瑞士 · 苏黎世)</string>
+    <string name="dialog_region_field_iso">国家码 (2位)</string>
+    <string name="dialog_region_field_timezone">时区 (IANA)</string>
+    <string name="dialog_region_field_carrier">运营商</string>
+    <string name="dialog_region_field_city">城市名</string>
+    <string name="dialog_region_field_lat">纬度 Lat</string>
+    <string name="dialog_region_field_lon">经度 Lon</string>
+    <string name="dialog_device_field_name">展示名称</string>
+    <string name="dialog_device_saved_header">已保存的自定义机型：</string>
+    <string name="dialog_seed_summary">留空则按 国家_语言 自动派生；填写任意文本可固定生成新 ID。</string>
+    <string name="dialog_seed_field">种子字符串 (留空=自动)</string>
+    <string name="dialog_seed_generate_random">随机生成新 ID</string>
+
+    <!-- Targets tab -->
+    <string name="search_apps_hint">搜索应用…</string>
+    <string name="show_system_apps">显示系统应用</string>
+    <string name="section_scoped_apps">LSPosed 作用域与独立规则</string>
+    <string name="section_installed_apps">全部已安装应用</string>
+    <string name="scoped_badge">已启用</string>
+    <string name="running_badge">运行中</string>
+    <string name="override_badge">独立规则</string>
+    <string name="paused_badge">已暂停</string>
+    <string name="inherit_global_summary">继承全局配置</string>
+    <string name="add_to_scope">加入</string>
+    <string name="remove_from_scope">移出</string>
+    <string name="configure_rule">规则</string>
+    <string name="app_config_scope_title">加入 LSPosed 作用域</string>
+    <string name="app_config_scope_summary">开启后模块将对此应用生效（需 LSPosed 授权）</string>
+    <string name="app_config_enable_spoofing_title">为此应用启用伪装</string>
+    <string name="app_config_inherit_global_title">继承全局配置</string>
+    <string name="app_config_inherit_global_summary">关闭后可为此应用单独指定地区、机型与信号开关</string>
+    <string name="app_config_not_running_hint">应用未在运行</string>
+    <string name="app_config_reset_override">恢复继承全局配置</string>
+    <string name="app_config_apply_countries">应用国家码</string>
+    <string name="scope_requires_lsp">未连接到 LSPosed 服务，无法自动修改作用域</string>
+
+    <!-- Settings tab -->
+    <string name="section_master">核心开关</string>
+    <string name="master_switch_title">全局伪装总开关</string>
+    <string name="master_switch_summary">关闭后所有默认继承的应用将透传真实系统 API</string>
+    <string name="ip_link_title">IP 国家自动联动</string>
+    <string name="ip_link_summary">刷新出口 IP 后自动切换为对应国家预设并同步</string>
+
+    <!-- Pre-Launch Guard -->
+    <string name="section_pre_launch_guard">启动前防泄漏熔断</string>
+    <string name="guard_enabled_title">启动前防泄漏守卫</string>
+    <string name="guard_enabled_summary">检测到受限地区系统信息或出口 IP 时阻止打开、断网并弹出仅含退出的警报</string>
+    <string name="guard_system_title">拦截中国/受限系统信息泄漏</string>
+    <string name="guard_system_summary">当伪装关闭或部分信号未覆盖时，检测到 CN/HK/MO SIM、MCC 460、时区或语言立即熔断</string>
+    <string name="guard_strict_raw_title">严格检测底层真实系统信息</string>
+    <string name="guard_strict_raw_summary">即使已开启伪装，只要本机真实 SIM/时区/语言/ROM 区域命中拦截列表也直接阻止启动</string>
+    <string name="guard_exit_ip_title">启动前强制校验出口 IP</string>
+    <string name="guard_exit_ip_summary">校验完成前暂停目标应用联网；命中拦截地区或无法验证出口 IP 时自动断网熔断</string>
+    <string name="guard_risky_ip_title">同时拦截高风险 IP</string>
+    <string name="guard_risky_ip_summary">出口 IP 被识别为机房 / 数据中心或代理 / VPN 时阻止启动</string>
+    <string name="guard_mismatch_ip_title">拦截出口 IP 与伪装地区不一致</string>
+    <string name="guard_mismatch_ip_summary">出口 IP 所在国家与当前伪装国家码不一致时阻止启动</string>
+    <string name="guard_non_tun_proxy_title">拦截未开 TUN 的系统 HTTP 代理</string>
+    <string name="guard_non_tun_proxy_summary">仅配系统 HTTP 代理而未开 TUN 时阻止启动；已开 TUN 时会自动隐藏代理与虚拟网卡痕迹</string>
+    <string name="guard_countries_title">受限拦截国家码</string>
+    <string name="guard_countries_hint">输入 2 位 ISO 国家码（逗号分隔），系统自动匹配国家名称并显示</string>
+    <string name="guard_preset_cn3">中国三地</string>
+    <string name="guard_preset_strict">高风险全集</string>
+    <string name="guard_preset_us_jp">美/日/英</string>
+    <string name="guard_preset_clear">清空</string>
+    <string name="claude_guard_fixed_note">提示：预设重点目标应用启用熔断守卫时，始终强制包含中国大陆 (CN)、中国香港 (HK)、中国澳门 (MO)。</string>
+
+    <!-- Hook groups -->
+    <string name="section_hook_groups">Hook 信号分组</string>
+    <string name="hook_telephony_title">电信 / SIM / 基站</string>
+    <string name="hook_telephony_summary">TelephonyManager(含多卡重载)、SystemProperties gsm.*、SubscriptionInfo、置空基站信息</string>
+    <string name="hook_locale_title">语言 / 时区 / Configuration</string>
+    <string name="hook_locale_summary">Locale、LocaleList、TimeZone、ZoneId.systemDefault 及 Configuration.locale</string>
+    <string name="hook_location_title">GPS 与融合定位</string>
+    <string name="hook_location_summary">LocationManager、GMS FusedLocation、LocationResult 及隐藏 isMock/mock_location</string>
+    <string name="hook_drift_title">GPS 微小随机漂移</string>
+    <string name="hook_drift_summary">定时在选定坐标周围随机微调偏移，避免完全静止的假坐标</string>
+    <string name="hook_drift_interval_title">漂移周期（秒）</string>
+    <string name="hook_drift_radius_title">最大随机半径（米）</string>
+    <string name="hook_build_title">设备型号 (Build.*)</string>
+    <string name="hook_build_summary">进程启动时覆写 BRAND / MANUFACTURER / MODEL / DEVICE / PRODUCT</string>
+    <string name="hook_android_id_title">伪装 ANDROID_ID</string>
+    <string name="hook_android_id_summary">拦截 Settings.Secure.android_id 并返回确定性 16 位十六进制 ID</string>
+    <string name="hook_wifi_title">Wi-Fi 信息净化</string>
+    <string name="hook_wifi_summary">隐藏真实 SSID/BSSID/MAC 与真实扫描结果；关闭后随机生成附近 Wi-Fi 也会停用</string>
+    <string name="hook_fake_wifi_title">随机生成附近 Wi-Fi 信息</string>
+    <string name="hook_fake_wifi_summary">在开启 Wi-Fi 信息净化的前提下，按伪装城市合成逼真的附近热点列表替代空列表</string>
+    <string name="nearby_wifi_count_title">附近 Wi-Fi 生成数量</string>
+    <string name="hook_unmetered_title">非计费网络与代理/VPN 隐身</string>
+    <string name="hook_unmetered_summary">伪装非计费连接，并在 TUN/无代理模式下隐藏 VPN 传输标记、tun0 网卡与 getDefaultProxy 代理痕迹</string>
+
+    <!-- Device identity -->
+    <string name="section_identity">设备指纹与标识</string>
+    <string name="device_model_title">全局目标机型</string>
+    <string name="device_auto_match">随地区自动匹配</string>
+    <string name="device_preview_title">当前机型参数实时预览</string>
+    <string name="custom_device_add">新增自定义机型</string>
+    <string name="android_id_seed_title">自定义 ANDROID_ID 种子</string>
+    <string name="android_id_seed_auto">默认按 国家_语言 自动派生</string>
+
+    <!-- Appearance -->
+    <string name="section_appearance">外观与界面</string>
+    <string name="ui_engine_title">UI 引擎</string>
+    <string name="liquid_glass_title">液态玻璃</string>
+    <string name="liquid_glass_summary">为悬浮底栏、顶栏控件与弹出菜单启用液态边缘折射与高光</string>
+    <string name="glass_blur_title">高斯模糊</string>
+    <string name="glass_blur_summary">为顶栏渐进遮罩、悬浮栏与弹窗启用实时背景高斯模糊</string>
+    <string name="theme_mode_title">主题模式</string>
+    <string name="theme_settings_title">主题设置</string>
+    <string name="theme_settings_summary">界面语言、UI 引擎、液态玻璃、调色板与返回动效</string>
+    <string name="show_nav_badge_title">显示导航栏角标</string>
+    <string name="show_nav_badge_summary">在底部「作用域」图标右上角显示已勾选应用数量</string>
+    <string name="palette_style_title">调色板样式</string>
+    <string name="color_spec_title">颜色规格</string>
+    <string name="color_spec_summary">Spec 2025 拥有更柔和丰富的现代化层级色彩</string>
+    <string name="predictive_back_title">预测性返回动画</string>
+    <string name="predictive_back_summary">自定义二级界面侧滑返回的过渡动画风格</string>
+    <string name="pb_none">关闭实时缩放</string>
+    <string name="pb_aosp">AOSP 原生</string>
+    <string name="pb_miuix">Miuix 默认</string>
+    <string name="pb_scale">缩放 (Scale)</string>
+    <string name="pb_classic">经典 (Classic)</string>
+    <string name="settings_rules_summary">启动前断网熔断、中国三地/受限国家列表与代理守卫</string>
+    <string name="settings_hooks_summary">电信、语言时区、GPS 漂移、Wi-Fi 净化与非计费伪装</string>
+    <string name="settings_identity_summary">设备型号 (Build.*)、全局机型与 ANDROID_ID 种子</string>
+    <string name="section_other">其他</string>
+
+    <!-- About & Updates -->
+    <string name="about_short_title">关于</string>
+    <string name="about_title">关于 Opusetta</string>
+    <string name="about_header_section">关于</string>
+    <string name="about_source_title">查看源代码</string>
+    <string name="about_source_summary">在 GitHub 上查看源代码</string>
+    <string name="about_translate_title">贡献翻译</string>
+    <string name="about_translate_summary">在 Weblate 上帮助将 Opusetta 翻译为更多语言</string>
+    <string name="about_licenses_title">开放源代码许可</string>
+    <string name="about_licenses_summary">查看本应用所使用的第三方开源库及其许可证信息</string>
+    <string name="about_releases_title">检测与获取更新</string>
+    <string name="about_releases_summary">检查 GitHub 最新版本并查看发布渠道</string>
+    <string name="auto_check_updates_title">自动检查更新</string>
+    <string name="auto_check_updates_summary">启动时自动检查 GitHub 新版本并提示更新</string>
+    <string name="usage_diagnostics_title">使用情况与诊断</string>
+    <string name="usage_diagnostics_summary">自动发送系统环境与 Hook 兼容性统计</string>
+    <string name="update_checking">正在检查 GitHub 最新版本…</string>
+    <string name="update_up_to_date">已是最新版本（%1$s）</string>
+    <string name="update_available_summary">发现新版本 %1$s</string>
+    <string name="update_failed">检查更新失败：%1$s</string>
+    <string name="update_recheck">重新检查</string>
+    <string name="update_download_short">下载</string>
+    <string name="update_download_action">下载更新</string>
+    <string name="update_download_apk">下载并安装更新</string>
+    <string name="update_install_apk">调起系统安装器</string>
+    <string name="update_mirrors_title">下载源优选</string>
+    <string name="update_mirror_auto">自动优选</string>
+    <string name="update_mirror_github">GitHub 直连</string>
+    <string name="update_mirror_retest">测速</string>
+    <string name="update_mirror_testing">测速中…</string>
+    <string name="update_mirror_failed">超时</string>
+    <string name="update_downloading">正在下载更新包…</string>
+    <string name="update_verifying_sha">正在校验 SHA-256…</string>
+    <string name="update_ready_install">更新包已就绪，请确认安装</string>
+    <string name="update_ready_install_verified">SHA-256 校验通过，更新包已就绪</string>
+    <string name="update_sha_mismatch">安装包 SHA-256 校验失败，请切换下载源重试</string>
+    <string name="update_grant_install_perm">请先允许“安装未知应用”权限，完成后再次点击安装</string>
+    <string name="update_open_installer_fail">无法调起系统包管理器安装更新</string>
+    <string name="update_force_title">发现强制更新</string>
+    <string name="update_force_banner">当前版本已停用或包含必须升级的更新，请下载并安装最新版本后继续使用。</string>
+    <string name="update_exit_app">退出应用</string>
+
+    <!-- Debug & Logs -->
+    <string name="section_debug">调试</string>
+    <string name="save_logs_title">保存日志文件</string>
+    <string name="save_logs_summary">将模块运行日志写入应用私有目录以便排查问题</string>
+    <string name="export_logs_title">导出日志</string>
+    <string name="export_logs_summary">导出已记录的诊断日志文件</string>
+    <string name="exported_logs_msg">日志已导出</string>
+    <string name="visit_homepage">访问主页</string>
+    <string name="license_label">"许可证："</string>
+
+    <!-- Theme & Language -->
+    <string name="theme_system">跟随系统</string>
+    <string name="theme_light">浅色</string>
+    <string name="theme_dark">深色</string>
+    <string name="monet_title">莫奈动态取色</string>
+    <string name="monet_summary">基于壁纸或所选种子色实时生成完整 HCT 色板</string>
+    <string name="seed_color_title">主题种子色</string>
+    <string name="language_title">界面语言</string>
+    <string name="language_follow_system">跟随系统</string>
+    <string name="hide_launcher_title">隐藏桌面图标</string>
+    <string name="hide_launcher_summary">隐藏后仍可在 LSPosed 管理器中点击本模块打开设置页</string>
+    <string name="hide_launcher_enabled_msg">已隐藏桌面图标（可在 LSPosed 中打开本模块）</string>
+    <string name="hide_launcher_disabled_msg">已恢复桌面图标显示</string>
+
+    <!-- Location Map Picker -->
+    <string name="map_provider_amap">高德地图</string>
+    <string name="map_provider_baidu">百度地图</string>
+    <string name="map_provider_google">谷歌地图</string>
+    <string name="map_provider_osm" translatable="false">OpenStreetMap</string>
+    <string name="map_switch_provider">切换地图图源</string>
+    <string name="map_auto_prefer_title">API 优选（自动选最快）</string>
+    <string name="map_auto_prefer_badge">自动</string>
+    <string name="map_ping_testing">测速中</string>
+    <string name="map_ping_timeout">超时</string>
+    <string name="map_auto_prefer_selected_msg">已优选最快图源：%1$s (%2$dms)</string>
+    <string name="map_auto_prefer_failed_msg">所有地图图源测速均超时，请检查网络连接</string>
+    <string name="search_action">搜索</string>
+    <string name="more_options">更多选项</string>
+    <string name="auto_scope_claude_msg">已自动向 LSPosed 申请勾选推荐目标应用作用域</string>
+    <string name="map_search_hint">搜索城市或地点</string>
+    <string name="map_apply_action">应用选点到当前地区</string>
+    <string name="map_manual_short_action">手动坐标</string>
+    <string name="map_manual_input_action">手动输入坐标</string>
+    <string name="map_manual_input_summary">输入「纬度, 经度」并选择输入坐标系，将自动转换为 WGS-84 定位</string>
+    <string name="map_manual_input_field_hint">纬度, 经度（如 39.9042, 116.4074）</string>
+    <string name="map_manual_input_field_short">纬度, 经度</string>
+    <string name="map_coords_readout">WGS-84（GPS 实际注入） · GCJ: %1$s · BD: %2$s</string>
+    <string name="map_jump_active_action">回到当前预设</string>
+    <string name="map_applied_msg">已应用定位坐标：%1$.5f, %2$.5f</string>
+    <string name="map_search_not_found">未找到匹配地点，请换个关键词或直接拖动地图选点</string>
+    <string name="map_no_api_note">高德 / 百度 / 谷歌 / OpenStreetMap 四源免 API Key 瓦片，自动完成 WGS-84 / GCJ-02 / BD-09 坐标纠偏</string>
+
+    <!-- Backup & Actions -->
+    <string name="section_backup">配置管理</string>
+    <string name="export_json_title">导出 JSON 配置</string>
+    <string name="export_json_summary">备份全部预设、自定义地区、机型与按应用规则</string>
+    <string name="import_json_title">导入 JSON 配置</string>
+    <string name="import_json_summary">从 JSON 文件恢复配置并立即同步到 LSPosed</string>
+    <string name="reset_config_title">重置为默认配置</string>
+    <string name="reset_config_summary">清除自定义地区、机型与按应用覆写（保留外观设置）</string>
+    <string name="save">保存</string>
+    <string name="cancel">取消</string>
+    <string name="delete">删除</string>
+    <string name="edit">编辑</string>
+    <string name="confirm">确认</string>
+    <string name="synced_msg">配置已保存并同步</string>
+    <string name="exported_msg">配置已导出</string>
+    <string name="export_failed_msg">导出失败</string>
+    <string name="imported_msg">配置已导入并同步</string>
+    <string name="import_failed_msg">导入失败：JSON 格式无效</string>
+    <string name="reset_done_msg">已恢复默认配置</string>
+    <string name="scope_approved_msg">作用域已更新，请重启目标应用生效</string>
+
+    <!-- Accent Seed Names -->
+    <string name="seed_wallpaper">系统壁纸取色</string>
+    <string name="seed_terracotta">陶土橙</string>
+    <string name="seed_ocean">海蓝</string>
+    <string name="seed_forest">森绿</string>
+    <string name="seed_violet">紫韵</string>
+    <string name="seed_amber">琥珀金</string>
+    <string name="seed_rose">玫瑰粉</string>
 </resources>

@@ -603,14 +603,14 @@ fun AppConfigPage(
                     )
                     DualSwitchRow(
                         engine = engine,
-                        title = s.t("为此应用启用伪装", "Enable spoofing for this app"),
+                        title = s.appConfigEnableSpoofingTitle,
                         checked = enabled,
                         onCheckedChange = { persist(nextEnabled = it) },
                     )
                     DualSwitchRow(
                         engine = engine,
-                        title = s.t("继承全局配置", "Inherit global profile"),
-                        summary = s.t("关闭后可为此应用单独指定地区、机型与信号开关", "Turn off to customize region, device, and signals per app"),
+                        title = s.appConfigInheritGlobalTitle,
+                        summary = s.appConfigInheritGlobalSummary,
                         checked = inheritGlobal,
                         enabled = enabled,
                         onCheckedChange = { persist(nextInherit = it) },

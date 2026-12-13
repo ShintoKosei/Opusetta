@@ -79,6 +79,7 @@ object ConfigCodec {
             put("preferredUpdateMirrorId", config.preferredUpdateMirrorId)
             put("themeMode", config.themeMode.name)
             put("language", config.language.name)
+            put("languageTag", config.languageTag)
         }
         return if (pretty) root.toString(2) else root.toString()
     }
@@ -171,6 +172,7 @@ object ConfigCodec {
                     .getOrDefault(ThemeMode.SYSTEM),
                 language = runCatching { UiLanguage.valueOf(root.optString("language", "ZH")) }
                     .getOrDefault(UiLanguage.ZH),
+                languageTag = root.optString("languageTag", "").trim(),
             )
         }.getOrNull()
     }

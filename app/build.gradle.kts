@@ -1,4 +1,67 @@
+import org.gradle.api.DefaultTask
+import org.gradle.api.file.DirectoryProperty
+import org.gradle.api.file.RegularFileProperty
+import org.gradle.api.tasks.InputFile
+import org.gradle.api.tasks.OutputDirectory
+import org.gradle.api.tasks.PathSensitive
+import org.gradle.api.tasks.PathSensitivity
+import org.gradle.api.tasks.TaskAction
 import java.util.Properties
+
+abstract class GenerateZhStringsMirrorTask : DefaultTask() {
+    @get:InputFile
+    @get:PathSensitive(PathSensitivity.RELATIVE)
+    abstract val sourceStringsXml: RegularFileProperty
+
+    @get:OutputDirectory
+    abstract val outputResDir: DirectoryProperty
+
+    @TaskAction
+    fun generate() {
+        val src = sourceStringsXml.get().asFile
+        val dst = outputResDir.get().file("values-zh/strings.xml").asFile
+        dst.parentFile.mkdirs()
+        // Mirror canonical Simplified Chinese values/strings.xml into values-zh/strings.xml at build time
+        // so devices with [zh-CN, en-US] system locales match values-zh instead of falling back to values-en.
+        val filtered = src.readText(Charsets.UTF_8)
+            .lineSequence()
+            .filterNot { it.contains("translatable=\"false\"") }
+            .joinToString("\n") + "\n"
+        dst.writeText(filtered, Charsets.UTF_8)
+    }
+}
+
+val nonLocaleResQualifiers = setOf(
+    "night", "notnight", "land", "port", "ldrtl", "ldltr",
+    "ldpi", "mdpi", "hdpi", "xhdpi", "xxhdpi", "xxxhdpi", "nodpi", "tvdpi", "anydpi",
+    "car", "desk", "television", "appliance", "watch", "vrheadset",
+    "small", "normal", "large", "xlarge", "long", "notlong", "round", "notround",
+)
+
+fun discoverPackagedLocaleTags(resDir: File): List<String> {
+    val tags = linkedSetOf("zh-Hans")
+    resDir.listFiles()
+        ?.filter { it.isDirectory && it.name.startsWith("values-") && File(it, "strings.xml").isFile }
+        ?.sortedBy { it.name }
+        ?.forEach { dir ->
+            val qual = dir.name.removePrefix("values-")
+            if (qual == "zh" || qual in nonLocaleResQualifiers || Regex("^(v|w|h|sw)\\d+.*$").matches(qual)) {
+                return@forEach
+            }
+            val bcp47 = when {
+                qual.startsWith("b+") -> qual.removePrefix("b+").replace('+', '-')
+                Regex("^[a-z]{2,3}-r[A-Z]{2}$").matches(qual) -> qual.replace("-r", "-")
+                Regex("^[a-z]{2,3}$").matches(qual) -> qual
+                else -> return@forEach
+            }
+            if (!bcp47.equals("zh", ignoreCase = true) && !bcp47.equals("zh-Hans", ignoreCase = true)) {
+                tags += bcp47
+            }
+        }
+    return tags.toList()
+}
+
+val packagedLocaleTags = discoverPackagedLocaleTags(file("src/main/res"))
 
 plugins {
     alias(libs.plugins.android.application)
@@ -50,6 +113,7 @@ android {
         versionCode = 38
         versionName = "2.1.0"
         buildConfigField("boolean", "HAS_PRIVATE_CORE", usePrivateCore.toString())
+        buildConfigField("String", "SUPPORTED_LOCALES", "\"${packagedLocaleTags.joinToString(",")}\"")
         if (usePrivateNative) {
             ndk {
                 abiFilters += listOf("arm64-v8a")
@@ -181,6 +245,19 @@ android {
 
     testOptions {
         unitTests.isReturnDefaultValues = true
+    }
+}
+
+androidComponents {
+    onVariants { variant ->
+        val cap = variant.name.replaceFirstChar { it.uppercaseChar() }
+        val mirrorTask = tasks.register<GenerateZhStringsMirrorTask>("generate${cap}ZhStringsMirror") {
+            sourceStringsXml.set(layout.projectDirectory.file("src/main/res/values/strings.xml"))
+        }
+        variant.sources.res?.addGeneratedSourceDirectory(
+            mirrorTask,
+            GenerateZhStringsMirrorTask::outputResDir,
+        )
     }
 }
 

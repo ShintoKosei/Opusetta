@@ -119,6 +119,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.layout
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.text.font.FontFamily
@@ -199,7 +200,10 @@ fun MainShell(
     onExportLogsClick: () -> Unit,
     onExitApp: () -> Unit = {},
 ) {
-    val s = remember(config.language) { Strings.of(config.language) }
+    val context = LocalContext.current
+    val s = remember(context, config.language, config.languageTag) {
+        Strings.of(context, config)
+    }
     val backStack = remember { mutableStateListOf<NavKey>(AppRoute.Home) }
     val pushRoute: (AppRoute) -> Unit = { r -> if (backStack.lastOrNull() != r) backStack.add(r) }
     val popRoute: () -> Unit = { if (backStack.size > 1) backStack.removeAt(backStack.lastIndex) }

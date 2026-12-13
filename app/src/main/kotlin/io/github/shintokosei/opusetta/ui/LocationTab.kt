@@ -685,7 +685,7 @@ fun LocationTab(
 
             DualMetricTile(
                 engine = engine,
-                label = s.t("WGS-84（GPS 实际注入） · GCJ: $gcjStr · BD: $bdStr", "WGS-84 (GPS) · GCJ: $gcjStr"),
+                label = s.mapCoordsReadout(gcjStr, bdStr),
                 value = if (pickedCity.isNotBlank()) "$pickedCity · $wgsStr" else wgsStr,
                 highlight = true,
                 modifier = Modifier.fillMaxWidth(),
@@ -830,7 +830,7 @@ private fun ManualCoordDialog(
         engine = engine,
         show = show,
         title = s.mapManualInputAction,
-        summary = s.t("输入「纬度, 经度」并选择输入坐标系，将自动转换为 WGS-84 定位", "Enter 'lat, lon' and source CRS; auto-converts to WGS-84"),
+        summary = s.mapManualInputSummary,
         onDismiss = onDismiss,
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -861,7 +861,7 @@ private fun ManualCoordDialog(
                 }
                 GlassTextField(
                     state = st,
-                    label = s.t("纬度, 经度（如 39.9042, 116.4074）", "Lat, Lon (e.g. 37.3382, -121.8863)"),
+                    label = s.mapManualInputFieldHint,
                     useLabelAsPlaceholder = false,
                     lineLimits = TextFieldLineLimits.SingleLine,
                     modifier = Modifier.fillMaxWidth(),
@@ -870,7 +870,7 @@ private fun ManualCoordDialog(
                 OutlinedTextField(
                     value = rawText,
                     onValueChange = { rawText = it },
-                    label = { M3Text(s.t("纬度, 经度", "Lat, Lon")) },
+                    label = { M3Text(s.mapManualInputFieldShort) },
                     singleLine = true,
                     shape = RoundedCornerShape(14.dp),
                     modifier = Modifier.fillMaxWidth(),
