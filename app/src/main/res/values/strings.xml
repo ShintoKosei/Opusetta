@@ -374,4 +374,14 @@
     <string name="seed_violet">紫韵</string>
     <string name="seed_amber">琥珀金</string>
     <string name="seed_rose">玫瑰粉</string>
+    <string name="gms_not_recommended_badge">不推荐</string>
+    <string name="gms_risk_warning_banner">检测到已勾选 Google Play 服务（GMS）。向 GMS 进程注入模块易触发 DroidGuard 异常并影响 Play Integrity 真机认证；Opusetta 在目标应用沙盒内即可完整接管定位与身份，建议在框架管理器中取消勾选 GMS。</string>
+    <string name="companion_routing_section">伴随域名路由规则</string>
+    <string name="companion_routing_desc">在规则分流环境下，建议将目标主域名与伴随分析、风控及支付 SDK 域名路由至同一出口，避免漏入直连造成双 IP 不一致或屏蔽导致伴随信号缺失。</string>
+    <string name="companion_routing_copy">复制规则</string>
+    <string name="companion_routing_copy_and_open">复制并打开 %1$s</string>
+    <string name="companion_routing_copied_generic">已复制规则片段，请粘贴到客户端覆写或路由规则中</string>
+    <string name="companion_routing_copied_v2ray">已复制，可在路由设置 → 从剪贴板导入分流规则</string>
+    <string name="companion_routing_preview_toggle">展开规则预览</string>
+    <string name="companion_routing_preview_hide">收起规则预览</string>
 </resources>

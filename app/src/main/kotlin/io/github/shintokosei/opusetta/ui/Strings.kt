@@ -443,6 +443,18 @@ class Strings private constructor(
         str(R.string.seed_rose),
     )
 
+    // GMS Risk Guard & Companion Domain Routing
+    val gmsNotRecommendedBadge get() = str(R.string.gms_not_recommended_badge)
+    val gmsRiskWarningBanner get() = str(R.string.gms_risk_warning_banner)
+    val companionRoutingSection get() = str(R.string.companion_routing_section)
+    val companionRoutingDesc get() = str(R.string.companion_routing_desc)
+    val companionRoutingCopy get() = str(R.string.companion_routing_copy)
+    fun companionRoutingCopyAndOpen(client: String): String = str(R.string.companion_routing_copy_and_open, client)
+    val companionRoutingCopiedGeneric get() = str(R.string.companion_routing_copied_generic)
+    val companionRoutingCopiedV2ray get() = str(R.string.companion_routing_copied_v2ray)
+    val companionRoutingPreviewToggle get() = str(R.string.companion_routing_preview_toggle)
+    val companionRoutingPreviewHide get() = str(R.string.companion_routing_preview_hide)
+
     companion object {
         fun of(context: Context, config: ModuleConfig): Strings =
             of(context, config.languageTag, config.language)

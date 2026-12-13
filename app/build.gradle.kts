@@ -119,7 +119,7 @@ val hasReleaseSigning = !releaseStorePath.isNullOrBlank() &&
     !releaseKeyPassword.isNullOrBlank() &&
     file(releaseStorePath).isFile
 
-// Private adversarial hook overlay (optional, gitignored separate private repo)
+// Private runtime core overlay (optional, gitignored separate private repo)
 val privateCoreDir = rootProject.file("core-private")
 val forcePublicCore = project.hasProperty("forcePublicCore")
 val usePrivateCore = !forcePublicCore && privateCoreDir.resolve("src/main/kotlin").isDirectory
@@ -168,8 +168,8 @@ android {
         applicationId = "io.github.shintokosei.opusetta"
         minSdk = 27
         targetSdk = 36
-        versionCode = 39
-        versionName = "2.2.0"
+        versionCode = 40
+        versionName = "2.2.3"
         buildConfigField("boolean", "HAS_PRIVATE_CORE", usePrivateCore.toString())
         buildConfigField("String", "SUPPORTED_LOCALES", "\"${packagedLocaleTags.joinToString(",")}\"")
         if (usePrivateNative) {

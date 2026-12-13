@@ -134,10 +134,24 @@ fun TargetsTab(
             )
     }
 
+    val gmsRiskActive = "com.google.android.gms" in hookState.scope ||
+        config.appOverrides["com.google.android.gms"]?.enabled == true
+
     LazyColumn(
         modifier = modifier.fillMaxSize(),
         contentPadding = contentPadding,
     ) {
+        if (gmsRiskActive) {
+            item(key = "gms_scope_warn") {
+                Spacer(Modifier.height(6.dp))
+                DualBannerNote(
+                    engine = engine,
+                    text = s.gmsRiskWarningBanner,
+                    accentColor = statusColors.warn,
+                    containerColor = statusColors.warnContainer,
+                )
+            }
+        }
         item(key = "search_bar") {
             Spacer(Modifier.height(6.dp))
             if (engine == UiEngine.MIUIX) {
@@ -372,6 +386,16 @@ private fun ScopeAppListRowCard(
                 }
             }
 
+            if (app.packageName == "com.google.android.gms") {
+                val warnColors = LocalStatusColors.current
+                DualBadge(
+                    engine = engine,
+                    text = LocalContext.current.getString(io.github.shintokosei.opusetta.R.string.gms_not_recommended_badge),
+                    containerColor = warnColors.warnContainer,
+                    contentColor = warnColors.warn,
+                )
+            }
+
             if (badge != null) {
                 DualBadge(
                     engine = engine,
@@ -515,6 +539,17 @@ fun AppConfigPage(
         onBack = onBack,
     ) { cp, listModifier ->
         LazyColumn(modifier = listModifier, contentPadding = cp) {
+            if (packageName == "com.google.android.gms" && (inScope || enabled)) {
+                item(key = "gms_detail_warn") {
+                    DualBannerNote(
+                        engine = engine,
+                        text = s.gmsRiskWarningBanner,
+                        accentColor = statusColors.warn,
+                        containerColor = statusColors.warnContainer,
+                    )
+                    Spacer(Modifier.height(10.dp))
+                }
+            }
             // 1. App Header + Hot Reload / Launch Actions
             item(key = "app_header_card") {
                 DualGroupCard(

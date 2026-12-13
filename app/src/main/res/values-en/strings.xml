@@ -371,4 +371,14 @@
     <string name="seed_violet">Royal Violet</string>
     <string name="seed_amber">Amber Gold</string>
     <string name="seed_rose">Rose Pink</string>
+    <string name="gms_not_recommended_badge">Not Recommended</string>
+    <string name="gms_risk_warning_banner">Google Play Services (GMS) is currently scoped. Injecting into GMS may trigger DroidGuard anomalies and degrade Play Integrity checks. Opusetta handles location and identity directly inside target app sandboxes—unchecking GMS in your framework manager is recommended.</string>
+    <string name="companion_routing_section">Companion Domain Routing</string>
+    <string name="companion_routing_desc">Under rule-based routing, route both primary domains and companion telemetry/risk/payment SDK domains through the same outbound to prevent split-IP mismatches or missing companion signals.</string>
+    <string name="companion_routing_copy">Copy Rules</string>
+    <string name="companion_routing_copy_and_open">Copy &amp; Open %1$s</string>
+    <string name="companion_routing_copied_generic">Rules copied. Paste into your client override or routing rules.</string>
+    <string name="companion_routing_copied_v2ray">Copied. Open Routing Settings → Import rules from clipboard.</string>
+    <string name="companion_routing_preview_toggle">Show Rule Preview</string>
+    <string name="companion_routing_preview_hide">Hide Rule Preview</string>
 </resources>

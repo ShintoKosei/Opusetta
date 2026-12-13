@@ -24,8 +24,23 @@
 
 package io.github.shintokosei.opusetta.ui
 
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
+import android.widget.Toast
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontFamily
+import io.github.shintokosei.opusetta.data.CompanionRoutingRules
+import io.github.shintokosei.opusetta.data.RoutingFormat
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -153,6 +168,15 @@ fun IpAuditSheet(
                     isEn = s.isEn,
                     onOpen = { controller.openUrl(link.url) },
                 )
+            }
+
+            if (CompanionRoutingRules.DOMAINS.isNotEmpty()) {
+                item(key = "companion_routing_hdr") {
+                    DualSectionTitle(engine = engine, text = s.companionRoutingSection)
+                }
+                item(key = "companion_routing_card") {
+                    CompanionRoutingCard(engine = engine, s = s)
+                }
             }
         }
     }
@@ -372,6 +396,212 @@ private fun ExternalCheckerCard(
                     modifier = Modifier.size(18.dp),
                 )
             }
+        }
+    }
+}
+
+@Composable
+private fun CompanionRoutingCard(
+    engine: UiEngine,
+    s: Strings,
+) {
+    val context = LocalContext.current
+    var selectedFormat by remember { mutableStateOf(RoutingFormat.CLASH_MIHOMO) }
+    var previewExpanded by remember { mutableStateOf(false) }
+
+    val detectedClient = remember(selectedFormat, context) {
+        CompanionRoutingRules.detectClient(context, selectedFormat)
+    }
+    val preferNekoBox = selectedFormat == RoutingFormat.V2RAYNG_NEKOBOX &&
+        detectedClient?.packageName == "moe.nb4a"
+    val snippet = remember(selectedFormat, preferNekoBox) {
+        CompanionRoutingRules.generate(selectedFormat, preferNekoBox = preferNekoBox)
+    }
+
+    fun copyToClipboard(showToast: Boolean = true) {
+        val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+        cm?.setPrimaryClip(ClipData.newPlainText("opusetta_routing", snippet))
+        if (showToast) {
+            val msg = if (selectedFormat == RoutingFormat.V2RAYNG_NEKOBOX && !preferNekoBox) {
+                s.companionRoutingCopiedV2ray
+            } else {
+                s.companionRoutingCopiedGeneric
+            }
+            Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    val formatItems = listOf(
+        RoutingFormat.CLASH_MIHOMO to "Clash / Mihomo",
+        RoutingFormat.SING_BOX to "Sing-box",
+        RoutingFormat.V2RAYNG_NEKOBOX to "v2rayNG / NekoBox",
+    )
+
+    val cardContent: @Composable () -> Unit = {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(14.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            DualBodyText(engine = engine, text = s.companionRoutingDesc, secondary = true)
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                formatItems.forEach { (fmt, label) ->
+                    val active = fmt == selectedFormat
+                    val bg = when {
+                        active && engine == UiEngine.MIUIX -> MiuixTheme.colorScheme.primary
+                        active -> MaterialTheme.colorScheme.primary
+                        engine == UiEngine.MIUIX -> MiuixTheme.colorScheme.secondaryContainer
+                        else -> MaterialTheme.colorScheme.surfaceContainerHighest
+                    }
+                    val fg = when {
+                        active && engine == UiEngine.MIUIX -> MiuixTheme.colorScheme.onPrimary
+                        active -> MaterialTheme.colorScheme.onPrimary
+                        engine == UiEngine.MIUIX -> MiuixTheme.colorScheme.onSecondaryContainer
+                        else -> MaterialTheme.colorScheme.onSurfaceVariant
+                    }
+                    Box(
+                        modifier = Modifier
+                            .weight(1f)
+                            .clip(RoundedCornerShape(10.dp))
+                            .background(bg)
+                            .clickable { selectedFormat = fmt }
+                            .padding(vertical = 8.dp, horizontal = 4.dp),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        if (engine == UiEngine.MIUIX) {
+                            Text(
+                                text = label,
+                                style = MiuixTheme.textStyles.footnote1,
+                                fontWeight = if (active) FontWeight.SemiBold else FontWeight.Normal,
+                                color = fg,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        } else {
+                            M3Text(
+                                text = label,
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = if (active) FontWeight.SemiBold else FontWeight.Normal,
+                                color = fg,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                    }
+                }
+            }
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                DualActionButton(
+                    engine = engine,
+                    text = s.companionRoutingCopy,
+                    primary = detectedClient == null,
+                    modifier = Modifier.weight(1f),
+                    onClick = { copyToClipboard(showToast = true) },
+                )
+                if (detectedClient != null) {
+                    DualActionButton(
+                        engine = engine,
+                        text = s.companionRoutingCopyAndOpen(detectedClient.displayName),
+                        primary = true,
+                        modifier = Modifier.weight(1.3f),
+                        onClick = {
+                            copyToClipboard(showToast = true)
+                            CompanionRoutingRules.launchClient(context, detectedClient.packageName)
+                        },
+                    )
+                }
+            }
+
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(10.dp))
+                    .clickable { previewExpanded = !previewExpanded }
+                    .padding(vertical = 4.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                val toggleText = if (previewExpanded) s.companionRoutingPreviewHide else s.companionRoutingPreviewToggle
+                if (engine == UiEngine.MIUIX) {
+                    Text(
+                        text = toggleText,
+                        style = MiuixTheme.textStyles.footnote1,
+                        color = MiuixTheme.colorScheme.primary,
+                    )
+                } else {
+                    M3Text(
+                        text = toggleText,
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.primary,
+                    )
+                }
+            }
+
+            AnimatedVisibility(visible = previewExpanded) {
+                val codeBg = if (engine == UiEngine.MIUIX) {
+                    MiuixTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f)
+                } else {
+                    MaterialTheme.colorScheme.surfaceContainerHighest
+                }
+                val codeFg = if (engine == UiEngine.MIUIX) {
+                    MiuixTheme.colorScheme.onSurface
+                } else {
+                    MaterialTheme.colorScheme.onSurface
+                }
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(max = 200.dp)
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(codeBg)
+                        .verticalScroll(rememberScrollState())
+                        .padding(10.dp),
+                ) {
+                    if (engine == UiEngine.MIUIX) {
+                        Text(
+                            text = snippet,
+                            style = MiuixTheme.textStyles.footnote1.copy(fontFamily = FontFamily.Monospace),
+                            color = codeFg,
+                        )
+                    } else {
+                        M3Text(
+                            text = snippet,
+                            style = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace),
+                            color = codeFg,
+                        )
+                    }
+                }
+            }
+        }
+    }
+
+    if (engine == UiEngine.MIUIX) {
+        GlassCard(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 12.dp, vertical = 4.dp),
+            cornerRadius = 16.dp,
+        ) {
+            cardContent()
+        }
+    } else {
+        M3Surface(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 4.dp),
+            shape = RoundedCornerShape(16.dp),
+            color = MaterialTheme.colorScheme.surfaceContainerHigh,
+        ) {
+            cardContent()
         }
     }
 }
