@@ -12,7 +12,7 @@ A modern Android device-environment spoofing and guard module built on `libxpose
 
 ![Android](https://img.shields.io/badge/Android-io.github.shintokosei.opusetta-DB7656?logo=android&logoColor=white)
 ![LSPosed](https://img.shields.io/badge/libxposed-API%20102-3482FF)
-[![Weblate](https://img.shields.io/badge/Weblate-Translate-2ECCAA?logo=weblate&logoColor=white)](https://l10n.8526.nl/engage/opusetta/)
+[![Translation status](https://l10n.8526.nl/widget/opusetta/svg-badge.svg)](https://l10n.8526.nl/engage/opusetta/)
 ![License](https://img.shields.io/badge/License-GPL--3.0-blue)
 
 <br clear="right" />
@@ -77,7 +77,7 @@ git clone https://github.com/ShintoKosei/Opusetta.git
 ## Privacy, Security & Disclaimer
 
 - **Local-Only Device-Side Scope**: Opusetta only modifies device-side APIs inside your selected hooked target processes. It operates with no proprietary backend servers and collects zero telemetry.
-- **Explicit Network Requests Only**: The manager UI only performs read-only network requests when you explicitly trigger Exit IP / Local IP Audit checks or browse map tiles on the Location tab. Service availability still depends on your exit IP reputation.
+- **Explicit Network Requests Only**: The manager UI only performs read-only network requests when you explicitly trigger Exit IP / Local IP Audit checks, check for updates, or browse map tiles on the Location tab. All UI translations are statically bundled into the APK at build time—language switching is 100% offline and never fetches strings over the network (Weblate is only opened in your external browser if you manually tap "Help Translate"). Service availability still depends on your exit IP reputation.
 - **Configuration & Supply-Chain Integrity**: Config import/export uses Android's local Storage Access Framework (SAF). Official release APKs are signed in a private build pipeline via encrypted secrets and published with `SHA256SUMS.txt` checksums.
 - **Disclaimer**: This project is provided strictly for Android system research, privacy testing, and educational use. Do not use it in violation of applicable laws, regulations, or third-party rights. Modifying device environment signals may violate the terms of service of target applications; you assume full responsibility for any risk flags, service restrictions, account suspensions, or other direct or indirect consequences arising from using this software.
 
@@ -86,6 +86,8 @@ git clone https://github.com/ShintoKosei/Opusetta.git
 ## Contribute Translation
 
 Opusetta manages its UI copy via standard Android XML string resources hosted on Weblate. Contributions in any language are welcome:
+
+[![Translation status](https://l10n.8526.nl/widget/opusetta/multi-auto.svg)](https://l10n.8526.nl/engage/opusetta/)
 
 - Help translate Opusetta on [Weblate (l10n.8526.nl)](https://l10n.8526.nl/engage/opusetta/).
 
