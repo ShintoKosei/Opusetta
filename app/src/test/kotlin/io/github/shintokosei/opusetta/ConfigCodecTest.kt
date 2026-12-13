@@ -128,6 +128,7 @@ class ConfigCodecTest {
             glassBlurEnabled = false,
             monetEnabled = false,
             seedColorIndex = 1,
+            usageDiagnosticsEnabled = false,
             themeMode = ThemeMode.DARK,
             language = UiLanguage.EN,
         )
@@ -136,6 +137,7 @@ class ConfigCodecTest {
         val decoded = ConfigCodec.decode(encoded)
         assertNotNull(decoded)
         assertEquals(cfg, decoded)
+        assertFalse(decoded!!.usageDiagnosticsEnabled)
 
         val claudeEff = decoded!!.effectiveFor("com.anthropic.claude")
         assertTrue(claudeEff.enabled)
@@ -177,6 +179,7 @@ class ConfigCodecTest {
         assertTrue(decoded.guard.checkSystemSignals)
         assertFalse(decoded.guard.strictRawSystem)
         assertTrue(decoded.guard.checkExitIp)
+        assertTrue(decoded.usageDiagnosticsEnabled)
         assertEquals(setOf("CN", "HK", "MO"), decoded.guard.normalizedBlockedCountries)
     }
 

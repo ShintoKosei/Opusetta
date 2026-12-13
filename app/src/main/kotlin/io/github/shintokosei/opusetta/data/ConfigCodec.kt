@@ -74,6 +74,7 @@ object ConfigCodec {
             put("colorSpecIndex", config.colorSpecIndex)
             put("predictiveBackStyle", config.predictiveBackStyle.name)
             put("enableFileLogging", config.enableFileLogging)
+            put("usageDiagnosticsEnabled", config.usageDiagnosticsEnabled)
             put("autoCheckUpdates", config.autoCheckUpdates)
             put("preferredUpdateMirrorId", config.preferredUpdateMirrorId)
             put("themeMode", config.themeMode.name)
@@ -162,6 +163,7 @@ object ConfigCodec {
                     PredictiveBackStyle.valueOf(root.optString("predictiveBackStyle", "AOSP"))
                 }.getOrDefault(PredictiveBackStyle.AOSP),
                 enableFileLogging = root.optBoolean("enableFileLogging", false),
+                usageDiagnosticsEnabled = root.optBoolean("usageDiagnosticsEnabled", true),
                 autoCheckUpdates = root.optBoolean("autoCheckUpdates", true),
                 preferredUpdateMirrorId = root.optString("preferredUpdateMirrorId", "auto")
                     .ifBlank { "auto" },

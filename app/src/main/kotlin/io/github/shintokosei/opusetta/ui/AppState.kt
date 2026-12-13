@@ -123,9 +123,6 @@ class AppController(
     var editingDevice by mutableStateOf<BuildFingerprint?>(null)
     var showDeviceDialog by mutableStateOf(false)
 
-    var editingAppPackage by mutableStateOf<InstalledAppItem?>(null)
-    var showAppOverrideDialog by mutableStateOf(false)
-
     var showSeedDialog by mutableStateOf(false)
     var showWifiPreviewDialog by mutableStateOf(false)
     var showGuardCountriesDialog by mutableStateOf(false)
@@ -141,7 +138,6 @@ class AppController(
     var mapPinging by mutableStateOf(false)
         private set
     private var mapPingGeneration = 0
-    var targetsSearchVisible by mutableStateOf(false)
     var targetsShowSystem by mutableStateOf(false)
     private var autoScopeRequested = false
     var launcherIconHidden by mutableStateOf(isLauncherAliasDisabled(context))
@@ -501,15 +497,17 @@ class AppController(
         }
     }
 
-    fun saveAppOverride(override: AppOverride?) {
-        val pkg = editingAppPackage?.packageName ?: return
+    fun saveAppOverride(pkg: String, override: AppOverride?, notify: Boolean = true) {
+        if (pkg.isBlank()) return
         updateConfig { cfg ->
             val map = cfg.appOverrides.toMutableMap()
             if (override == null) map.remove(pkg) else map[pkg] = override
             cfg.copy(appOverrides = map)
         }
-        val s = Strings.of(ConfigRepository.config.value.language)
-        onToast(s.syncedMsg)
+        if (notify) {
+            val s = Strings.of(ConfigRepository.config.value.language)
+            onToast(s.syncedMsg)
+        }
     }
 
     fun setMasterEnabled(enabled: Boolean) = updateConfig { it.copy(masterEnabled = enabled) }
@@ -547,6 +545,7 @@ class AppController(
         updateConfig { it.copy(enableFileLogging = enabled) }
         AppLogger.append(context, enabled, "Settings", "File logging enabled")
     }
+    fun setUsageDiagnosticsEnabled(enabled: Boolean) = updateConfig { it.copy(usageDiagnosticsEnabled = enabled) }
     fun setLanguage(lang: UiLanguage) = updateConfig { it.copy(language = lang) }
 
     fun hotReloadTarget(info: RunningTargetInfo) {
@@ -560,6 +559,36 @@ class AppController(
                         s.hotReloadFailMsg(msg ?: status.name)
                     },
                 )
+            }
+        }
+    }
+
+    fun hotReloadPackage(targets: List<RunningTargetInfo>) {
+        if (targets.isEmpty()) return
+        if (targets.size == 1) {
+            hotReloadTarget(targets.first())
+            return
+        }
+        val s = Strings.of(ConfigRepository.config.value.language)
+        val ok = java.util.concurrent.atomic.AtomicInteger(0)
+        val fail = java.util.concurrent.atomic.AtomicInteger(0)
+        val remaining = java.util.concurrent.atomic.AtomicInteger(targets.size)
+        var lastMsg: String? = null
+        targets.forEach { info ->
+            HookStatus.hotReloadTarget(info) { status, msg ->
+                if (status == HotReloadResult.Status.SUCCEEDED) {
+                    ok.incrementAndGet()
+                } else {
+                    fail.incrementAndGet()
+                    lastMsg = msg ?: status.name
+                }
+                if (remaining.decrementAndGet() == 0) {
+                    scope.launch(Dispatchers.Main) {
+                        val o = ok.get()
+                        val f = fail.get()
+                        onToast(if (f > 0 && o == 0) s.hotReloadFailMsg(lastMsg) else s.hotReloadSummaryMsg(o, f))
+                    }
+                }
             }
         }
     }

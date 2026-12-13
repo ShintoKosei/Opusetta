@@ -85,6 +85,7 @@ class Strings(val isEn: Boolean) {
 
     // IP Geo
     val exitIp get() = t("出口 IP", "Exit IP")
+    val exitIpMaskToggleDesc get() = t("切换隐藏/显示完整 IP", "Toggle masked IP visibility")
     val checking get() = t("检测中…", "Checking…")
     val checkFailedRetry get() = t("检测失败 · 点击重试", "Check failed · Tap to retry")
     val tapToCheck get() = t("点击检测", "Tap to check")
@@ -168,11 +169,11 @@ class Strings(val isEn: Boolean) {
         t(" (±${meters}m / ${seconds}s 漂移)", " (±${meters}m / ${seconds}s drift)")
 
     // Targets tab
-    val searchAppsHint get() = t("搜索应用名称或包名", "Search app name or package")
+    val searchAppsHint get() = t("搜索应用…", "Search apps…")
     val showSystemApps get() = t("显示系统应用", "Show system apps")
     val sectionScopedApps get() = t("LSPosed 作用域与独立规则", "Scoped Apps & Overrides")
     val sectionInstalledApps get() = t("全部已安装应用", "Installed Applications")
-    val scopedBadge get() = t("作用域", "Scoped")
+    val scopedBadge get() = t("已启用", "Scoped")
     val runningBadge get() = t("运行中", "Running")
     val overrideBadge get() = t("独立规则", "Custom")
     val pausedBadge get() = t("已暂停", "Paused")
@@ -180,6 +181,11 @@ class Strings(val isEn: Boolean) {
     val addToScope get() = t("加入", "Scope")
     val removeFromScope get() = t("移出", "Remove")
     val configureRule get() = t("规则", "Rule")
+    val appConfigScopeTitle get() = t("加入 LSPosed 作用域", "Include in LSPosed Scope")
+    val appConfigScopeSummary get() = t("开启后模块将对此应用生效（需 LSPosed 授权）", "Apply module hooks to this app (requires LSPosed approval)")
+    val appConfigNotRunningHint get() = t("应用未在运行", "App not running")
+    val appConfigResetOverride get() = t("恢复继承全局配置", "Reset to Global Profile")
+    val appConfigApplyCountries get() = t("应用国家码", "Apply Countries")
     val scopeRequiresLsp get() = t("未连接到 LSPosed 服务，无法自动修改作用域", "Not bound to LSPosed service")
 
     // Settings tab
@@ -289,12 +295,15 @@ class Strings(val isEn: Boolean) {
     val aboutReleasesSummary get() = t("检查 GitHub 最新版本并查看发布渠道", "Check latest GitHub release and download channels")
     val autoCheckUpdatesTitle get() = t("自动检查更新", "Auto Check Updates")
     val autoCheckUpdatesSummary get() = t("启动时自动检查 GitHub 新版本并提示更新", "Silently check for new GitHub releases on app launch")
+    val usageDiagnosticsTitle get() = t("使用情况与诊断", "Usage & diagnostics")
+    val usageDiagnosticsSummary get() = t("自动发送系统环境与 Hook 兼容性统计", "Send OS environment and hook compatibility stats")
     val updateChecking get() = t("正在检查 GitHub 最新版本…", "Checking latest GitHub release…")
     fun updateUpToDate(tag: String): String = t("已是最新版本（$tag）", "Up to date ($tag)")
     fun updateAvailableSummary(tag: String): String = t("发现新版本 $tag", "Update available: $tag")
     fun updateFailed(err: String): String = t("检查更新失败：$err", "Update check failed: $err")
     val updateRecheck get() = t("重新检查", "Check Again")
     val updateDownloadShort get() = t("下载", "Download")
+    val updateDownloadAction get() = t("下载更新", "Download Update")
     val updateDownloadApk get() = t("下载并安装更新", "Download & Install Update")
     val updateInstallApk get() = t("调起系统安装器", "Install Downloaded APK")
     val updateMirrorsTitle get() = t("下载源优选", "Download Mirror")

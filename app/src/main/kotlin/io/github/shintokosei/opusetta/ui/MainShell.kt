@@ -269,6 +269,17 @@ fun MainShell(
                                 onPushRoute = pushRoute,
                             )
                         }
+                        entry<AppRoute.AppConfig>(swipeDismiss = swipeDir) { route ->
+                            AppConfigPage(
+                                packageName = route.packageName,
+                                config = config,
+                                hookState = hookState,
+                                controller = controller,
+                                isDark = isDark,
+                                s = s,
+                                onBack = popRoute,
+                            )
+                        }
                         entry<AppRoute.Guard>(swipeDismiss = swipeDir) {
                             SettingsGuardPage(config, controller, isDark, s, popRoute)
                         }
@@ -587,29 +598,6 @@ private fun HomeTabsStage(
                                                 2 -> {
                                                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                                         GlassIconButton(
-                                                            onClick = { controller.targetsSearchVisible = !controller.targetsSearchVisible },
-                                                            inheritTopBarMaterial = topBarButtonBackdrop == null,
-                                                            backdrop = topBarButtonBackdrop,
-                                                        ) {
-                                                            AnimatedContent(
-                                                                targetState = controller.targetsSearchVisible,
-                                                                transitionSpec = {
-                                                                    (fadeIn(tween(160)) + scaleIn(initialScale = 0.78f))
-                                                                        .togetherWith(fadeOut(tween(120)) + scaleOut(targetScale = 0.78f))
-                                                                },
-                                                                label = "searchIconToggle",
-                                                            ) { open ->
-                                                                Icon(
-                                                                    painter = rememberSymbolPainter(
-                                                                        if (open) MiuixIcons.Symbol.Close1 else MiuixIcons.Symbol.Search,
-                                                                    ),
-                                                                    contentDescription = s.searchAction,
-                                                                    tint = if (open) MiuixTheme.colorScheme.primary else MiuixTheme.colorScheme.onBackground,
-                                                                    modifier = Modifier.size(24.dp),
-                                                                )
-                                                            }
-                                                        }
-                                                        GlassIconButton(
                                                             onClick = {
                                                                 refreshSpinTarget += 360f
                                                                 HookStatus.refreshScopeAndTargets()
@@ -780,6 +768,7 @@ private fun HomeTabsStage(
                                         controller = controller,
                                         s = s,
                                         contentPadding = contentPadding,
+                                        onOpenAppConfig = { pkg -> onPushRoute(AppRoute.AppConfig(pkg)) },
                                         modifier = listModifier,
                                     )
                                     else -> SettingsTab(
@@ -1073,22 +1062,6 @@ private fun HomeTabsStage(
                             }
                         }
                         2 -> {
-                            M3IconButton(onClick = { controller.targetsSearchVisible = !controller.targetsSearchVisible }) {
-                                AnimatedContent(
-                                    targetState = controller.targetsSearchVisible,
-                                    transitionSpec = {
-                                        (fadeIn(tween(160)) + scaleIn(initialScale = 0.78f))
-                                            .togetherWith(fadeOut(tween(120)) + scaleOut(targetScale = 0.78f))
-                                    },
-                                    label = "m3SearchIcon",
-                                ) { open ->
-                                    M3Icon(
-                                        if (open) Icons.Rounded.Close else Icons.Rounded.Search,
-                                        contentDescription = s.searchAction,
-                                        tint = if (open) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
-                                    )
-                                }
-                            }
                             M3IconButton(
                                 onClick = {
                                     refreshSpinTarget += 360f
@@ -1261,6 +1234,7 @@ private fun HomeTabsStage(
                             controller = controller,
                             s = s,
                             contentPadding = contentPadding,
+                            onOpenAppConfig = { pkg -> onPushRoute(AppRoute.AppConfig(pkg)) },
                         )
                         else -> SettingsTab(
                             config = config,

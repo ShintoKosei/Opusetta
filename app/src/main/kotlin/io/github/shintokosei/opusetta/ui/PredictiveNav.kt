@@ -68,6 +68,7 @@ import kotlin.math.sqrt
 
 sealed interface AppRoute : NavKey {
     data object Home : AppRoute
+    data class AppConfig(val packageName: String) : AppRoute
     data object Guard : AppRoute
     data object Hooks : AppRoute
     data object Identity : AppRoute

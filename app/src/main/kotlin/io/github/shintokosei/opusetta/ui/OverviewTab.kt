@@ -65,6 +65,8 @@ import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material.icons.rounded.StarOutline
+import androidx.compose.material.icons.rounded.Visibility
+import androidx.compose.material.icons.rounded.VisibilityOff
 import androidx.compose.material3.Icon as M3Icon
 import androidx.compose.material3.IconButton as M3IconButton
 import androidx.compose.material3.MaterialTheme
@@ -75,6 +77,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -108,8 +111,10 @@ import top.yukonga.miuix.kmp.icon.symbol.Add
 import top.yukonga.miuix.kmp.icon.symbol.ChevronForward
 import top.yukonga.miuix.kmp.icon.symbol.Favorites
 import top.yukonga.miuix.kmp.icon.symbol.FavoritesFill
+import top.yukonga.miuix.kmp.icon.symbol.Hide
 import top.yukonga.miuix.kmp.icon.symbol.Ok
 import top.yukonga.miuix.kmp.icon.symbol.Refresh
+import top.yukonga.miuix.kmp.icon.symbol.Show
 import top.yukonga.miuix.kmp.symbol.rememberSymbolPainter
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import java.util.Locale
@@ -142,7 +147,6 @@ fun OverviewTab(
                 engine = engine,
                 config = config,
                 hookState = hookState,
-                controller = controller,
                 s = s,
             )
             OverviewQuickStatsRow(
@@ -195,50 +199,81 @@ fun OverviewTab(
                     }
                 }
 
-                // Line 1: IP address (strictly single line; auto-shrinks dynamically for long IPv6)
+                // Line 1: IP address (masked by default; tap toggles masked <-> full IP)
+                var revealExitIp by rememberSaveable { mutableStateOf(false) }
                 val ipLineText = when {
                     controller.ipBusy && ip == null -> s.checking
-                    ip != null -> ip.ip
+                    ip != null -> if (revealExitIp) ip.ip else maskIpAddress(ip.ip)
                     controller.ipError != null -> s.checkFailedRetry
                     else -> s.tapToCheck
                 }
                 var ipFontSizeSp by remember(ipLineText) { mutableFloatStateOf(20f) }
-                if (engine == UiEngine.MIUIX) {
-                    Text(
-                        text = ipLineText,
-                        style = MiuixTheme.textStyles.title3.copy(fontSize = ipFontSizeSp.sp),
-                        fontWeight = FontWeight.SemiBold,
-                        color = MiuixTheme.colorScheme.onBackground,
-                        maxLines = 1,
-                        softWrap = false,
-                        overflow = TextOverflow.Clip,
-                        onTextLayout = { res ->
-                            if (res.didOverflowWidth && ipFontSizeSp > 10f) {
-                                ipFontSizeSp = (ipFontSizeSp - 1f).coerceAtLeast(10f)
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(8.dp))
+                        .clickable {
+                            if (ip != null) {
+                                revealExitIp = !revealExitIp
+                            } else {
+                                controller.refreshIp()
                             }
-                        },
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clickable { controller.refreshIp() },
-                    )
-                } else {
-                    M3Text(
-                        text = ipLineText,
-                        style = MaterialTheme.typography.titleMedium.copy(fontSize = ipFontSizeSp.sp),
-                        fontWeight = FontWeight.SemiBold,
-                        color = MaterialTheme.colorScheme.onSurface,
-                        maxLines = 1,
-                        softWrap = false,
-                        overflow = TextOverflow.Clip,
-                        onTextLayout = { res ->
-                            if (res.didOverflowWidth && ipFontSizeSp > 10f) {
-                                ipFontSizeSp = (ipFontSizeSp - 1f).coerceAtLeast(10f)
-                            }
-                        },
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clickable { controller.refreshIp() },
-                    )
+                        }
+                        .padding(vertical = 2.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    if (engine == UiEngine.MIUIX) {
+                        Text(
+                            text = ipLineText,
+                            style = MiuixTheme.textStyles.title3.copy(fontSize = ipFontSizeSp.sp),
+                            fontWeight = FontWeight.SemiBold,
+                            color = MiuixTheme.colorScheme.onBackground,
+                            maxLines = 1,
+                            softWrap = false,
+                            overflow = TextOverflow.Clip,
+                            onTextLayout = { res ->
+                                if (res.didOverflowWidth && ipFontSizeSp > 10f) {
+                                    ipFontSizeSp = (ipFontSizeSp - 1f).coerceAtLeast(10f)
+                                }
+                            },
+                            modifier = Modifier.weight(1f),
+                        )
+                        if (ip != null) {
+                            Icon(
+                                painter = rememberSymbolPainter(
+                                    if (revealExitIp) MiuixIcons.Symbol.Show else MiuixIcons.Symbol.Hide,
+                                ),
+                                contentDescription = s.exitIpMaskToggleDesc,
+                                tint = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                                modifier = Modifier.size(18.dp),
+                            )
+                        }
+                    } else {
+                        M3Text(
+                            text = ipLineText,
+                            style = MaterialTheme.typography.titleMedium.copy(fontSize = ipFontSizeSp.sp),
+                            fontWeight = FontWeight.SemiBold,
+                            color = MaterialTheme.colorScheme.onSurface,
+                            maxLines = 1,
+                            softWrap = false,
+                            overflow = TextOverflow.Clip,
+                            onTextLayout = { res ->
+                                if (res.didOverflowWidth && ipFontSizeSp > 10f) {
+                                    ipFontSizeSp = (ipFontSizeSp - 1f).coerceAtLeast(10f)
+                                }
+                            },
+                            modifier = Modifier.weight(1f),
+                        )
+                        if (ip != null) {
+                            M3Icon(
+                                imageVector = if (revealExitIp) Icons.Rounded.Visibility else Icons.Rounded.VisibilityOff,
+                                contentDescription = s.exitIpMaskToggleDesc,
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.size(18.dp),
+                            )
+                        }
+                    }
                 }
 
                 // Line 2: Newline showing Flag + Region/City + ASN/Colo ID
@@ -794,39 +829,41 @@ internal fun resolveTargetDisplayName(
     }
 }
 
+internal fun maskIpAddress(raw: String): String {
+    val trimmed = raw.trim()
+    if (trimmed.isEmpty()) return trimmed
+    val v4 = trimmed.split('.')
+    if (v4.size == 4 && v4.all { it.isNotEmpty() && it.length <= 3 && it.all(Char::isDigit) }) {
+        return "${v4[0]}.***.***.${v4[3]}"
+    }
+    if (':' in trimmed) {
+        val parts = trimmed.split(':')
+        val first = parts.firstOrNull { it.isNotEmpty() }
+        val last = parts.lastOrNull { it.isNotEmpty() }
+        if (parts.count { it.isNotEmpty() } >= 2 && first != null && last != null) {
+            return "$first:****:****:$last"
+        }
+        return "****"
+    }
+    return if (trimmed.length > 4) "${trimmed.take(2)}****${trimmed.takeLast(2)}" else "****"
+}
+
+@Composable
+internal fun activeHeroSurfaceColor(engine: UiEngine): Color = if (engine == UiEngine.MIUIX) {
+    lerp(MiuixTheme.colorScheme.surfaceContainer, MiuixTheme.colorScheme.primaryContainer, 0.42f)
+} else {
+    lerp(MaterialTheme.colorScheme.surfaceContainerLow, MaterialTheme.colorScheme.primaryContainer, 0.42f)
+}
+
 @Composable
 private fun LspHeroStatusCard(
     engine: UiEngine,
     config: ModuleConfig,
     hookState: HookState,
-    controller: AppController,
     s: Strings,
 ) {
     val statusColors = LocalStatusColors.current
     val running = hookState.isActive && config.masterEnabled
-    val context = LocalContext.current
-
-    val installedByPkg = remember(controller.installedApps) {
-        controller.installedApps.associateBy { it.packageName }
-    }
-    val targetDisplayNames = remember(hookState.scope, hookState.runningTargets, installedByPkg) {
-        val pm = context.packageManager
-        val allPkgs = buildSet {
-            addAll(hookState.scope)
-            hookState.runningTargets.forEach { add(it.packageName) }
-        }
-        allPkgs.associateWith { pkg ->
-            val knownLabel = installedByPkg[pkg]?.label?.takeIf { it.isNotBlank() }
-                ?: runCatching {
-                    pm.getApplicationLabel(pm.getApplicationInfo(pkg, 0)).toString().trim()
-                }.getOrNull()
-            resolveTargetDisplayName(pkg, knownLabel)
-        }
-    }
-    val scopedNames = hookState.scope
-        .sortedWith(compareBy<String> { it !in ModuleConfig.RECOMMENDED_PACKAGES }.thenBy { it })
-        .take(3)
-        .map { pkg -> targetDisplayNames[pkg] ?: resolveTargetDisplayName(pkg) }
 
     val titleText = when {
         running -> s.statusModuleActive
@@ -842,10 +879,12 @@ private fun LspHeroStatusCard(
     }
     val scopedLine = if (hookState.isActive) s.lspScopedCountLine(hookState.scope.size) else null
 
-    val cardBg = if (engine == UiEngine.MIUIX) {
-        if (running) lerp(MiuixTheme.colorScheme.surfaceContainer, MiuixTheme.colorScheme.primaryContainer, 0.42f) else statusColors.warnContainer
+    val cardBg = if (running) {
+        activeHeroSurfaceColor(engine)
+    } else if (engine == UiEngine.MIUIX) {
+        statusColors.warnContainer
     } else {
-        if (running) lerp(MaterialTheme.colorScheme.surfaceContainerLow, MaterialTheme.colorScheme.primaryContainer, 0.42f) else MaterialTheme.colorScheme.errorContainer
+        MaterialTheme.colorScheme.errorContainer
     }
     val titleFg = if (engine == UiEngine.MIUIX) {
         if (running) MiuixTheme.colorScheme.onSurface else statusColors.warn
@@ -971,45 +1010,6 @@ private fun LspHeroStatusCard(
                     )
                 }
             }
-
-            // Show live hot-reload strip only when hooked target processes are currently running
-            if (hookState.isActive && hookState.runningTargets.isNotEmpty()) {
-                Spacer(Modifier.height(12.dp))
-                val stripBg = if (hookState.hasStaleTargets) {
-                    statusColors.warnContainer
-                } else {
-                    Color.Black.copy(alpha = 0.06f)
-                }
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(14.dp))
-                        .background(stripBg)
-                        .padding(horizontal = 12.dp, vertical = 8.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    val summaryLine = hookState.runningTargets.joinToString(" · ") { t ->
-                        val displayName = targetDisplayNames[t.packageName]
-                            ?: resolveTargetDisplayName(t.packageName)
-                        "$displayName (${t.pid})"
-                    }
-                    DualBodyText(
-                        engine = engine,
-                        text = if (hookState.hasStaleTargets) "${s.staleBadge} · $summaryLine" else summaryLine,
-                        modifier = Modifier.weight(1f),
-                    )
-                    Spacer(Modifier.width(8.dp))
-                    val anyReloading = hookState.reloadingPids.isNotEmpty()
-                    DualActionButton(
-                        engine = engine,
-                        text = if (anyReloading) s.hotReloadingBadge else s.hotReloadAction,
-                        primary = hookState.hasStaleTargets,
-                        enabled = !anyReloading,
-                        onClick = { controller.hotReloadAll() },
-                    )
-                }
-            }
         }
     }
 }
@@ -1028,6 +1028,7 @@ private fun ActiveRegionEntryCard(
     val statusColors = LocalStatusColors.current
     val countryLabel = Identifiers.countryLabel(preset.iso, s.isEn)
     val subLine = "$countryLabel · ${preset.carrier} (${preset.mccMnc}) · ${preset.timezone}"
+    val cardBg = activeHeroSurfaceColor(engine)
 
     if (engine == UiEngine.MIUIX) {
         Card(
@@ -1036,7 +1037,7 @@ private fun ActiveRegionEntryCard(
                 .padding(horizontal = 12.dp)
                 .padding(bottom = 10.dp),
             cornerRadius = 20.dp,
-            colors = CardDefaults.defaultColors(color = MiuixTheme.colorScheme.primaryContainer),
+            colors = CardDefaults.defaultColors(color = cardBg),
             insideMargin = PaddingValues(16.dp),
             onClick = onOpenPicker,
             onLongPress = onLongPressInspect,
@@ -1056,7 +1057,7 @@ private fun ActiveRegionEntryCard(
                             text = preset.displayLabel(s.isEn),
                             style = MiuixTheme.textStyles.headline1,
                             fontWeight = FontWeight.SemiBold,
-                            color = MiuixTheme.colorScheme.onPrimaryContainer,
+                            color = MiuixTheme.colorScheme.onSurface,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                         )
@@ -1068,7 +1069,7 @@ private fun ActiveRegionEntryCard(
                     Text(
                         text = subLine,
                         style = MiuixTheme.textStyles.footnote1,
-                        color = MiuixTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.8f),
+                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
@@ -1097,7 +1098,7 @@ private fun ActiveRegionEntryCard(
                 .clip(RoundedCornerShape(24.dp))
                 .combinedClickable(onClick = onOpenPicker, onLongClick = onLongPressInspect),
             shape = RoundedCornerShape(24.dp),
-            color = MaterialTheme.colorScheme.primaryContainer,
+            color = cardBg,
         ) {
             Row(
                 modifier = Modifier
@@ -1116,7 +1117,7 @@ private fun ActiveRegionEntryCard(
                             text = preset.displayLabel(s.isEn),
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.SemiBold,
-                            color = MaterialTheme.colorScheme.onPrimaryContainer,
+                            color = MaterialTheme.colorScheme.onSurface,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                         )
@@ -1128,7 +1129,7 @@ private fun ActiveRegionEntryCard(
                     M3Text(
                         text = subLine,
                         style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.8f),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
@@ -1167,9 +1168,9 @@ private fun RegionQuickTile(
         if (modified) " · ${s.modifiedTag}" else ""
 
     if (engine == UiEngine.MIUIX) {
-        val bg = if (selected) MiuixTheme.colorScheme.primaryContainer else MiuixTheme.colorScheme.surfaceContainer
-        val fg = if (selected) MiuixTheme.colorScheme.onPrimaryContainer else MiuixTheme.colorScheme.onBackground
-        val subFg = if (selected) MiuixTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.78f) else MiuixTheme.colorScheme.onSurfaceVariantSummary
+        val bg = if (selected) activeHeroSurfaceColor(engine) else MiuixTheme.colorScheme.surfaceContainer
+        val fg = if (selected) MiuixTheme.colorScheme.onSurface else MiuixTheme.colorScheme.onBackground
+        val subFg = MiuixTheme.colorScheme.onSurfaceVariantSummary
 
         Card(
             modifier = modifier,
@@ -1225,9 +1226,9 @@ private fun RegionQuickTile(
             )
         }
     } else {
-        val bg = if (selected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerLow
-        val fg = if (selected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface
-        val subFg = if (selected) MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.8f) else MaterialTheme.colorScheme.onSurfaceVariant
+        val bg = if (selected) activeHeroSurfaceColor(engine) else MaterialTheme.colorScheme.surfaceContainerLow
+        val fg = MaterialTheme.colorScheme.onSurface
+        val subFg = MaterialTheme.colorScheme.onSurfaceVariant
 
         M3Surface(
             modifier = modifier

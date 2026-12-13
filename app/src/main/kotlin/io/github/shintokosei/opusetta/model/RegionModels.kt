@@ -143,6 +143,7 @@ data class ModuleConfig(
     val colorSpecIndex: Int = 1,
     val predictiveBackStyle: PredictiveBackStyle = PredictiveBackStyle.AOSP,
     val enableFileLogging: Boolean = false,
+    val usageDiagnosticsEnabled: Boolean = true,
     val autoCheckUpdates: Boolean = true,
     val preferredUpdateMirrorId: String = "auto",
     val themeMode: ThemeMode = ThemeMode.SYSTEM,

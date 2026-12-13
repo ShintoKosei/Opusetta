@@ -126,7 +126,7 @@ fun DualModalDialog(
 }
 
 @Composable
-private fun DualFormInput(
+internal fun DualFormInput(
     engine: UiEngine,
     label: String,
     value: String,
@@ -186,10 +186,7 @@ fun AllModuleDialogs(
     // 3c. Generated Nearby Wi-Fi Preview Dialog
     NearbyWifiPreviewDialog(engine = engine, config = config, controller = controller, s = s)
 
-    // 4. Per-App Override Dialog
-    AppOverrideDialog(engine = engine, config = config, controller = controller, s = s)
-
-    // 5. Reset Confirm Dialog
+    // 4. Reset Confirm Dialog
     DualModalDialog(
         engine = engine,
         show = controller.showResetConfirm,
@@ -510,181 +507,6 @@ private fun SeedEditorDialog(
                     onClick = {
                         controller.setCustomAndroidIdSeed(seed)
                         controller.showSeedDialog = false
-                    },
-                )
-            }
-        }
-    }
-}
-
-@Composable
-private fun AppOverrideDialog(
-    engine: UiEngine,
-    config: ModuleConfig,
-    controller: AppController,
-    s: Strings,
-) {
-    val app = controller.editingAppPackage
-    val pkg = app?.packageName.orEmpty()
-    val existing = config.appOverrides[pkg]
-
-    var enabled by remember(pkg, controller.showAppOverrideDialog) { mutableStateOf(existing?.enabled ?: true) }
-    var inheritGlobal by remember(pkg, controller.showAppOverrideDialog) { mutableStateOf(existing?.inheritGlobal ?: true) }
-    var regionId by remember(pkg, controller.showAppOverrideDialog) { mutableStateOf(existing?.regionId ?: config.activeRegionId) }
-    var deviceId by remember(pkg, controller.showAppOverrideDialog) { mutableStateOf(existing?.deviceId ?: "") }
-    var features by remember(pkg, controller.showAppOverrideDialog) { mutableStateOf(existing?.features ?: config.features) }
-    var guard by remember(pkg, controller.showAppOverrideDialog) { mutableStateOf(existing?.guard ?: config.guard) }
-    var guardCountriesRaw by remember(pkg, controller.showAppOverrideDialog) {
-        mutableStateOf((existing?.guard ?: config.guard).blockedCountries.joinToString(", "))
-    }
-    val parsedGuardCountries = guardCountriesRaw.split(',', ' ', ';', '\n')
-        .map { it.trim().uppercase(Locale.ROOT) }
-        .filter { it.length == 2 && it.all { ch -> ch in 'A'..'Z' } }
-        .distinct()
-    val isClaudeFamily = pkg in ModuleConfig.RECOMMENDED_PACKAGES
-
-    val regions = config.allRegions
-    val devices = config.allDevices
-    val regionIdx = regions.indexOfFirst { it.id == regionId }.coerceAtLeast(0)
-    val deviceIdx = if (deviceId.isBlank()) 0 else (devices.indexOfFirst { it.id == deviceId } + 1).coerceAtLeast(0)
-
-    DualModalDialog(
-        engine = engine,
-        show = controller.showAppOverrideDialog && app != null,
-        title = app?.label ?: "",
-        summary = pkg,
-        onDismiss = { controller.showAppOverrideDialog = false },
-    ) {
-        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            DualSwitchRow(
-                engine = engine,
-                title = s.t("为此应用启用伪装", "Enable spoofing for this app"),
-                checked = enabled,
-                onCheckedChange = { enabled = it },
-            )
-            DualSwitchRow(
-                engine = engine,
-                title = s.t("继承全局配置", "Inherit global profile"),
-                summary = s.t("关闭后可为此应用单独指定地区、机型与信号开关", "Turn off to customize region, device, and signals per app"),
-                checked = inheritGlobal,
-                enabled = enabled,
-                onCheckedChange = { inheritGlobal = it },
-            )
-
-            if (enabled && !inheritGlobal) {
-                DualDivider(engine = engine)
-                DualDropdownRow(
-                    engine = engine,
-                    title = s.sectionRegions,
-                    items = regions.map { "${Identifiers.safeFlagPrefix(it.iso)} ${it.displayLabel(s.isEn)}" },
-                    selectedIndex = regionIdx,
-                    wide = true,
-                    onSelectedIndexChange = { idx -> regionId = regions[idx].id },
-                )
-                DualDropdownRow(
-                    engine = engine,
-                    title = s.envDeviceModel,
-                    items = listOf(s.deviceAutoMatch) + devices.map { it.displayName },
-                    selectedIndex = deviceIdx,
-                    wide = true,
-                    onSelectedIndexChange = { idx -> deviceId = if (idx <= 0) "" else devices[idx - 1].id },
-                )
-                DualDivider(engine = engine)
-                DualSwitchRow(engine, s.hookTelephonyTitle, checked = features.telephony, onCheckedChange = { features = features.copy(telephony = it) })
-                DualSwitchRow(engine, s.hookLocaleTitle, checked = features.localeTimezone, onCheckedChange = { features = features.copy(localeTimezone = it) })
-                DualSwitchRow(engine, s.hookLocationTitle, checked = features.location, onCheckedChange = { features = features.copy(location = it) })
-                DualSwitchRow(engine, s.hookDriftTitle, checked = features.gpsDrift, enabled = features.location, onCheckedChange = { features = features.copy(gpsDrift = it) })
-                DualSwitchRow(engine, s.hookBuildTitle, checked = features.deviceBuild, onCheckedChange = { features = features.copy(deviceBuild = it) })
-                DualSwitchRow(engine, s.hookAndroidIdTitle, checked = features.androidId, onCheckedChange = { features = features.copy(androidId = it) })
-                DualSwitchRow(engine, s.hookWifiTitle, checked = features.wifiSanitize, onCheckedChange = { features = features.copy(wifiSanitize = it) })
-                DualSwitchRow(engine, s.hookFakeWifiTitle, checked = features.fakeNearbyWifi, onCheckedChange = { features = features.copy(fakeNearbyWifi = it) })
-                DualSwitchRow(engine, s.hookUnmeteredTitle, checked = features.unmeteredNetwork, onCheckedChange = { features = features.copy(unmeteredNetwork = it) })
-                Spacer(Modifier.height(6.dp))
-                DualBodyText(engine, s.sectionPreLaunchGuard, secondary = true)
-                DualSwitchRow(engine, s.guardEnabledTitle, checked = guard.enabled, onCheckedChange = { guard = guard.copy(enabled = it) })
-                DualSwitchRow(engine, s.guardSystemTitle, checked = guard.checkSystemSignals, enabled = guard.enabled, onCheckedChange = { guard = guard.copy(checkSystemSignals = it) })
-                DualSwitchRow(engine, s.guardStrictRawTitle, checked = guard.strictRawSystem, enabled = guard.enabled, onCheckedChange = { guard = guard.copy(strictRawSystem = it) })
-                DualSwitchRow(engine, s.guardExitIpTitle, checked = guard.checkExitIp, enabled = guard.enabled, onCheckedChange = { guard = guard.copy(checkExitIp = it) })
-                DualSwitchRow(engine, s.guardRiskyIpTitle, checked = guard.blockRiskyIp, enabled = guard.enabled && guard.checkExitIp, onCheckedChange = { guard = guard.copy(blockRiskyIp = it) })
-                DualSwitchRow(engine, s.guardMismatchIpTitle, checked = guard.blockMismatchIp, enabled = guard.enabled && guard.checkExitIp, onCheckedChange = { guard = guard.copy(blockMismatchIp = it) })
-                DualSwitchRow(engine, s.guardNonTunProxyTitle, checked = guard.blockNonTunHttpProxy, enabled = guard.enabled, onCheckedChange = { guard = guard.copy(blockNonTunHttpProxy = it) })
-                if (guard.enabled) {
-                    Spacer(Modifier.height(4.dp))
-                    DualFormInput(
-                        engine = engine,
-                        label = s.guardCountriesTitle,
-                        value = guardCountriesRaw,
-                        onValueChange = { guardCountriesRaw = it },
-                    )
-                    DualBodyText(
-                        engine = engine,
-                        text = if (parsedGuardCountries.isEmpty()) {
-                            s.disabledLabel
-                        } else {
-                            Identifiers.formatCountryList(parsedGuardCountries, s.isEn)
-                        },
-                        secondary = true,
-                    )
-                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
-                        DualActionButton(
-                            engine = engine,
-                            text = s.guardPresetCn3,
-                            primary = false,
-                            modifier = Modifier.weight(1f),
-                            onClick = { guardCountriesRaw = "CN, HK, MO" },
-                        )
-                        DualActionButton(
-                            engine = engine,
-                            text = s.guardPresetUsJp,
-                            primary = false,
-                            modifier = Modifier.weight(1f),
-                            onClick = { guardCountriesRaw = "US, JP, GB" },
-                        )
-                        DualActionButton(
-                            engine = engine,
-                            text = s.guardPresetClear,
-                            primary = false,
-                            modifier = Modifier.weight(0.75f),
-                            onClick = { guardCountriesRaw = "" },
-                        )
-                    }
-                    if (isClaudeFamily) {
-                        DualBodyText(engine = engine, text = s.claudeGuardFixedNote, secondary = true)
-                    }
-                }
-            }
-
-            Spacer(Modifier.height(10.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
-                DualActionButton(
-                    engine = engine,
-                    text = s.cancel,
-                    primary = false,
-                    modifier = Modifier.weight(1f),
-                    onClick = { controller.showAppOverrideDialog = false },
-                )
-                DualActionButton(
-                    engine = engine,
-                    text = s.save,
-                    primary = true,
-                    modifier = Modifier.weight(1f),
-                    onClick = {
-                        val nextGuard = guard.copy(blockedCountries = parsedGuardCountries)
-                        val next = if (enabled && inheritGlobal) {
-                            null
-                        } else {
-                            AppOverride(
-                                packageName = pkg,
-                                enabled = enabled,
-                                inheritGlobal = inheritGlobal,
-                                regionId = if (inheritGlobal) null else regionId,
-                                deviceId = if (inheritGlobal) null else deviceId,
-                                features = if (inheritGlobal) null else features,
-                                guard = if (inheritGlobal) null else nextGuard,
-                            )
-                        }
-                        controller.saveAppOverride(next)
-                        controller.showAppOverrideDialog = false
                     },
                 )
             }

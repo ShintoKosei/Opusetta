@@ -115,6 +115,7 @@ import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.input.pointer.pointerInput
@@ -160,6 +161,7 @@ import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.CardColors
 import top.yukonga.miuix.kmp.basic.CardDefaults
 import top.yukonga.miuix.kmp.basic.Icon
+import top.yukonga.miuix.kmp.basic.LinearProgressIndicator as MiuixLinearProgressIndicator
 import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
 import top.yukonga.miuix.kmp.basic.Scaffold
 import top.yukonga.miuix.kmp.basic.SmallTitle
@@ -181,6 +183,8 @@ import top.yukonga.miuix.kmp.glass.GlassTopAppBar
 import top.yukonga.miuix.kmp.glass.GlassTopAppBarDefaults
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.symbol.Back
+import top.yukonga.miuix.kmp.icon.symbol.Close1
+import top.yukonga.miuix.kmp.icon.symbol.Refresh
 import top.yukonga.miuix.kmp.interfaces.ExperimentalScrollBarApi
 import top.yukonga.miuix.kmp.layout.DialogMotion
 import top.yukonga.miuix.kmp.material.isRuntimeShaderSupported
@@ -306,10 +310,17 @@ fun SettingsTab(
             }
         }
 
-        // 4. Other (About Opusetta)
+        // 4. Other (Usage & diagnostics + About Opusetta)
         item(key = "sec_other") {
             DualSectionTitle(engine = engine, text = s.sectionOther)
             DualGroupCard(engine = engine) {
+                DualSwitchRow(
+                    engine = engine,
+                    title = s.usageDiagnosticsTitle,
+                    summary = s.usageDiagnosticsSummary,
+                    checked = config.usageDiagnosticsEnabled,
+                    onCheckedChange = controller::setUsageDiagnosticsEnabled,
+                )
                 val upd = controller.updateResult
                 val verSummary = if (upd is UpdateCheckResult.Available) {
                     "v${BuildConfig.VERSION_NAME} · ${s.updateAvailableSummary(upd.latestTag)}"
@@ -1679,18 +1690,32 @@ internal fun AboutUpdateDialog(
                         fontSize = 12.sp,
                         color = labelInk,
                     )
-                    if (downloadState.progress != null) {
+                    if (engine == UiEngine.MIUIX) {
+                        if (downloadState.progress != null) {
+                            MiuixLinearProgressIndicator(
+                                progress = { downloadState.progress },
+                                modifier = Modifier.fillMaxWidth(),
+                            )
+                        } else {
+                            MiuixLinearProgressIndicator(
+                                progress = null,
+                                modifier = Modifier.fillMaxWidth(),
+                            )
+                        }
+                    } else if (downloadState.progress != null) {
                         LinearProgressIndicator(
                             progress = { downloadState.progress },
                             modifier = Modifier.fillMaxWidth(),
                             color = primaryInk,
                             trackColor = trackInk,
+                            strokeCap = StrokeCap.Round,
                         )
                     } else {
                         LinearProgressIndicator(
                             modifier = Modifier.fillMaxWidth(),
                             color = primaryInk,
                             trackColor = trackInk,
+                            strokeCap = StrokeCap.Round,
                         )
                     }
                 }
@@ -1703,11 +1728,19 @@ internal fun AboutUpdateDialog(
                     verticalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
                     M3Text(text = s.updateVerifyingSha, fontSize = 12.sp, color = labelInk)
-                    LinearProgressIndicator(
-                        modifier = Modifier.fillMaxWidth(),
-                        color = primaryInk,
-                        trackColor = trackInk,
-                    )
+                    if (engine == UiEngine.MIUIX) {
+                        MiuixLinearProgressIndicator(
+                            progress = null,
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                    } else {
+                        LinearProgressIndicator(
+                            modifier = Modifier.fillMaxWidth(),
+                            color = primaryInk,
+                            trackColor = trackInk,
+                            strokeCap = StrokeCap.Round,
+                        )
+                    }
                 }
             }
             is UpdateDownloadState.ReadyToInstall -> {
@@ -1732,7 +1765,7 @@ internal fun AboutUpdateDialog(
     }
 
     val dialogTitle = if (forceUpdate) s.updateForceTitle else s.aboutReleasesTitle
-    val downloadBtnText = if (downloadState is UpdateDownloadState.ReadyToInstall) s.updateInstallApk else s.updateDownloadShort
+    val downloadBtnText = if (downloadState is UpdateDownloadState.ReadyToInstall) s.updateInstallApk else s.updateDownloadAction
 
     @Composable
     fun RecheckCircleButton() {
@@ -1752,10 +1785,47 @@ internal fun AboutUpdateDialog(
                     strokeWidth = 2.dp,
                     color = btnTint,
                 )
+            } else if (engine == UiEngine.MIUIX) {
+                Icon(
+                    painter = rememberSymbolPainter(MiuixIcons.Symbol.Refresh),
+                    contentDescription = s.updateRecheck,
+                    tint = btnTint,
+                    modifier = Modifier.size(18.dp),
+                )
             } else {
                 M3Icon(
                     imageVector = Icons.Rounded.Refresh,
                     contentDescription = s.updateRecheck,
+                    tint = btnTint,
+                    modifier = Modifier.size(18.dp),
+                )
+            }
+        }
+    }
+
+    @Composable
+    fun CloseCircleButton(onClick: () -> Unit) {
+        val btnBg = if (engine == UiEngine.MIUIX) MiuixTheme.colorScheme.secondaryVariant else MaterialTheme.colorScheme.surfaceContainerHighest
+        val btnTint = if (engine == UiEngine.MIUIX) MiuixTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant
+        Box(
+            modifier = Modifier
+                .size(34.dp)
+                .clip(CircleShape)
+                .background(btnBg)
+                .clickable(onClick = onClick),
+            contentAlignment = Alignment.Center,
+        ) {
+            if (engine == UiEngine.MIUIX) {
+                Icon(
+                    painter = rememberSymbolPainter(MiuixIcons.Symbol.Close1),
+                    contentDescription = s.close,
+                    tint = btnTint,
+                    modifier = Modifier.size(18.dp),
+                )
+            } else {
+                M3Icon(
+                    imageVector = Icons.Rounded.Close,
+                    contentDescription = s.close,
                     tint = btnTint,
                     modifier = Modifier.size(18.dp),
                 )
@@ -1790,7 +1860,15 @@ internal fun AboutUpdateDialog(
                         color = MiuixTheme.colorScheme.onSurface,
                         modifier = Modifier.weight(1f),
                     )
-                    RecheckCircleButton()
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        RecheckCircleButton()
+                        if (!forceUpdate) {
+                            CloseCircleButton(onClick = { dismiss?.invoke() ?: onDismiss() })
+                        }
+                    }
                 }
                 Column(
                     modifier = Modifier
@@ -1801,7 +1879,7 @@ internal fun AboutUpdateDialog(
                     MirrorSelectorSection()
                     DownloadProgressSection()
                     Card(
-                        modifier = Modifier.padding(bottom = 12.dp),
+                        modifier = Modifier.padding(bottom = if (apkDownloadUrl != null || forceUpdate) 12.dp else 0.dp),
                         colors = CardColors(
                             color = MiuixTheme.colorScheme.secondaryVariant,
                             contentColor = MiuixTheme.colorScheme.onSurface,
@@ -1839,27 +1917,29 @@ internal fun AboutUpdateDialog(
                         )
                     }
                 }
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                ) {
-                    if (apkDownloadUrl != null) {
-                        TextButton(
-                            modifier = Modifier.weight(1f),
-                            enabled = !isDownloadingOrVerifying,
-                            onClick = onDownloadOrInstall,
-                            text = downloadBtnText,
-                            colors = ButtonDefaults.textButtonColorsPrimary(),
-                        )
+                if (apkDownloadUrl != null || forceUpdate) {
+                    Column(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        if (apkDownloadUrl != null) {
+                            TextButton(
+                                modifier = Modifier.fillMaxWidth(),
+                                enabled = !isDownloadingOrVerifying,
+                                onClick = onDownloadOrInstall,
+                                text = downloadBtnText,
+                                colors = ButtonDefaults.textButtonColorsPrimary(),
+                            )
+                        }
+                        if (forceUpdate) {
+                            TextButton(
+                                modifier = Modifier.fillMaxWidth(),
+                                onClick = onExitApp,
+                                text = s.updateExitApp,
+                                colors = if (apkDownloadUrl != null) ButtonDefaults.textButtonColors() else ButtonDefaults.textButtonColorsPrimary(),
+                            )
+                        }
                     }
-                    TextButton(
-                        modifier = Modifier.weight(1f),
-                        onClick = {
-                            if (forceUpdate) onExitApp() else (dismiss?.invoke() ?: onDismiss())
-                        },
-                        text = if (forceUpdate) s.updateExitApp else s.close,
-                        colors = if (apkDownloadUrl != null) ButtonDefaults.textButtonColors() else ButtonDefaults.textButtonColorsPrimary(),
-                    )
                 }
             }
         }
@@ -1883,7 +1963,15 @@ internal fun AboutUpdateDialog(
                         style = MaterialTheme.typography.headlineSmall,
                         modifier = Modifier.weight(1f),
                     )
-                    RecheckCircleButton()
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        RecheckCircleButton()
+                        if (!forceUpdate) {
+                            CloseCircleButton(onClick = onDismiss)
+                        }
+                    }
                 }
             },
             text = {
@@ -1922,27 +2010,31 @@ internal fun AboutUpdateDialog(
                             }
                         }
                     }
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(10.dp),
-                    ) {
-                        if (apkDownloadUrl != null) {
-                            DualActionButton(
-                                engine = engine,
-                                text = downloadBtnText,
-                                primary = true,
-                                enabled = !isDownloadingOrVerifying,
-                                modifier = Modifier.weight(1f),
-                                onClick = onDownloadOrInstall,
-                            )
+                    if (apkDownloadUrl != null || forceUpdate) {
+                        Column(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            if (apkDownloadUrl != null) {
+                                DualActionButton(
+                                    engine = engine,
+                                    text = downloadBtnText,
+                                    primary = true,
+                                    enabled = !isDownloadingOrVerifying,
+                                    modifier = Modifier.fillMaxWidth(),
+                                    onClick = onDownloadOrInstall,
+                                )
+                            }
+                            if (forceUpdate) {
+                                DualActionButton(
+                                    engine = engine,
+                                    text = s.updateExitApp,
+                                    primary = apkDownloadUrl == null,
+                                    modifier = Modifier.fillMaxWidth(),
+                                    onClick = onExitApp,
+                                )
+                            }
                         }
-                        DualActionButton(
-                            engine = engine,
-                            text = if (forceUpdate) s.updateExitApp else s.close,
-                            primary = apkDownloadUrl == null,
-                            modifier = Modifier.weight(1f),
-                            onClick = { if (forceUpdate) onExitApp() else onDismiss() },
-                        )
                     }
                 }
             },
