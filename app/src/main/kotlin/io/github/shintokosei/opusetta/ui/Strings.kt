@@ -44,7 +44,9 @@ class Strings private constructor(
 
     private fun str(@StringRes id: Int, vararg args: Any): String {
         val r = res ?: return ""
-        return if (args.isEmpty()) r.getString(id) else r.getString(id, *args)
+        val raw = if (args.isEmpty()) r.getString(id) else r.getString(id, *args)
+        val brand = io.github.shintokosei.opusetta.data.HookStatus.detectedFrameworkBrand
+        return if (brand != "LSPosed" && raw.contains("LSPosed")) raw.replace("LSPosed", brand) else raw
     }
 
     val appName get() = res?.getString(R.string.app_name) ?: "Opusetta"

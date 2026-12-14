@@ -148,10 +148,12 @@ fun TargetsTab(
 
     LaunchedEffect(listState, filtered.size) {
         androidx.compose.runtime.snapshotFlow {
-            listState.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 0
-        }.collect { lastIdx ->
-            if (visibleCount < filtered.size && lastIdx >= pagedApps.size - 8) {
-                visibleCount = (visibleCount + 30).coerceAtMost(filtered.size)
+            val info = listState.layoutInfo
+            val lastIdx = info.visibleItemsInfo.lastOrNull()?.index ?: 0
+            Triple(lastIdx, info.totalItemsCount, listState.canScrollForward)
+        }.collect { (lastIdx, totalItems, canScrollForward) ->
+            if (visibleCount < filtered.size && (!canScrollForward || (totalItems > 0 && lastIdx >= totalItems - 3))) {
+                visibleCount = (visibleCount + 40).coerceAtMost(filtered.size)
             }
         }
     }
@@ -172,98 +174,15 @@ fun TargetsTab(
                 )
             }
         }
-        // Full-screen LSPosed search overlay is hosted in MainShell (ScopeAndLocationSearchOverlays)
-
-        // Live Hot-Reload card (migrated from Overview tab into Scope tab)
-        if (hookState.isActive && hookState.runningTargets.isNotEmpty()) {
-            item(key = "scope_hot_reload_banner") {
-                val targetNames = remember(hookState.runningTargets, installedByPkg) {
-                    val pm = context.packageManager
-                    hookState.runningTargets.joinToString(" · ") { t ->
-                        val known = installedByPkg[t.packageName]?.label?.takeIf { it.isNotBlank() }
-                            ?: runCatching {
-                                pm.getApplicationLabel(pm.getApplicationInfo(t.packageName, 0)).toString().trim()
-                            }.getOrNull()
-                        "${resolveTargetDisplayName(t.packageName, known)} (${t.pid})"
-                    }
-                }
-                val bannerBg = if (hookState.hasStaleTargets) {
-                    statusColors.warnContainer
-                } else {
-                    activeHeroSurfaceColor(engine)
-                }
-                val titleColor = if (hookState.hasStaleTargets) {
-                    statusColors.warn
-                } else if (engine == UiEngine.MIUIX) {
-                    MiuixTheme.colorScheme.onSurface
-                } else {
-                    MaterialTheme.colorScheme.onSurface
-                }
-                val anyReloading = hookState.reloadingPids.isNotEmpty()
-                val shape = RoundedCornerShape(if (engine == UiEngine.MIUIX) 20.dp else 22.dp)
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = if (engine == UiEngine.MIUIX) 12.dp else 16.dp)
-                        .padding(bottom = 12.dp)
-                        .clip(shape)
-                        .background(bannerBg)
-                        .padding(horizontal = 14.dp, vertical = 12.dp),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Column(
-                        modifier = Modifier.weight(1f),
-                        verticalArrangement = Arrangement.spacedBy(2.dp),
-                    ) {
-                        val headline = if (hookState.hasStaleTargets) {
-                            "${s.staleBadge} · ${s.hotReloadAction}"
-                        } else {
-                            "${s.runningBadge} · ${s.hotReloadAction}"
-                        }
-                        if (engine == UiEngine.MIUIX) {
-                            Text(
-                                text = headline,
-                                style = MiuixTheme.textStyles.headline2,
-                                fontWeight = FontWeight.SemiBold,
-                                color = titleColor,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                        } else {
-                            M3Text(
-                                text = headline,
-                                style = MaterialTheme.typography.titleSmall,
-                                fontWeight = FontWeight.SemiBold,
-                                color = titleColor,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                        }
-                        DualBodyText(engine = engine, text = targetNames, secondary = true)
-                    }
-                    DualActionButton(
-                        engine = engine,
-                        text = if (anyReloading) s.hotReloadingBadge else s.hotReloadAction,
-                        primary = hookState.hasStaleTargets,
-                        enabled = !anyReloading,
-                        onClick = { controller.hotReloadAll() },
-                    )
-                }
-            }
-        }
+        // Full-screen search overlay is hosted in MainShell (ScopeAndLocationSearchOverlays)
 
         items(pagedApps, key = { it.packageName }) { app ->
             val inScope = app.packageName in hookState.scope
             val runningInfos = hookState.targetsFor(app.packageName)
             val isRunning = runningInfos.isNotEmpty()
-            val isStale = runningInfos.any { it.isStale }
-            val isReloading = runningInfos.any { it.pid in hookState.reloadingPids }
             val override = config.appOverrides[app.packageName]
 
             val badgeSpec: Triple<String, androidx.compose.ui.graphics.Color, androidx.compose.ui.graphics.Color>? = when {
-                isReloading -> Triple(s.hotReloadingBadge, statusColors.warnContainer, statusColors.warn)
-                isStale -> Triple(s.staleBadge, statusColors.warnContainer, statusColors.warn)
                 isRunning -> Triple(s.runningBadge, statusColors.okContainer, statusColors.ok)
                 inScope && override != null && !override.enabled -> Triple(s.pausedBadge, statusColors.warnContainer, statusColors.warn)
                 inScope && override != null && !override.inheritGlobal -> Triple(s.overrideBadge, statusColors.okContainer, statusColors.ok)
@@ -537,13 +456,6 @@ fun AppConfigPage(
                             DualBodyText(engine = engine, text = packageName, secondary = true)
                         }
                         when {
-                            isReloading -> DualBadge(engine, s.hotReloadingBadge, statusColors.warnContainer, statusColors.warn)
-                            isStale && primaryTarget != null -> DualBadge(
-                                engine,
-                                "${s.staleBadge} · ${primaryTarget.pid}",
-                                statusColors.warnContainer,
-                                statusColors.warn,
-                            )
                             primaryTarget != null -> DualBadge(
                                 engine,
                                 "${s.runningBadge} · ${primaryTarget.pid}",
@@ -560,27 +472,13 @@ fun AppConfigPage(
                     }
 
                     Spacer(Modifier.height(14.dp))
-                    Row(
+                    DualActionButton(
+                        engine = engine,
+                        text = s.launchAppAction,
+                        primary = false,
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(10.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        DualActionButton(
-                            engine = engine,
-                            text = if (isReloading) s.hotReloadingBadge else s.hotReloadAction,
-                            primary = isStale,
-                            enabled = isRunning && !isReloading,
-                            modifier = Modifier.weight(1f),
-                            onClick = { controller.hotReloadPackage(runningInfos) },
-                        )
-                        DualActionButton(
-                            engine = engine,
-                            text = s.launchAppAction,
-                            primary = false,
-                            modifier = Modifier.weight(1f),
-                            onClick = { controller.launchApp(packageName) },
-                        )
-                    }
+                        onClick = { controller.launchApp(packageName) },
+                    )
                     if (!isRunning && inScope) {
                         Spacer(Modifier.height(8.dp))
                         DualBodyText(engine = engine, text = s.appConfigNotRunningHint, secondary = true)

@@ -12,6 +12,7 @@ captures/
 dist/
 local.properties
 keystore.properties
+.local-version.properties
 
 # IDE & OS
 .idea/

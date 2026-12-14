@@ -969,7 +969,7 @@ private fun ModuleStatusHeroCard(
         else -> s.statusModuleInactive
     }
     val apiLine = if (hookState.isActive) {
-        val fw = hookState.frameworkDisplay.takeIf { it != "-" } ?: "LSPosed"
+        val fw = hookState.frameworkDisplay.takeIf { it != "-" } ?: io.github.shintokosei.opusetta.data.HookStatus.detectedFrameworkBrand
         val api = if (hookState.apiVersion > 0) hookState.apiVersion else 102
         "$fw / API $api"
     } else {

@@ -78,25 +78,51 @@ data class HookState(
         runningTargets.filter { it.packageName == packageName }
 
     val frameworkDisplay: String
-        get() = when {
-            frameworkVersion.isNotBlank() && frameworkVersion != "-" && frameworkVersionCode > 0L ->
-                "$frameworkName v$frameworkVersion ($frameworkVersionCode)"
-            frameworkVersion.isNotBlank() && frameworkVersion != "-" ->
-                "$frameworkName v$frameworkVersion"
-            frameworkVersionCode > 0L ->
-                "$frameworkName build $frameworkVersionCode"
-            else -> "-"
+        get() {
+            val brand = frameworkName.takeIf { it.isNotBlank() && it != "-" } ?: HookStatus.detectedFrameworkBrand
+            val rawVer = frameworkVersion.trim()
+            if (rawVer.isBlank() || rawVer == "-") {
+                return if (frameworkVersionCode > 0L) "$brand build $frameworkVersionCode" else "-"
+            }
+            // Strip leading 'v'/'V' and any trailing commit hash after "(code)" (e.g. Vector "2.2 (3120) abc1234")
+            val noPrefix = rawVer.trimStart('v', 'V').trim()
+            val cleaned = Regex("^([^\\s]+(?:\\s+\\(\\d+\\))?)").find(noPrefix)?.groupValues?.get(1)?.trim() ?: noPrefix
+            val codeToken = "($frameworkVersionCode)"
+            return when {
+                frameworkVersionCode > 0L && cleaned.contains(codeToken) -> "$brand v$cleaned"
+                frameworkVersionCode > 0L -> "$brand v$cleaned ($frameworkVersionCode)"
+                else -> "$brand v$cleaned"
+            }
         }
 }
 
 object HookStatus {
     private const val TAG = "Opusetta"
-    private const val LIVE_POLL_MS = 2000L
+    private const val LIVE_POLL_MS = 1000L
 
-    @Volatile private var service: XposedService? = null
+    @Volatile private var retainedService: XposedService? = null
+    @Volatile private var lastKnownFrameworkName: String? = null
     @Volatile private var registered = false
     @Volatile private var appContext: Context? = null
     @Volatile private var foregroundActive = false
+
+    val detectedFrameworkBrand: String
+        get() {
+            lastKnownFrameworkName?.takeIf { it.isNotBlank() && it != "-" }?.let { return it }
+            val ctx = appContext ?: return "LSPosed"
+            val pm = ctx.packageManager
+            val hasVector = runCatching { pm.getPackageInfo("org.matrix.vector.manager", 0) }.isSuccess
+            if (hasVector) {
+                lastKnownFrameworkName = "Vector"
+                return "Vector"
+            }
+            val hasLsp = runCatching { pm.getPackageInfo("org.lsposed.manager", 0) }.isSuccess
+            if (hasLsp) {
+                lastKnownFrameworkName = "LSPosed"
+                return "LSPosed"
+            }
+            return "LSPosed"
+        }
 
     private val scheduler = Executors.newSingleThreadScheduledExecutor { r ->
         Thread(r, "Opusetta-lsp-monitor").apply { isDaemon = true }
@@ -106,7 +132,7 @@ object HookStatus {
     private val _state = MutableStateFlow(HookState())
     val state: StateFlow<HookState> = _state.asStateFlow()
 
-    fun currentService(): XposedService? = service
+    fun currentService(): XposedService? = retainedService
 
     @Synchronized
     fun init(context: Context) {
@@ -120,10 +146,11 @@ object HookStatus {
                 }
 
                 override fun onServiceDied(svc: XposedService) {
-                    if (service === svc) service = null
+                    if (retainedService === svc) retainedService = null
                     _state.value = HookState(
                         serviceBound = false,
                         settled = true,
+                        frameworkName = detectedFrameworkBrand,
                         lastUpdatedAt = System.currentTimeMillis(),
                     )
                     Log.w(TAG, "XposedService died, marked inactive")
@@ -155,7 +182,7 @@ object HookStatus {
     }
 
     private fun handleBind(svc: XposedService) {
-        service = svc
+        retainedService = svc
         val scopeList = runCatching { svc.scope.toSet() }.getOrDefault(emptySet())
         val targets = readRunningTargets(svc)
         val now = System.currentTimeMillis()
@@ -169,7 +196,8 @@ object HookStatus {
         Log.i(TAG, "XposedService bound: scope=$scopeList running=${targets.size}")
 
         scheduler.execute {
-            val name = runCatching { svc.frameworkName }.getOrDefault("LSPosed")
+            val name = runCatching { svc.frameworkName }.getOrNull()?.takeIf { it.isNotBlank() } ?: detectedFrameworkBrand
+            lastKnownFrameworkName = name
             val ver = runCatching { svc.frameworkVersion }.getOrDefault("-")
             val code = runCatching { svc.frameworkVersionCode }.getOrDefault(0L)
             val api = runCatching { svc.apiVersion }.getOrDefault(XposedService.API_102)
@@ -189,18 +217,30 @@ object HookStatus {
     }
 
     private fun pollOnceSafe() {
-        val svc = service ?: return
+        val svc = retainedService ?: return
         try {
             val scopeSet = svc.scope.toSet()
             val targets = readRunningTargets(svc)
+            val name = runCatching { svc.frameworkName }.getOrNull()?.takeIf { it.isNotBlank() } ?: detectedFrameworkBrand
+            lastKnownFrameworkName = name
+            val ver = runCatching { svc.frameworkVersion }.getOrDefault(_state.value.frameworkVersion)
+            val code = runCatching { svc.frameworkVersionCode }.getOrDefault(_state.value.frameworkVersionCode)
+            val api = runCatching { svc.apiVersion }.getOrDefault(_state.value.apiVersion)
             val cur = _state.value
             val changed = !cur.serviceBound ||
                 cur.scope != scopeSet ||
+                cur.frameworkName != name ||
+                cur.frameworkVersion != ver ||
+                cur.frameworkVersionCode != code ||
                 !sameTargets(cur.runningTargets, targets)
             if (changed) {
                 _state.value = cur.copy(
                     serviceBound = true,
                     settled = true,
+                    frameworkName = name,
+                    frameworkVersion = ver,
+                    frameworkVersionCode = code,
+                    apiVersion = api,
                     scope = scopeSet,
                     runningTargets = targets,
                     lastUpdatedAt = System.currentTimeMillis(),
@@ -208,16 +248,13 @@ object HookStatus {
             }
         } catch (t: Throwable) {
             Log.w(TAG, "Live monitor poll failed: ${t.javaClass.simpleName}: ${t.message}")
-            val disconnected = t is android.os.DeadObjectException ||
-                t is android.os.RemoteException ||
-                t is SecurityException ||
-                t.cause is android.os.DeadObjectException ||
-                t.cause is android.os.RemoteException
-            if (disconnected) {
-                if (service === svc) service = null
-                _state.value = HookState(
+            // Retain `retainedService` so re-enabling the module in LSPosed/Vector recovers in <1s without restart.
+            // Only `onServiceDied` clears `retainedService`.
+            if (_state.value.serviceBound || !_state.value.settled) {
+                _state.value = _state.value.copy(
                     serviceBound = false,
                     settled = true,
+                    frameworkName = detectedFrameworkBrand,
                     lastUpdatedAt = System.currentTimeMillis(),
                 )
             }
@@ -240,7 +277,7 @@ object HookStatus {
         info: RunningTargetInfo,
         onResult: (HotReloadResult.Status, String?) -> Unit,
     ) {
-        val svc = service
+        val svc = retainedService
         if (svc == null) {
             onResult(HotReloadResult.Status.FAILED, "Xposed service not connected")
             return
@@ -308,7 +345,7 @@ object HookStatus {
         requestScopeList(listOf(packageName), onResult)
 
     fun requestScopeList(packageNames: List<String>, onResult: (Boolean, String?) -> Unit) {
-        val svc = service
+        val svc = retainedService
         if (svc == null) {
             onResult(false, "Xposed service not connected")
             return
@@ -338,7 +375,7 @@ object HookStatus {
     }
 
     fun removeScope(packageName: String, onResult: (Boolean, String?) -> Unit) {
-        val svc = service
+        val svc = retainedService
         if (svc == null) {
             onResult(false, "Xposed service not connected")
             return
