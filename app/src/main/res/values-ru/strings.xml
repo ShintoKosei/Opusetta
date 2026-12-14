@@ -1,0 +1,395 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_subtitle">Подмена среды устройства · API 102</string>
+    <string name="list_separator">", "</string>
+
+    <!-- Tabs -->
+    <string name="tab_overview">Главная</string>
+    <string name="tab_location">Локация</string>
+    <string name="tab_targets">Область</string>
+    <string name="tab_settings">Настройки</string>
+
+    <!-- Status -->
+    <string name="status_running">Активен</string>
+    <string name="status_inactive">Неактивен</string>
+    <string name="status_paused">Пауза</string>
+    <string name="status_module_active">Модуль активен</string>
+    <string name="status_module_inactive">Модуль неактивен</string>
+    <string name="status_hint_enable">Включите модуль в LSPosed, выберите целевые приложения и перезапустите их</string>
+    <string name="lsp_api_line">LSP API %1$d</string>
+    <string name="lsp_scoped_none">Целевые приложения не выбраны</string>
+    <string name="lsp_scoped_count">Выбрано приложений: %1$d</string>
+    <string name="lsp_scoped_names">Выбрано: %1$s</string>
+    <string name="lsp_scoped_names_more">Выбрано: %1$s (всего %2$d)</string>
+    <string name="status_scope_count">Выбрано: %1$d · активных процессов: %2$d</string>
+    <string name="stat_scoped_title">Область</string>
+    <string name="stat_features_title">Подмена</string>
+    <string name="lsp_scoped_count_line">Выбрано: %1$d</string>
+    <string name="disable_master_title">Отключить глобальную подмену?</string>
+    <string name="disable_master_message">Все наследующие приложения сразу получат реальные системные API (SIM, регион, часовой пояс, геолокацию и ID устройства). Без защиты при запуске реальная среда будет раскрыта!</string>
+    <string name="disable_master_confirm">Отключить</string>
+    <string name="live_monitoring_badge">Онлайн</string>
+    <string name="hot_reload_action">Горячая перезагрузка</string>
+    <string name="hot_reload_all_action">Перезагрузить все</string>
+    <string name="hot_reload_ing_badge">Перезагрузка…</string>
+    <string name="stale_badge">Устарело</string>
+    <string name="launch_app_action">Открыть</string>
+    <string name="hot_reload_success_msg">Горячая перезагрузка выполнена (перезапуск не требуется)</string>
+    <string name="hot_reload_summary_ok">Перезагружено процессов: %1$d</string>
+    <string name="hot_reload_summary_partial">Перезагрузка: успешно %1$d, ошибок %2$d</string>
+    <string name="hot_reload_fail">Ошибка перезагрузки</string>
+    <string name="hot_reload_fail_detail">Ошибка перезагрузки: %1$s</string>
+    <string name="launch_app_failed_msg">Не удалось запустить приложение</string>
+
+    <!-- IP Geo & Audit -->
+    <string name="exit_ip">Выходной IP</string>
+    <string name="exit_ip_mask_toggle_desc">Показать или скрыть полный IP</string>
+    <string name="checking">Проверка…</string>
+    <string name="check_failed_retry">Ошибка проверки · Нажмите для повтора</string>
+    <string name="tap_to_check">Нажмите для проверки</string>
+    <string name="refresh">Обновить</string>
+    <string name="apply_matched_region">Синхр.</string>
+    <string name="ip_audit_action">Аудит IP</string>
+    <string name="ip_risk_score_label">Риск %1$d</string>
+    <string name="ip_audit_title">Аудит IP и защита от блокировок</string>
+    <string name="ip_audit_running">Параллельная проверка узлов, IPv4/IPv6, IPPure/IPInfo и системного DNS…</string>
+    <string name="ip_audit_re_run">Проверить снова</string>
+    <string name="ip_audit_pass_banner">Проверка пройдена · Чистый выходной IP и защита в норме</string>
+    <string name="ip_audit_warn_banner">Есть предупреждения · Проверьте пункты ниже</string>
+    <string name="ip_audit_fail_banner">Обнаружена опасная утечка · Исправьте перед запуском приложений</string>
+    <string name="ip_audit_level_pass">ОК</string>
+    <string name="ip_audit_level_warn">ВНИМАНИЕ</string>
+    <string name="ip_audit_level_fail">ОПАСНО</string>
+    <string name="ip_audit_external_section">Внешние онлайн-проверки (браузер)</string>
+    <string name="ip_audit_open_browser_fail">Не удалось открыть браузер</string>
+    <string name="ip_datacenter_warn">Обнаружен IP дата-центра / хостинга. Репутация IP не зависит от подмены устройства; рекомендуется резидентный IP.</string>
+    <string name="ip_proxy_warn">IP помечен как прокси / VPN. Антифрод может ограничивать такие диапазоны; лучше использовать чистый резидентный выход.</string>
+    <string name="ip_mismatch_warn">Выходной IP находится в %1$s, а регион подмены — %2$s. Несоответствие может выглядеть подозрительно.</string>
+    <string name="disclaimer">Модуль изменяет только сигналы устройства внутри выбранных процессов. Доступность также зависит от репутации IP. После смены модели Build перезапустите целевое приложение.</string>
+
+    <!-- Regions -->
+    <string name="section_regions">Регион подмены</string>
+    <string name="add_custom_region">Свой</string>
+    <string name="browse_all_regions">Все регионы</string>
+    <string name="long_press_to_edit">Удерживайте для правки</string>
+    <string name="region_picker_title">Выбор региона подмены</string>
+    <string name="region_search_hint">Поиск по региону, ISO, городу или оператору</string>
+    <string name="region_picker_hint">Нажатие — выбор · Звезда — закрепить · Удержание — просмотр/правка</string>
+    <string name="pinned_regions_section">Закреплённые</string>
+    <string name="pinned_home_empty_title">Нет закреплённых регионов</string>
+    <string name="pinned_home_empty_summary">Откройте каталог регионов и отметьте нужные звездой для закрепления на главной</string>
+    <string name="all_safe_regions_section">По странам</string>
+    <string name="area_all">Все</string>
+    <string name="area_europe">Европа</string>
+    <string name="area_americas">Сев. Америка</string>
+    <string name="area_apac">АТР</string>
+    <string name="area_mea_latam">Лат. Ам./БВ</string>
+    <string name="area_guarded">Заблокир.</string>
+    <string name="claude_guarded_badge">Ограниченный регион</string>
+    <string name="pin_region_action">Закрепить</string>
+    <string name="unpin_region_action">Открепить</string>
+    <string name="modified_tag">Изменено</string>
+    <string name="restore_preset_default">Сбросить пресет</string>
+    <string name="restored_preset_msg">Пресет восстановлен к значению по умолчанию</string>
+    <string name="built_in_tag">Встроенный</string>
+    <string name="custom_tag">Свой</string>
+    <string name="section_env_preview">Среда, видимая целевым приложениям</string>
+    <string name="env_country_carrier">Страна / Оператор</string>
+    <string name="env_mcc_mnc">MCC / MNC</string>
+    <string name="env_locale_tz">Язык / Часовой пояс</string>
+    <string name="env_location">Координаты</string>
+    <string name="env_device_model">Модель устройства</string>
+    <string name="env_signals">Активные сигналы</string>
+    <string name="env_guard">Защита при запуске</string>
+    <string name="env_nearby_wifi">Симуляция Wi-Fi рядом</string>
+    <string name="tap_to_regenerate">Обновить</string>
+    <string name="tap_to_view_wifi">Точки Wi-Fi</string>
+    <string name="tap_to_pick_location">На карте</string>
+    <string name="wifi_preview_title">Сгенерированные точки Wi-Fi</string>
+    <string name="wifi_preview_summary">Синтетические точки доступа, возвращаемые приложениям через WifiManager.getScanResults()</string>
+    <string name="wifi_view_row_title">Просмотр сгенерированных Wi-Fi</string>
+    <string name="wifi_regenerate_batch">Сгенерировать заново</string>
+    <string name="close">Закрыть</string>
+    <string name="wifi_regenerated_msg">Сгенерированы точки Wi-Fi (основная: %1$s)</string>
+    <string name="disabled_label">Отключено</string>
+    <string name="enabled_label">Включено</string>
+    <string name="drift_on_format">" (±%1$dм / %2$dс дрейф)"</string>
+
+    <!-- Region / Device / Seed Dialogs -->
+    <string name="dialog_region_add_title">Добавить свой регион</string>
+    <string name="dialog_region_inspect_title">Просмотр / Настройка пресета</string>
+    <string name="dialog_region_edit_title">Изменить свой регион</string>
+    <string name="dialog_region_modified_summary">Встроенный пресет изменён; вы можете отредактировать его или сбросить ниже.</string>
+    <string name="dialog_region_builtin_summary">Встроенный безопасный пресет. Можно просмотреть или переопределить любые поля.</string>
+    <string name="dialog_region_custom_summary">Пользовательский пресет региона. Изменения синхронизируются сразу.</string>
+    <string name="dialog_region_field_label">Название (напр. Швейцария · Цюрих)</string>
+    <string name="dialog_region_field_iso">Код ISO (2 буквы)</string>
+    <string name="dialog_region_field_timezone">Часовой пояс (IANA)</string>
+    <string name="dialog_region_field_carrier">Оператор</string>
+    <string name="dialog_region_field_city">Город</string>
+    <string name="dialog_region_field_lat">Широта (Lat)</string>
+    <string name="dialog_region_field_lon">Долгота (Lon)</string>
+    <string name="dialog_device_field_name">Отображаемое имя</string>
+    <string name="dialog_device_saved_header">Сохранённые модели:</string>
+    <string name="dialog_seed_summary">Оставьте пустым для авто-генерации по iso_locale; введите текст для фиксированного ID.</string>
+    <string name="dialog_seed_field">Строка seed (пусто = авто)</string>
+    <string name="dialog_seed_generate_random">Случайный ID</string>
+
+    <!-- Targets tab -->
+    <string name="search_apps_hint">Поиск приложений…</string>
+    <string name="show_system_apps">Показать системные приложения</string>
+    <string name="section_scoped_apps">Область LSPosed и правила</string>
+    <string name="section_installed_apps">Установленные приложения</string>
+    <string name="scoped_badge">В области</string>
+    <string name="running_badge">Запущено</string>
+    <string name="override_badge">Свои правила</string>
+    <string name="paused_badge">Пауза</string>
+    <string name="inherit_global_summary">Наследует глобальный профиль</string>
+    <string name="add_to_scope">Добавить</string>
+    <string name="remove_from_scope">Убрать</string>
+    <string name="configure_rule">Правило</string>
+    <string name="app_config_scope_title">Включить в область LSPosed</string>
+    <string name="app_config_scope_summary">Применять хуки модуля к этому приложению (требуется одобрение LSPosed)</string>
+    <string name="app_config_enable_spoofing_title">Включить подмену для этого приложения</string>
+    <string name="app_config_inherit_global_title">Наследовать глобальный профиль</string>
+    <string name="app_config_inherit_global_summary">Отключите, чтобы задать регион, модель и сигналы отдельно</string>
+    <string name="app_config_not_running_hint">Приложение не запущено</string>
+    <string name="app_config_reset_override">Сбросить к глобальному профилю</string>
+    <string name="app_config_apply_countries">Применить коды стран</string>
+    <string name="scope_requires_lsp">Нет связи со службой LSPosed</string>
+
+    <!-- Settings tab -->
+    <string name="section_master">Основные переключатели</string>
+    <string name="master_switch_title">Глобальный переключатель подмены</string>
+    <string name="master_switch_summary">При отключении все наследующие приложения получают реальные системные API</string>
+    <string name="ip_link_title">Автовыбор региона по IP</string>
+    <string name="ip_link_summary">Автоматически переключать пресет под страну выходного IP</string>
+
+    <!-- Pre-Launch Guard -->
+    <string name="section_pre_launch_guard">Защита от утечек при запуске</string>
+    <string name="guard_enabled_title">Блокирующая защита при запуске</string>
+    <string name="guard_enabled_summary">Блокирует запуск и сеть при обнаружении ограниченного региона или IP</string>
+    <string name="guard_system_title">Блокировать утечки системных сигналов</string>
+    <string name="guard_system_summary">Блокировка при обнаружении SIM CN/HK/MO, MCC 460/454/455, часового пояса или языка</string>
+    <string name="guard_strict_raw_title">Строгая проверка реального устройства</string>
+    <string name="guard_strict_raw_summary">Блокировать, если реальные параметры SIM/пояса/языка/ROM входят в список запрета, даже при подмене</string>
+    <string name="guard_exit_ip_title">Проверять выходной IP до запуска</string>
+    <string name="guard_exit_ip_summary">Приостанавливает сеть приложения до проверки; блокирует при запрещённом или недоступном IP</string>
+    <string name="guard_risky_ip_title">Блокировать рискованные IP</string>
+    <string name="guard_risky_ip_summary">Блокировать запуск, если выходной IP определён как дата-центр или прокси/VPN</string>
+    <string name="guard_mismatch_ip_title">Блокировать несовпадение IP и региона</string>
+    <string name="guard_mismatch_ip_summary">Блокировать запуск, если страна выходного IP отличается от региона подмены</string>
+    <string name="guard_non_tun_proxy_title">Блокировать системный HTTP-прокси без TUN</string>
+    <string name="guard_non_tun_proxy_summary">Блокировать запуск при HTTP-прокси без TUN; при активном TUN следы прокси и tun0 скрываются</string>
+    <string name="guard_countries_title">Запрещённые страны</string>
+    <string name="guard_countries_hint">Введите 2-буквенные коды ISO через запятую; названия стран определятся автоматически</string>
+    <string name="guard_preset_cn3">CN / HK / MO</string>
+    <string name="guard_preset_strict">Полный список</string>
+    <string name="guard_preset_us_jp">US / JP / GB</string>
+    <string name="guard_preset_clear">Очистить</string>
+    <string name="claude_guard_fixed_note">Примечание: для защищённых приложений по умолчанию всегда принудительно включены Китай (CN), Гонконг (HK) и Макао (MO).</string>
+
+    <!-- Hook groups -->
+    <string name="section_hook_groups">Группы хуков</string>
+    <string name="hook_telephony_title">Телефония, SIM и сотовая сеть</string>
+    <string name="hook_telephony_summary">TelephonyManager (вкл. multi-SIM), gsm.*, SubscriptionInfo, очистка вышек</string>
+    <string name="hook_locale_title">Язык, часовой пояс и Configuration</string>
+    <string name="hook_locale_summary">Locale, LocaleList, TimeZone, ZoneId.systemDefault, Configuration.locale</string>
+    <string name="hook_location_title">GPS и Fused Location</string>
+    <string name="hook_location_summary">LocationManager, GMS FusedLocation, LocationResult, скрытие isMock/mock_location</string>
+    <string name="hook_drift_title">Микродрейф GPS</string>
+    <string name="hook_drift_summary">Периодически слегка смещает координаты, избегая полностью статичного GPS</string>
+    <string name="hook_drift_interval_title">Интервал дрейфа (сек)</string>
+    <string name="hook_drift_radius_title">Макс. радиус дрейфа (м)</string>
+    <string name="hook_build_title">Модель устройства (Build.*)</string>
+    <string name="hook_build_summary">Подмена BRAND, MANUFACTURER, MODEL, DEVICE, PRODUCT при запуске процесса</string>
+    <string name="hook_android_id_title">Подмена ANDROID_ID</string>
+    <string name="hook_android_id_summary">Перехват Settings.Secure.android_id с детерминированным 16-символьным hex ID</string>
+    <string name="hook_wifi_title">Очистка данных Wi-Fi</string>
+    <string name="hook_wifi_summary">Скрытие реальных SSID/BSSID/MAC и сканов; требуется для синтетического Wi-Fi</string>
+    <string name="hook_fake_wifi_title">Синтетическое сканирование Wi-Fi</string>
+    <string name="hook_fake_wifi_summary">При включённой очистке Wi-Fi генерирует реалистичные точки доступа для выбранного города</string>
+    <string name="nearby_wifi_count_title">Количество точек Wi-Fi</string>
+    <string name="hook_unmetered_title">Безлимитная сеть и скрытие прокси/VPN</string>
+    <string name="hook_unmetered_summary">Скрытие флагов тарификации/VPN, интерфейса tun0 и getDefaultProxy в режиме TUN</string>
+
+    <!-- Device identity -->
+    <string name="section_identity">Идентификация устройства</string>
+    <string name="device_model_title">Глобальная модель устройства</string>
+    <string name="device_auto_match">Автовыбор по региону</string>
+    <string name="device_preview_title">Текущие параметры модели</string>
+    <string name="custom_device_add">Добавить свою модель</string>
+    <string name="android_id_seed_title">Свой seed для ANDROID_ID</string>
+    <string name="android_id_seed_auto">По умолчанию: вычисляется из iso_locale</string>
+
+    <!-- Appearance -->
+    <string name="section_appearance">Внешний вид</string>
+    <string name="ui_engine_title">Движок интерфейса</string>
+    <string name="liquid_glass_title">Жидкое стекло</string>
+    <string name="liquid_glass_summary">Преломление краёв и блики для плавающих панелей и всплывающих меню</string>
+    <string name="glass_blur_title">Размытие по Гауссу</string>
+    <string name="glass_blur_summary">Фоновое размытие в реальном времени для панелей, карточек и меню</string>
+    <string name="theme_mode_title">Тема оформления</string>
+    <string name="theme_settings_title">Настройки темы</string>
+    <string name="theme_settings_summary">Язык, движок UI, жидкое стекло, палитра и анимация назад</string>
+    <string name="show_nav_badge_title">Значок навигации</string>
+    <string name="show_nav_badge_summary">Показывать число выбранных приложений на значке «Область»</string>
+    <string name="palette_style_title">Стиль палитры</string>
+    <string name="color_spec_title">Цветовая спецификация</string>
+    <string name="color_spec_summary">Spec 2025 использует более мягкий и выразительный современный контраст</string>
+    <string name="predictive_back_title">Предиктивный жест «Назад»</string>
+    <string name="predictive_back_summary">Стиль анимации перехода при свайпе назад с внутренних экранов</string>
+    <string name="pb_none">Нет</string>
+    <string name="pb_aosp">AOSP</string>
+    <string name="pb_miuix">Miuix</string>
+    <string name="pb_scale">Масштаб</string>
+    <string name="pb_classic">Классика</string>
+    <string name="settings_rules_summary">Защита при запуске, запрещённые страны и контроль прокси</string>
+    <string name="settings_hooks_summary">Телефония, локаль, дрейф GPS, Wi-Fi и скрытие VPN</string>
+    <string name="settings_identity_summary">Подмена Build.* и seed для ANDROID_ID</string>
+    <string name="section_other">Прочее</string>
+
+    <!-- About & Updates -->
+    <string name="about_short_title">О программе</string>
+    <string name="about_title">Об Opusetta</string>
+    <string name="about_header_section">О программе</string>
+    <string name="about_source_title">Исходный код</string>
+    <string name="about_source_summary">Открыть исходный код на GitHub</string>
+    <string name="about_translate_title">Помочь с переводом</string>
+    <string name="about_translate_summary">Перевести Opusetta на Weblate</string>
+    <string name="about_licenses_title">Лицензии открытого ПО</string>
+    <string name="about_licenses_summary">Сторонние библиотеки и тексты лицензий</string>
+    <string name="about_releases_title">Проверка обновлений</string>
+    <string name="about_releases_summary">Проверить последний релиз на GitHub и зеркала</string>
+    <string name="auto_check_updates_title">Автопроверка обновлений</string>
+    <string name="auto_check_updates_summary">Незаметно проверять новые релизы GitHub при запуске</string>
+    <string name="usage_diagnostics_title">Статистика и диагностика</string>
+    <string name="usage_diagnostics_summary">Отправлять анонимную статистику ОС и совместимости хуков</string>
+    <string name="update_checking">Проверка последнего релиза на GitHub…</string>
+    <string name="update_up_to_date">Установлена последняя версия (%1$s)</string>
+    <string name="update_available_summary">Доступно обновление: %1$s</string>
+    <string name="update_failed">Ошибка проверки обновлений: %1$s</string>
+    <string name="update_recheck">Проверить снова</string>
+    <string name="update_download_short">Скачать</string>
+    <string name="update_download_action">Скачать обновление</string>
+    <string name="update_download_apk">Скачать и установить</string>
+    <string name="update_install_apk">Установить APK</string>
+    <string name="update_mirrors_title">Зеркало загрузки</string>
+    <string name="update_mirror_auto">Авто (быстрейшее)</string>
+    <string name="update_mirror_github">GitHub напрямую</string>
+    <string name="update_mirror_retest">Пинг</string>
+    <string name="update_mirror_testing">Тест…</string>
+    <string name="update_mirror_failed">Таймаут</string>
+    <string name="update_downloading">Загрузка APK обновления…</string>
+    <string name="update_verifying_sha">Проверка SHA-256…</string>
+    <string name="update_ready_install">APK готов к установке</string>
+    <string name="update_ready_install_verified">SHA-256 подтверждён, готово к установке</string>
+    <string name="update_sha_mismatch">Ошибка SHA-256; попробуйте другое зеркало</string>
+    <string name="update_grant_install_perm">Разрешите установку из неизвестных источников и нажмите снова</string>
+    <string name="update_open_installer_fail">Не удалось открыть системный установщик</string>
+    <string name="update_force_title">Обязательное обновление</string>
+    <string name="update_force_banner">Для продолжения работы требуется обновление. Скачайте и установите последнюю версию.</string>
+    <string name="update_exit_app">Выйти</string>
+
+    <!-- Debug & Logs -->
+    <string name="section_debug">Отладка</string>
+    <string name="save_logs_title">Сохранять логи в файл</string>
+    <string name="save_logs_summary">Записывать диагностические события в приватное хранилище</string>
+    <string name="export_logs_title">Экспорт логов</string>
+    <string name="export_logs_summary">Экспортировать записанный файл журнала</string>
+    <string name="exported_logs_msg">Логи экспортированы</string>
+    <string name="visit_homepage">Открыть сайт</string>
+    <string name="license_label">"Лицензия: "</string>
+
+    <!-- Theme & Language -->
+    <string name="theme_system">Системная</string>
+    <string name="theme_light">Светлая</string>
+    <string name="theme_dark">Тёмная</string>
+    <string name="monet_title">Динамические цвета Monet</string>
+    <string name="monet_summary">Генерация полной палитры HCT из обоев или выбранного цвета</string>
+    <string name="seed_color_title">Базовый цвет акцента</string>
+    <string name="language_title">Язык</string>
+    <string name="language_follow_system">Как в системе</string>
+    <string name="hide_launcher_title">Скрыть значок в лаунчере</string>
+    <string name="hide_launcher_summary">Модуль останется доступен через LSPosed Manager</string>
+    <string name="hide_launcher_enabled_msg">Значок скрыт (открывайте через LSPosed Manager)</string>
+    <string name="hide_launcher_disabled_msg">Значок восстановлен</string>
+
+    <!-- Location Map Picker -->
+    <string name="map_provider_amap">AMap</string>
+    <string name="map_provider_baidu">Baidu Maps</string>
+    <string name="map_provider_google">Google Карты</string>
+    <string name="map_switch_provider">Сменить источник карт</string>
+    <string name="map_auto_prefer_title">Автовыбор быстрого API</string>
+    <string name="map_auto_prefer_badge">Авто</string>
+    <string name="map_ping_testing">Пинг</string>
+    <string name="map_ping_timeout">Таймаут</string>
+    <string name="map_auto_prefer_selected_msg">Выбран самый быстрый API карт: %1$s (%2$d мс)</string>
+    <string name="map_auto_prefer_failed_msg">Все API карт не ответили; проверьте сеть</string>
+    <string name="search_action">Поиск</string>
+    <string name="more_options">Ещё</string>
+    <string name="auto_scope_claude_msg">Запрошена область LSPosed для рекомендуемых приложений</string>
+    <string name="map_search_hint">Поиск города или места</string>
+    <string name="map_apply_action">Применить выбранные координаты</string>
+    <string name="map_manual_short_action">Координаты</string>
+    <string name="map_manual_input_action">Ввод координат</string>
+    <string name="map_manual_input_summary">Введите «широта, долгота» и систему координат; автоконвертация в WGS-84</string>
+    <string name="map_manual_input_field_hint">Широта, долгота (напр. 55.7558, 37.6173)</string>
+    <string name="map_manual_input_field_short">Широта, долгота</string>
+    <string name="map_coords_readout">WGS-84 (GPS) · GCJ: %1$s · BD: %2$s</string>
+    <string name="map_jump_active_action">Текущий пресет</string>
+    <string name="map_applied_msg">Применены GPS-координаты: %1$.5f, %2$.5f</string>
+    <string name="map_search_not_found">Место не найдено; переместите карту вручную</string>
+    <string name="map_no_api_note">Тайлы AMap / Baidu / Google / OSM без API-ключа с автокоррекцией WGS-84 / GCJ-02 / BD-09</string>
+
+    <!-- Backup & Actions -->
+    <string name="section_backup">Конфигурация</string>
+    <string name="export_json_title">Экспорт JSON-конфига</string>
+    <string name="export_json_summary">Резервная копия пресетов, регионов, моделей и правил приложений</string>
+    <string name="import_json_title">Импорт JSON-конфига</string>
+    <string name="import_json_summary">Восстановить из JSON и сразу синхронизировать с LSPosed</string>
+    <string name="reset_config_title">Сбросить настройки</string>
+    <string name="reset_config_summary">Очистить свои регионы, модели и переопределения приложений</string>
+    <string name="save">Сохранить</string>
+    <string name="cancel">Отмена</string>
+    <string name="delete">Удалить</string>
+    <string name="edit">Изменить</string>
+    <string name="confirm">Подтвердить</string>
+    <string name="synced_msg">Настройки сохранены и синхронизированы</string>
+    <string name="exported_msg">Конфигурация экспортирована</string>
+    <string name="export_failed_msg">Ошибка экспорта</string>
+    <string name="imported_msg">Конфигурация импортирована и синхронизирована</string>
+    <string name="import_failed_msg">Ошибка импорта: некорректный JSON</string>
+    <string name="reset_done_msg">Настройки сброшены по умолчанию</string>
+    <string name="scope_approved_msg">Область обновлена; перезапустите целевое приложение</string>
+
+    <!-- Accent Seed Names -->
+    <string name="seed_wallpaper">Системные обои</string>
+    <string name="seed_terracotta">Терракота</string>
+    <string name="seed_ocean">Океан</string>
+    <string name="seed_forest">Лесной зелёный</string>
+    <string name="seed_violet">Фиолетовый</string>
+    <string name="seed_amber">Янтарное золото</string>
+    <string name="seed_rose">Розовый</string>
+    <string name="gms_not_recommended_badge">Не рекомендуется</string>
+    <string name="gms_risk_warning_banner">Сервисы Google Play (GMS) включены в область. Инъекция в GMS может вызвать сбои DroidGuard и нарушить Play Integrity. Opusetta работает прямо в песочнице целевого приложения — рекомендуется снять галочку с GMS.</string>
+    <string name="companion_routing_section">Маршрутизация сопутствующих доменов</string>
+    <string name="companion_routing_desc">При маршрутизации по правилам направляйте основные домены и сопутствующие домены аналитики, антифрода и оплаты через один выход, чтобы избежать расхождения IP и потери сигналов.</string>
+    <string name="companion_routing_copy">Копировать правила</string>
+    <string name="companion_routing_copy_and_open">Копировать и открыть %1$s</string>
+    <string name="companion_routing_copied_generic">Правила скопированы. Вставьте их в переопределение или правила маршрутизации клиента</string>
+    <string name="companion_routing_copied_v2ray">Скопировано. Откройте Настройки маршрутизации → Импорт из буфера обмена</string>
+    <string name="companion_routing_preview_toggle">Показать предпросмотр</string>
+    <string name="companion_routing_preview_hide">Скрыть предпросмотр</string>
+    <string name="companion_routing_copy_only">Только копировать</string>
+    <string name="fingerprint_copied_msg">Build.FINGERPRINT скопирован</string>
+    <string name="tap_to_copy_hint">Нажмите, чтобы скопировать</string>
+    <string name="tap_to_view_device">Подробнее</string>
+    <string name="env_wireless_network">Беспроводная сеть</string>
+    <string name="env_installer_media">Установщик и медиа</string>
+    <string name="env_wifi6_wapi_off">Wi-Fi 6 · WAPI выкл.</string>
+    <string name="env_proxy_hidden_ipv6">Прокси скрыт · IPv6 очищен</string>
+    <string name="env_play_store">Google Play</string>
+    <string name="env_widevine_drm">Widevine L1 · Изолированный DRM</string>
+    <string name="env_passthrough">Без изменений</string>
+</resources>

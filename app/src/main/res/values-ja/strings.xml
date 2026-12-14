@@ -1,0 +1,395 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_subtitle">端末環境偽装 · API 102</string>
+    <string name="list_separator">、</string>
+
+    <!-- Tabs -->
+    <string name="tab_overview">ホーム</string>
+    <string name="tab_location">位置情報</string>
+    <string name="tab_targets">スコープ</string>
+    <string name="tab_settings">設定</string>
+
+    <!-- Status -->
+    <string name="status_running">実行中</string>
+    <string name="status_inactive">未有効</string>
+    <string name="status_paused">一時停止</string>
+    <string name="status_module_active">モジュール有効</string>
+    <string name="status_module_inactive">モジュール無効</string>
+    <string name="status_hint_enable">LSPosed で本モジュールを有効にし、対象アプリを選択して再起動してください</string>
+    <string name="lsp_api_line">LSP API %1$d</string>
+    <string name="lsp_scoped_none">対象アプリ未選択</string>
+    <string name="lsp_scoped_count">%1$d 件のアプリを選択済み</string>
+    <string name="lsp_scoped_names">選択済み: %1$s</string>
+    <string name="lsp_scoped_names_more">選択済み: %1$s ほか計 %2$d 件</string>
+    <string name="status_scope_count">選択済み %1$d 件 · 実行中 %2$d プロセス</string>
+    <string name="stat_scoped_title">スコープ</string>
+    <string name="stat_features_title">偽装情報</string>
+    <string name="lsp_scoped_count_line">選択済み: %1$d</string>
+    <string name="disable_master_title">グローバル偽装を無効にしますか？</string>
+    <string name="disable_master_message">無効にすると、グローバル設定を継承するすべてのアプリで実際のシステム API（SIM、地域、タイムゾーン、位置情報、端末 ID）がそのまま渡されます。起動前ガードが無効の場合、実際の環境が露出します！</string>
+    <string name="disable_master_confirm">無効にする</string>
+    <string name="live_monitoring_badge">監視中</string>
+    <string name="hot_reload_action">ホットリロード</string>
+    <string name="hot_reload_all_action">すべてホットリロード</string>
+    <string name="hot_reload_ing_badge">再読込中…</string>
+    <string name="stale_badge">要再読込</string>
+    <string name="launch_app_action">開く</string>
+    <string name="hot_reload_success_msg">ホットリロード完了（アプリの再起動は不要です）</string>
+    <string name="hot_reload_summary_ok">%1$d 件のプロセスをホットリロードしました</string>
+    <string name="hot_reload_summary_partial">ホットリロード完了: 成功 %1$d、失敗 %2$d</string>
+    <string name="hot_reload_fail">ホットリロード失敗</string>
+    <string name="hot_reload_fail_detail">ホットリロード失敗: %1$s</string>
+    <string name="launch_app_failed_msg">アプリを起動できません</string>
+
+    <!-- IP Geo & Audit -->
+    <string name="exit_ip">出口 IP</string>
+    <string name="exit_ip_mask_toggle_desc">完全な IP の表示/非表示を切り替え</string>
+    <string name="checking">確認中…</string>
+    <string name="check_failed_retry">確認失敗 · タップして再試行</string>
+    <string name="tap_to_check">タップして確認</string>
+    <string name="refresh">更新</string>
+    <string name="apply_matched_region">地域を同期</string>
+    <string name="ip_audit_action">ローカル IP 診断</string>
+    <string name="ip_risk_score_label">リスクスコア %1$d</string>
+    <string name="ip_audit_title">ローカル IP・BAN 対策診断</string>
+    <string name="ip_audit_running">対象サービスの出口、IPv4/IPv6、IPPure/IPInfo、システム DNS を並列診断中…</string>
+    <string name="ip_audit_re_run">再診断</string>
+    <string name="ip_audit_pass_banner">診断合格 · 出口 IP と基本設定は良好です</string>
+    <string name="ip_audit_warn_banner">注意事項あり · 下の詳細を確認して改善してください</string>
+    <string name="ip_audit_fail_banner">高リスク漏洩を検出 · 修正してから対象アプリを起動してください</string>
+    <string name="ip_audit_level_pass">合格</string>
+    <string name="ip_audit_level_warn">注意</string>
+    <string name="ip_audit_level_fail">危険</string>
+    <string name="ip_audit_external_section">外部オンライン診断（ブラウザで開く）</string>
+    <string name="ip_audit_open_browser_fail">ブラウザを開けません</string>
+    <string name="ip_datacenter_warn">データセンター / ホスティング IP です。サーバー側の IP 評価は端末偽装では変えられないため、住宅用 IP の利用を推奨します。</string>
+    <string name="ip_proxy_warn">プロキシ / VPN 帯域として検出されています。リスク判定に引っかかりやすいため、クリーンな住宅用出口を推奨します。</string>
+    <string name="ip_mismatch_warn">出口 IP は %1$s ですが、偽装地域は %2$s に設定されています。不一致により異常と判定される可能性があります。</string>
+    <string name="disclaimer">本モジュールは対象プロセス内の端末側信号のみを書き換えます。利用可否は出口 IP の評価にも依存します。Build 機種を変更した場合は対象アプリを再起動してください。</string>
+
+    <!-- Regions -->
+    <string name="section_regions">偽装地域</string>
+    <string name="add_custom_region">カスタム</string>
+    <string name="browse_all_regions">すべての地域を見る</string>
+    <string name="long_press_to_edit">長押しで編集</string>
+    <string name="region_picker_title">偽装地域を選択</string>
+    <string name="region_search_hint">地域、国コード、都市、キャリアを検索</string>
+    <string name="region_picker_hint">タップで選択 · 星でピン留め · 長押しで詳細確認・編集・復元</string>
+    <string name="pinned_regions_section">ピン留め済み</string>
+    <string name="pinned_home_empty_title">ピン留めされた地域はありません</string>
+    <string name="pinned_home_empty_summary">地域ライブラリを開き、星マークでよく使う地域をホームに固定できます</string>
+    <string name="all_safe_regions_section">国別一覧</string>
+    <string name="area_all">すべて</string>
+    <string name="area_europe">欧州</string>
+    <string name="area_americas">北米</string>
+    <string name="area_apac">アジア太平洋</string>
+    <string name="area_mea_latam">中南米/中東</string>
+    <string name="area_guarded">制限地域</string>
+    <string name="claude_guarded_badge">制限保護地域</string>
+    <string name="pin_region_action">ピン留め</string>
+    <string name="unpin_region_action">ピン解除</string>
+    <string name="modified_tag">変更済み</string>
+    <string name="restore_preset_default">デフォルトに戻す</string>
+    <string name="restored_preset_msg">プリセットをデフォルトに復元しました</string>
+    <string name="built_in_tag">内蔵</string>
+    <string name="custom_tag">カスタム</string>
+    <string name="section_env_preview">対象アプリに通知される環境</string>
+    <string name="env_country_carrier">国 / キャリア</string>
+    <string name="env_mcc_mnc">MCC / MNC</string>
+    <string name="env_locale_tz">言語 / タイムゾーン</string>
+    <string name="env_location">位置座標</string>
+    <string name="env_device_model">端末モデル</string>
+    <string name="env_signals">有効な信号</string>
+    <string name="env_guard">起動前リークガード</string>
+    <string name="env_nearby_wifi">周辺 Wi-Fi シミュレーション</string>
+    <string name="tap_to_regenerate">タップで再生成</string>
+    <string name="tap_to_view_wifi">AP を表示</string>
+    <string name="tap_to_pick_location">地図で選択</string>
+    <string name="wifi_preview_title">生成された周辺 Wi-Fi 一覧</string>
+    <string name="wifi_preview_summary">対象アプリが WifiManager.getScanResults() を参照した際に返される合成アクセスポイント</string>
+    <string name="wifi_view_row_title">生成された周辺 Wi-Fi を確認</string>
+    <string name="wifi_regenerate_batch">再生成</string>
+    <string name="close">閉じる</string>
+    <string name="wifi_regenerated_msg">周辺 Wi-Fi を再生成しました（主 AP: %1$s）</string>
+    <string name="disabled_label">無効</string>
+    <string name="enabled_label">有効</string>
+    <string name="drift_on_format">" (±%1$dm / %2$ds 揺らぎ)"</string>
+
+    <!-- Region / Device / Seed Dialogs -->
+    <string name="dialog_region_add_title">カスタム地域を追加</string>
+    <string name="dialog_region_inspect_title">プリセットの確認 / カスタマイズ</string>
+    <string name="dialog_region_edit_title">カスタム地域を編集</string>
+    <string name="dialog_region_modified_summary">この内蔵プリセットはカスタマイズされています。下で編集またはデフォルト復元が可能です。</string>
+    <string name="dialog_region_builtin_summary">内蔵の安全地域プリセットです。パラメータを確認または上書きできます。</string>
+    <string name="dialog_region_custom_summary">カスタム地域プリセットです。変更は即座に同期されます。</string>
+    <string name="dialog_region_field_label">名称 (例: スイス · チューリッヒ)</string>
+    <string name="dialog_region_field_iso">国コード (2文字)</string>
+    <string name="dialog_region_field_timezone">タイムゾーン (IANA)</string>
+    <string name="dialog_region_field_carrier">キャリア</string>
+    <string name="dialog_region_field_city">都市名</string>
+    <string name="dialog_region_field_lat">緯度 (Lat)</string>
+    <string name="dialog_region_field_lon">経度 (Lon)</string>
+    <string name="dialog_device_field_name">表示名</string>
+    <string name="dialog_device_saved_header">保存済みカスタム機種:</string>
+    <string name="dialog_seed_summary">空欄の場合は 国_言語 から自動生成されます。任意の文字列を入力すると固定 ID を生成します。</string>
+    <string name="dialog_seed_field">シード文字列 (空欄=自動)</string>
+    <string name="dialog_seed_generate_random">ランダム ID を生成</string>
+
+    <!-- Targets tab -->
+    <string name="search_apps_hint">アプリを検索…</string>
+    <string name="show_system_apps">システムアプリを表示</string>
+    <string name="section_scoped_apps">LSPosed スコープと個別ルール</string>
+    <string name="section_installed_apps">インストール済みアプリ</string>
+    <string name="scoped_badge">有効</string>
+    <string name="running_badge">実行中</string>
+    <string name="override_badge">個別設定</string>
+    <string name="paused_badge">一時停止</string>
+    <string name="inherit_global_summary">グローバル設定を継承</string>
+    <string name="add_to_scope">追加</string>
+    <string name="remove_from_scope">除外</string>
+    <string name="configure_rule">ルール</string>
+    <string name="app_config_scope_title">LSPosed スコープに追加</string>
+    <string name="app_config_scope_summary">有効にすると本モジュールがこのアプリに適用されます（LSPosed の承認が必要）</string>
+    <string name="app_config_enable_spoofing_title">このアプリの偽装を有効化</string>
+    <string name="app_config_inherit_global_title">グローバル設定を継承</string>
+    <string name="app_config_inherit_global_summary">オフにすると地域・機種・信号スイッチを個別に設定できます</string>
+    <string name="app_config_not_running_hint">アプリは実行されていません</string>
+    <string name="app_config_reset_override">グローバル設定に戻す</string>
+    <string name="app_config_apply_countries">国コードを適用</string>
+    <string name="scope_requires_lsp">LSPosed サービスに未接続のためスコープを変更できません</string>
+
+    <!-- Settings tab -->
+    <string name="section_master">コア設定</string>
+    <string name="master_switch_title">グローバル偽装マスタースイッチ</string>
+    <string name="master_switch_summary">オフにすると継承中のすべてのアプリが本来のシステム API を使用します</string>
+    <string name="ip_link_title">出口 IP の国に自動連動</string>
+    <string name="ip_link_summary">出口 IP を更新した際に対応する国のプリセットへ自動切替します</string>
+
+    <!-- Pre-Launch Guard -->
+    <string name="section_pre_launch_guard">起動前リーク防止ガード</string>
+    <string name="guard_enabled_title">起動前フェイルクローズ・ガード</string>
+    <string name="guard_enabled_summary">制限地域のシステム情報や出口 IP を検出した際に起動と通信を遮断し警告を表示します</string>
+    <string name="guard_system_title">制限地域のシステム情報リークを遮断</string>
+    <string name="guard_system_summary">偽装無効または未カバー時に CN/HK/MO の SIM、MCC 460、タイムゾーン、言語を検出すると即座に遮断</string>
+    <string name="guard_strict_raw_title">端末本来の情報を厳格チェック</string>
+    <string name="guard_strict_raw_summary">偽装が有効でも、端末本来の SIM/タイムゾーン/言語/ROM 地域が制限リストに一致すれば起動を阻止</string>
+    <string name="guard_exit_ip_title">起動前に出口 IP を必須検証</string>
+    <string name="guard_exit_ip_summary">検証完了までアプリの通信を一時停止し、制限地域または検証不能時は通信を遮断</string>
+    <string name="guard_risky_ip_title">高リスク IP も遮断</string>
+    <string name="guard_risky_ip_summary">出口 IP がデータセンターやプロキシ/VPN と判定された場合に起動を阻止</string>
+    <string name="guard_mismatch_ip_title">出口 IP と偽装地域の不一致を遮断</string>
+    <string name="guard_mismatch_ip_summary">出口 IP の国と偽装地域の国コードが一致しない場合に起動を阻止</string>
+    <string name="guard_non_tun_proxy_title">非 TUN システム HTTP プロキシを遮断</string>
+    <string name="guard_non_tun_proxy_summary">TUN なしで HTTP プロキシのみ設定されている場合に起動を阻止（TUN 有効時はプロキシ/tun0 痕跡を隠蔽）</string>
+    <string name="guard_countries_title">遮断する国コード</string>
+    <string name="guard_countries_hint">2文字の ISO 国コードをカンマ区切りで入力すると国名が自動表示されます</string>
+    <string name="guard_preset_cn3">CN / HK / MO</string>
+    <string name="guard_preset_strict">高リスク全域</string>
+    <string name="guard_preset_us_jp">米/日/英</string>
+    <string name="guard_preset_clear">クリア</string>
+    <string name="claude_guard_fixed_note">注: 保護対象の既定アプリでガードを有効にすると、中国本土 (CN)・香港 (HK)・マカオ (MO) は常に強制遮断されます。</string>
+
+    <!-- Hook groups -->
+    <string name="section_hook_groups">Hook 信号グループ</string>
+    <string name="hook_telephony_title">通信 / SIM / 基地局</string>
+    <string name="hook_telephony_summary">TelephonyManager（マルチ SIM 対応）、gsm.*、SubscriptionInfo、基地局情報の空化</string>
+    <string name="hook_locale_title">言語 / タイムゾーン / Configuration</string>
+    <string name="hook_locale_summary">Locale、LocaleList、TimeZone、ZoneId.systemDefault、Configuration.locale</string>
+    <string name="hook_location_title">GPS・融合位置情報</string>
+    <string name="hook_location_summary">LocationManager、GMS FusedLocation、LocationResult、isMock/mock_location 隠蔽</string>
+    <string name="hook_drift_title">GPS 微小ランダム揺らぎ</string>
+    <string name="hook_drift_summary">選択座標の周囲にランダムな微小オフセットを定期適用し、完全静止を回避</string>
+    <string name="hook_drift_interval_title">揺らぎ間隔（秒）</string>
+    <string name="hook_drift_radius_title">最大揺らぎ半径（m）</string>
+    <string name="hook_build_title">端末モデル (Build.*)</string>
+    <string name="hook_build_summary">起動時に BRAND / MANUFACTURER / MODEL / DEVICE / PRODUCT を上書き</string>
+    <string name="hook_android_id_title">ANDROID_ID 偽装</string>
+    <string name="hook_android_id_summary">Settings.Secure.android_id をフックし決定論的な 16 桁 16 進 ID を返却</string>
+    <string name="hook_wifi_title">Wi-Fi 情報サニタイズ</string>
+    <string name="hook_wifi_summary">実際の SSID/BSSID/MAC とスキャン結果を隠蔽（オフ時は周辺 Wi-Fi 生成も停止）</string>
+    <string name="hook_fake_wifi_title">周辺 Wi-Fi スキャン合成</string>
+    <string name="hook_fake_wifi_summary">Wi-Fi サニタイズ有効時、空リストの代わりに偽装都市に合わせた周辺 AP を生成</string>
+    <string name="nearby_wifi_count_title">生成する周辺 Wi-Fi 数</string>
+    <string name="hook_unmetered_title">非従量制・プロキシ/VPN 隠蔽</string>
+    <string name="hook_unmetered_summary">非従量制接続として偽装し、TUN モード時に VPN フラグ・tun0・getDefaultProxy を隠蔽</string>
+
+    <!-- Device identity -->
+    <string name="section_identity">端末 ID・フィンガープリント</string>
+    <string name="device_model_title">グローバル端末モデル</string>
+    <string name="device_auto_match">地域に合わせて自動選択</string>
+    <string name="device_preview_title">現在の機種パラメータプレビュー</string>
+    <string name="custom_device_add">カスタム機種を追加</string>
+    <string name="android_id_seed_title">カスタム ANDROID_ID シード</string>
+    <string name="android_id_seed_auto">デフォルト: iso_locale から自動生成</string>
+
+    <!-- Appearance -->
+    <string name="section_appearance">外観・UI</string>
+    <string name="ui_engine_title">UI エンジン</string>
+    <string name="liquid_glass_title">リキッドグラス</string>
+    <string name="liquid_glass_summary">フローティングバー・トップバー・ポップアップに縁屈折とハイライトを適用</string>
+    <string name="glass_blur_title">ガウスぼかし</string>
+    <string name="glass_blur_summary">バー、シート、メニューにリアルタイム背景ぼかしを適用</string>
+    <string name="theme_mode_title">テーマモード</string>
+    <string name="theme_settings_title">テーマ設定</string>
+    <string name="theme_settings_summary">言語、UI エンジン、リキッドグラス、パレット、予測型戻る</string>
+    <string name="show_nav_badge_title">ナビゲーションバッジを表示</string>
+    <string name="show_nav_badge_summary">「スコープ」タブアイコンに選択済みアプリ数を表示</string>
+    <string name="palette_style_title">パレットスタイル</string>
+    <string name="color_spec_title">カラー仕様</string>
+    <string name="color_spec_summary">Spec 2025 はより豊かでモダンな階調コントラストを採用</string>
+    <string name="predictive_back_title">予測型戻るアニメーション</string>
+    <string name="predictive_back_summary">サブ画面からスワイプで戻る際の遷移アニメーション</string>
+    <string name="pb_none">なし</string>
+    <string name="pb_aosp">AOSP</string>
+    <string name="pb_miuix">Miuix</string>
+    <string name="pb_scale">スケール</string>
+    <string name="pb_classic">クラシック</string>
+    <string name="settings_rules_summary">起動前遮断ガード、制限国リスト、プロキシガード</string>
+    <string name="settings_hooks_summary">通信、言語・時差、GPS 揺らぎ、Wi-Fi・VPN 隠蔽</string>
+    <string name="settings_identity_summary">端末 Build.* モデル偽装、ANDROID_ID シード</string>
+    <string name="section_other">その他</string>
+
+    <!-- About & Updates -->
+    <string name="about_short_title">アプリ情報</string>
+    <string name="about_title">Opusetta について</string>
+    <string name="about_header_section">アプリ情報</string>
+    <string name="about_source_title">ソースコードを見る</string>
+    <string name="about_source_summary">GitHub でソースコードを表示</string>
+    <string name="about_translate_title">翻訳に貢献</string>
+    <string name="about_translate_summary">Weblate で Opusetta の多言語翻訳に協力</string>
+    <string name="about_licenses_title">オープンソースライセンス</string>
+    <string name="about_licenses_summary">使用しているサードパーティライブラリとライセンス情報</string>
+    <string name="about_releases_title">アップデートの確認</string>
+    <string name="about_releases_summary">GitHub の最新リリースとダウンロード経路を確認</string>
+    <string name="auto_check_updates_title">自動でアップデートを確認</string>
+    <string name="auto_check_updates_summary">起動時に GitHub の新しいリリースを自動確認</string>
+    <string name="usage_diagnostics_title">使用状況と診断</string>
+    <string name="usage_diagnostics_summary">OS 環境と Hook 互換性の匿名統計を送信</string>
+    <string name="update_checking">GitHub の最新リリースを確認中…</string>
+    <string name="update_up_to_date">最新バージョンです（%1$s）</string>
+    <string name="update_available_summary">新しいバージョン %1$s が利用可能です</string>
+    <string name="update_failed">確認に失敗しました: %1$s</string>
+    <string name="update_recheck">再確認</string>
+    <string name="update_download_short">ダウンロード</string>
+    <string name="update_download_action">アップデートをダウンロード</string>
+    <string name="update_download_apk">ダウンロードしてインストール</string>
+    <string name="update_install_apk">インストーラーを起動</string>
+    <string name="update_mirrors_title">ダウンロードミラー</string>
+    <string name="update_mirror_auto">自動（最速）</string>
+    <string name="update_mirror_github">GitHub 直接</string>
+    <string name="update_mirror_retest">速度測定</string>
+    <string name="update_mirror_testing">測定中…</string>
+    <string name="update_mirror_failed">タイムアウト</string>
+    <string name="update_downloading">アップデート APK をダウンロード中…</string>
+    <string name="update_verifying_sha">SHA-256 を検証中…</string>
+    <string name="update_ready_install">インストール準備完了</string>
+    <string name="update_ready_install_verified">SHA-256 検証済み・インストール可能</string>
+    <string name="update_sha_mismatch">SHA-256 検証に失敗しました。別のミラーでお試しください</string>
+    <string name="update_grant_install_perm">「不明なアプリのインストール」を許可してから再度タップしてください</string>
+    <string name="update_open_installer_fail">システムインストーラーを起動できません</string>
+    <string name="update_force_title">必須アップデート</string>
+    <string name="update_force_banner">このバージョンは続行前にアップデートが必要です。最新リリースをダウンロードしてインストールしてください。</string>
+    <string name="update_exit_app">アプリを終了</string>
+
+    <!-- Debug & Logs -->
+    <string name="section_debug">デバッグ</string>
+    <string name="save_logs_title">ログファイルを保存</string>
+    <string name="save_logs_summary">診断イベントをアプリのプライベート領域に記録</string>
+    <string name="export_logs_title">ログをエクスポート</string>
+    <string name="export_logs_summary">記録された診断ログファイルを書き出し</string>
+    <string name="exported_logs_msg">ログをエクスポートしました</string>
+    <string name="visit_homepage">ホームページを開く</string>
+    <string name="license_label">"ライセンス: "</string>
+
+    <!-- Theme & Language -->
+    <string name="theme_system">システムに従う</string>
+    <string name="theme_light">ライト</string>
+    <string name="theme_dark">ダーク</string>
+    <string name="monet_title">Monet ダイナミックカラー</string>
+    <string name="monet_summary">壁紙または選択シード色から HCT カラーパレットを生成</string>
+    <string name="seed_color_title">アクセントシード色</string>
+    <string name="language_title">表示言語</string>
+    <string name="language_follow_system">システムに従う</string>
+    <string name="hide_launcher_title">ランチャーアイコンを隠す</string>
+    <string name="hide_launcher_summary">非表示にしても LSPosed マネージャーから開けます</string>
+    <string name="hide_launcher_enabled_msg">ランチャーアイコンを非表示にしました（LSPosed から起動可能）</string>
+    <string name="hide_launcher_disabled_msg">ランチャーアイコンを復元しました</string>
+
+    <!-- Location Map Picker -->
+    <string name="map_provider_amap">高徳地図 (AMap)</string>
+    <string name="map_provider_baidu">百度地図 (Baidu)</string>
+    <string name="map_provider_google">Google マップ</string>
+    <string name="map_switch_provider">地図プロバイダーを切替</string>
+    <string name="map_auto_prefer_title">最速 API を自動選択</string>
+    <string name="map_auto_prefer_badge">自動</string>
+    <string name="map_ping_testing">測定中</string>
+    <string name="map_ping_timeout">タイムアウト</string>
+    <string name="map_auto_prefer_selected_msg">最速の地図 API を選択: %1$s (%2$dms)</string>
+    <string name="map_auto_prefer_failed_msg">すべての地図 API がタイムアウトしました。ネットワークを確認してください</string>
+    <string name="search_action">検索</string>
+    <string name="more_options">その他のオプション</string>
+    <string name="auto_scope_claude_msg">推奨対象アプリの LSPosed スコープ登録を申請しました</string>
+    <string name="map_search_hint">都市や場所を検索</string>
+    <string name="map_apply_action">選択座標を現在の地域に適用</string>
+    <string name="map_manual_short_action">手動座標</string>
+    <string name="map_manual_input_action">座標を手動入力</string>
+    <string name="map_manual_input_summary">「緯度, 経度」と座標系を入力すると自動的に WGS-84 へ変換されます</string>
+    <string name="map_manual_input_field_hint">緯度, 経度（例: 35.6812, 139.7671）</string>
+    <string name="map_manual_input_field_short">緯度, 経度</string>
+    <string name="map_coords_readout">WGS-84 (GPS) · GCJ: %1$s · BD: %2$s</string>
+    <string name="map_jump_active_action">現在のプリセットへ</string>
+    <string name="map_applied_msg">GPS 座標を適用しました: %1$.5f, %2$.5f</string>
+    <string name="map_search_not_found">一致する場所が見つかりません。地図を直接ドラッグして選択してください</string>
+    <string name="map_no_api_note">API キー不要の AMap / Baidu / Google / OpenStreetMap タイル対応・WGS-84 / GCJ-02 / BD-09 自動補正</string>
+
+    <!-- Backup & Actions -->
+    <string name="section_backup">設定管理</string>
+    <string name="export_json_title">JSON 設定をエクスポート</string>
+    <string name="export_json_summary">プリセット、カスタム地域、機種、個別ルールをバックアップ</string>
+    <string name="import_json_title">JSON 設定をインポート</string>
+    <string name="import_json_summary">JSON ファイルから設定を復元し LSPosed へ即座に同期</string>
+    <string name="reset_config_title">デフォルト設定にリセット</string>
+    <string name="reset_config_summary">カスタム地域・機種・個別設定を消去（外観設定は保持）</string>
+    <string name="save">保存</string>
+    <string name="cancel">キャンセル</string>
+    <string name="delete">削除</string>
+    <string name="edit">編集</string>
+    <string name="confirm">確認</string>
+    <string name="synced_msg">設定を保存して同期しました</string>
+    <string name="exported_msg">設定をエクスポートしました</string>
+    <string name="export_failed_msg">エクスポートに失敗しました</string>
+    <string name="imported_msg">設定をインポートして同期しました</string>
+    <string name="import_failed_msg">インポート失敗: 無効な JSON 形式です</string>
+    <string name="reset_done_msg">デフォルト設定に復元しました</string>
+    <string name="scope_approved_msg">スコープを更新しました。対象アプリを再起動してください</string>
+
+    <!-- Accent Seed Names -->
+    <string name="seed_wallpaper">システム壁紙</string>
+    <string name="seed_terracotta">テラコッタ</string>
+    <string name="seed_ocean">オーシャンブルー</string>
+    <string name="seed_forest">フォレストグリーン</string>
+    <string name="seed_violet">バイオレット</string>
+    <string name="seed_amber">アンバーゴールド</string>
+    <string name="seed_rose">ローズピンク</string>
+    <string name="gms_not_recommended_badge">非推奨</string>
+    <string name="gms_risk_warning_banner">Google Play 開発者サービス (GMS) がスコープに含まれています。GMS への注入は DroidGuard 異常を引き起こし Play Integrity 認証に影響する恐れがあります。Opusetta は対象アプリのサンドボックス内で完結するため、GMS のチェックを外すことを推奨します。</string>
+    <string name="companion_routing_section">関連ドメインルーティング規則</string>
+    <string name="companion_routing_desc">ルールベースルーティング環境では、主要ドメインと関連する分析・リスク管理・決済 SDK ドメインを同じ出口へ流すことで、IP 不一致やシグナル欠落を防止できます。</string>
+    <string name="companion_routing_copy">ルールをコピー</string>
+    <string name="companion_routing_copy_and_open">コピーして %1$s を開く</string>
+    <string name="companion_routing_copied_generic">ルールをコピーしました。クライアントの上書きまたはルーティング設定に貼り付けてください</string>
+    <string name="companion_routing_copied_v2ray">コピーしました。ルーティング設定 → クリップボードからインポートしてください</string>
+    <string name="companion_routing_preview_toggle">ルールプレビューを展開</string>
+    <string name="companion_routing_preview_hide">ルールプレビューを折りたたむ</string>
+    <string name="companion_routing_copy_only">コピーのみ</string>
+    <string name="fingerprint_copied_msg">Build.FINGERPRINT をコピーしました</string>
+    <string name="tap_to_copy_hint">タップしてコピー</string>
+    <string name="tap_to_view_device">詳細</string>
+    <string name="env_wireless_network">ワイヤレスとネットワーク</string>
+    <string name="env_installer_media">インストーラーとメディア</string>
+    <string name="env_wifi6_wapi_off">Wi-Fi 6 · WAPI オフ</string>
+    <string name="env_proxy_hidden_ipv6">プロキシ非表示 · IPv6 浄化</string>
+    <string name="env_play_store">Google Play</string>
+    <string name="env_widevine_drm">Widevine L1 · スコープ DRM</string>
+    <string name="env_passthrough">パススルー</string>
+</resources>

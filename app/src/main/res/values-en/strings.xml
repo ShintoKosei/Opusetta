@@ -375,10 +375,21 @@
     <string name="gms_risk_warning_banner">Google Play Services (GMS) is currently scoped. Injecting into GMS may trigger DroidGuard anomalies and degrade Play Integrity checks. Opusetta handles location and identity directly inside target app sandboxes—unchecking GMS in your framework manager is recommended.</string>
     <string name="companion_routing_section">Companion Domain Routing</string>
     <string name="companion_routing_desc">Under rule-based routing, route both primary domains and companion telemetry/risk/payment SDK domains through the same outbound to prevent split-IP mismatches or missing companion signals.</string>
-    <string name="companion_routing_copy">Copy Rules</string>
+    <string name="companion_routing_copy">Copy Routing Rules</string>
+    <string name="companion_routing_copy_only">Copy Only</string>
     <string name="companion_routing_copy_and_open">Copy &amp; Open %1$s</string>
     <string name="companion_routing_copied_generic">Rules copied. Paste into your client override or routing rules.</string>
     <string name="companion_routing_copied_v2ray">Copied. Open Routing Settings → Import rules from clipboard.</string>
     <string name="companion_routing_preview_toggle">Show Rule Preview</string>
     <string name="companion_routing_preview_hide">Hide Rule Preview</string>
+    <string name="fingerprint_copied_msg">Build.FINGERPRINT copied</string>
+    <string name="tap_to_copy_hint">Tap to copy</string>
+    <string name="tap_to_view_device">Details</string>
+    <string name="env_wireless_network">Wireless &amp; Network</string>
+    <string name="env_installer_media">Installer &amp; Media</string>
+    <string name="env_wifi6_wapi_off">Wi-Fi 6 · WAPI Off</string>
+    <string name="env_proxy_hidden_ipv6">Proxy Hidden · IPv6 Clean</string>
+    <string name="env_play_store">Google Play</string>
+    <string name="env_widevine_drm">Widevine L1 · Scoped DRM</string>
+    <string name="env_passthrough">Passthrough</string>
 </resources>

@@ -33,7 +33,7 @@ import io.github.shintokosei.opusetta.BuildConfig
  * Open-source shell stub entrypoint.
  *
  * This public repository contains the manager UI, configuration codec, IP audit,
- * multi-source map picker, and LSPosed service monitor. Adversarial hook modules
+ * multi-source map picker, and LSPosed service monitor. Runtime environment consistency modules
  * live in the private overlay (`core-private/`) and replace this stub during private
  * release builds.
  */

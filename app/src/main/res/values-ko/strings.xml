@@ -1,0 +1,395 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_subtitle">기기 환경 스푸핑 · API 102</string>
+    <string name="list_separator">", "</string>
+
+    <!-- Tabs -->
+    <string name="tab_overview">홈</string>
+    <string name="tab_location">위치</string>
+    <string name="tab_targets">스코프</string>
+    <string name="tab_settings">설정</string>
+
+    <!-- Status -->
+    <string name="status_running">실행 중</string>
+    <string name="status_inactive">비활성</string>
+    <string name="status_paused">일시 중지됨</string>
+    <string name="status_module_active">모듈 활성화됨</string>
+    <string name="status_module_inactive">모듈 비활성화됨</string>
+    <string name="status_hint_enable">LSPosed에서 이 모듈을 활성화하고 대상 앱을 선택한 뒤 재시작하세요</string>
+    <string name="lsp_api_line">LSP API %1$d</string>
+    <string name="lsp_scoped_none">선택된 대상 앱 없음</string>
+    <string name="lsp_scoped_count">앱 %1$d개 선택됨</string>
+    <string name="lsp_scoped_names">선택됨: %1$s</string>
+    <string name="lsp_scoped_names_more">선택됨: %1$s 외 총 %2$d개</string>
+    <string name="status_scope_count">%1$d개 선택됨 · %2$d개 프로세스 실행 중</string>
+    <string name="stat_scoped_title">스코프</string>
+    <string name="stat_features_title">스푸핑 정보</string>
+    <string name="lsp_scoped_count_line">선택됨: %1$d</string>
+    <string name="disable_master_title">전역 스푸핑을 끄시겠습니까?</string>
+    <string name="disable_master_message">끄면 전역 설정을 상속하는 모든 앱이 실제 시스템 API(SIM, 지역, 시간대, 위치, 기기 ID)를 그대로 전달합니다. 실행 전 가드가 꺼져 있으면 실제 환경이 즉시 노출됩니다!</string>
+    <string name="disable_master_confirm">끄기</string>
+    <string name="live_monitoring_badge">실시간</string>
+    <string name="hot_reload_action">핫 리로드</string>
+    <string name="hot_reload_all_action">모두 핫 리로드</string>
+    <string name="hot_reload_ing_badge">리로드 중…</string>
+    <string name="stale_badge">리로드 필요</string>
+    <string name="launch_app_action">열기</string>
+    <string name="hot_reload_success_msg">핫 리로드 완료 (앱 재시작 불필요)</string>
+    <string name="hot_reload_summary_ok">%1$d개 프로세스 핫 리로드 완료</string>
+    <string name="hot_reload_summary_partial">핫 리로드 완료: 성공 %1$d, 실패 %2$d</string>
+    <string name="hot_reload_fail">핫 리로드 실패</string>
+    <string name="hot_reload_fail_detail">핫 리로드 실패: %1$s</string>
+    <string name="launch_app_failed_msg">앱을 실행할 수 없습니다</string>
+
+    <!-- IP Geo & Audit -->
+    <string name="exit_ip">출구 IP</string>
+    <string name="exit_ip_mask_toggle_desc">전체 IP 숨기기/표시 전환</string>
+    <string name="checking">확인 중…</string>
+    <string name="check_failed_retry">확인 실패 · 탭하여 재시도</string>
+    <string name="tap_to_check">탭하여 확인</string>
+    <string name="refresh">새로고침</string>
+    <string name="apply_matched_region">지역 동기화</string>
+    <string name="ip_audit_action">로컬 IP 점검</string>
+    <string name="ip_risk_score_label">위험 점수 %1$d</string>
+    <string name="ip_audit_title">로컬 IP 및 차단 방지 점검</string>
+    <string name="ip_audit_running">대상 출구, IPv4/IPv6, IPPure/IPInfo 및 시스템 DNS 병렬 점검 중…</string>
+    <string name="ip_audit_re_run">다시 점검</string>
+    <string name="ip_audit_pass_banner">점검 통과 · 출구 IP 및 기본 보호 상태 양호</string>
+    <string name="ip_audit_warn_banner">위험 알림 발견 · 아래 세부 항목을 확인하세요</string>
+    <string name="ip_audit_fail_banner">고위험 유출 감지 · 수정 후 대상 앱을 실행하세요</string>
+    <string name="ip_audit_level_pass">통과</string>
+    <string name="ip_audit_level_warn">주의</string>
+    <string name="ip_audit_level_fail">위험</string>
+    <string name="ip_audit_external_section">외부 온라인 점검 (브라우저)</string>
+    <string name="ip_audit_open_browser_fail">브라우저를 열 수 없습니다</string>
+    <string name="ip_datacenter_warn">데이터센터 / 호스팅 IP가 감지되었습니다. 서버 측 IP 평판은 기기 스푸핑으로 바꿀 수 없으므로 주거용 IP 사용을 권장합니다.</string>
+    <string name="ip_proxy_warn">프록시 / VPN 대역으로 표시된 IP입니다. 위험 검사에 민감할 수 있으니 깨끗한 주거용 출구를 권장합니다.</string>
+    <string name="ip_mismatch_warn">출구 IP는 %1$s에 있지만 스푸핑 지역은 %2$s로 설정되어 있습니다. 불일치 시 이상 탐지될 수 있습니다.</string>
+    <string name="disclaimer">이 모듈은 대상 프로세스 내 기기 측 신호만 재정의합니다. 실제 사용 가능 여부는 출구 IP 평판에도 좌우됩니다. Build 기종 변경 후 대상 앱을 재시작하세요.</string>
+
+    <!-- Regions -->
+    <string name="section_regions">스푸핑 지역</string>
+    <string name="add_custom_region">사용자 지정</string>
+    <string name="browse_all_regions">모든 지역 보기</string>
+    <string name="long_press_to_edit">길게 눌러 편집</string>
+    <string name="region_picker_title">스푸핑 지역 선택</string>
+    <string name="region_search_hint">지역, 국가 코드, 도시 또는 통신사 검색</string>
+    <string name="region_picker_hint">탭하여 선택 · 별표로 고정 · 길게 눌러 확인/편집/복원</string>
+    <string name="pinned_regions_section">고정된 즐겨찾기</string>
+    <string name="pinned_home_empty_title">고정된 지역 없음</string>
+    <string name="pinned_home_empty_summary">지역 라이브러리를 열어 자주 쓰는 지역에 별표를 누르면 홈에 고정됩니다</string>
+    <string name="all_safe_regions_section">국가별 분류</string>
+    <string name="area_all">전체</string>
+    <string name="area_europe">유럽</string>
+    <string name="area_americas">북미</string>
+    <string name="area_apac">아태</string>
+    <string name="area_mea_latam">중남미/중동</string>
+    <string name="area_guarded">차단 지역</string>
+    <string name="claude_guarded_badge">차단 보호 구역</string>
+    <string name="pin_region_action">고정</string>
+    <string name="unpin_region_action">고정 해제</string>
+    <string name="modified_tag">수정됨</string>
+    <string name="restore_preset_default">기본값 복원</string>
+    <string name="restored_preset_msg">프리셋을 기본값으로 복원했습니다</string>
+    <string name="built_in_tag">내장</string>
+    <string name="custom_tag">사용자 지정</string>
+    <string name="section_env_preview">대상 앱이 읽게 될 환경</string>
+    <string name="env_country_carrier">국가 / 통신사</string>
+    <string name="env_mcc_mnc">MCC / MNC</string>
+    <string name="env_locale_tz">언어 / 시간대</string>
+    <string name="env_location">위치 좌표</string>
+    <string name="env_device_model">기기 모델</string>
+    <string name="env_signals">활성 신호</string>
+    <string name="env_guard">실행 전 유출 가드</string>
+    <string name="env_nearby_wifi">주변 Wi-Fi 시뮬레이션</string>
+    <string name="tap_to_regenerate">탭하여 재생성</string>
+    <string name="tap_to_view_wifi">AP 보기</string>
+    <string name="tap_to_pick_location">지도에서 선택</string>
+    <string name="wifi_preview_title">생성된 주변 Wi-Fi 목록</string>
+    <string name="wifi_preview_summary">대상 앱이 WifiManager.getScanResults()를 호출할 때 반환되는 합성 AP 목록</string>
+    <string name="wifi_view_row_title">생성된 주변 Wi-Fi 확인</string>
+    <string name="wifi_regenerate_batch">새로 생성</string>
+    <string name="close">닫기</string>
+    <string name="wifi_regenerated_msg">주변 Wi-Fi를 재생성했습니다 (기본 AP: %1$s)</string>
+    <string name="disabled_label">꺼짐</string>
+    <string name="enabled_label">켜짐</string>
+    <string name="drift_on_format">" (±%1$dm / %2$ds 드리프트)"</string>
+
+    <!-- Region / Device / Seed Dialogs -->
+    <string name="dialog_region_add_title">사용자 지정 지역 추가</string>
+    <string name="dialog_region_inspect_title">프리셋 확인 / 사용자 지정</string>
+    <string name="dialog_region_edit_title">사용자 지정 지역 편집</string>
+    <string name="dialog_region_modified_summary">이 내장 프리셋은 수정되었습니다. 아래에서 편집하거나 기본값으로 복원할 수 있습니다.</string>
+    <string name="dialog_region_builtin_summary">내장 안전 지역 프리셋입니다. 값을 확인하거나 원하는 필드를 덮어쓸 수 있습니다.</string>
+    <string name="dialog_region_custom_summary">사용자 지정 지역 프리셋입니다. 변경 사항은 즉시 동기화됩니다.</string>
+    <string name="dialog_region_field_label">이름 (예: 스위스 · 취리히)</string>
+    <string name="dialog_region_field_iso">국가 코드 (2자리)</string>
+    <string name="dialog_region_field_timezone">시간대 (IANA)</string>
+    <string name="dialog_region_field_carrier">통신사</string>
+    <string name="dialog_region_field_city">도시</string>
+    <string name="dialog_region_field_lat">위도 (Lat)</string>
+    <string name="dialog_region_field_lon">경도 (Lon)</string>
+    <string name="dialog_device_field_name">표시 이름</string>
+    <string name="dialog_device_saved_header">저장된 사용자 지정 기기:</string>
+    <string name="dialog_seed_summary">비워 두면 국가_언어 기준으로 자동 파생됩니다. 임의 문자열을 입력하면 고정 ID를 생성합니다.</string>
+    <string name="dialog_seed_field">시드 문자열 (비움=자동)</string>
+    <string name="dialog_seed_generate_random">무작위 ID 생성</string>
+
+    <!-- Targets tab -->
+    <string name="search_apps_hint">앱 검색…</string>
+    <string name="show_system_apps">시스템 앱 표시</string>
+    <string name="section_scoped_apps">LSPosed 스코프 및 개별 규칙</string>
+    <string name="section_installed_apps">설치된 모든 앱</string>
+    <string name="scoped_badge">활성</string>
+    <string name="running_badge">실행 중</string>
+    <string name="override_badge">개별 규칙</string>
+    <string name="paused_badge">일시 중지</string>
+    <string name="inherit_global_summary">전역 설정 상속</string>
+    <string name="add_to_scope">추가</string>
+    <string name="remove_from_scope">제거</string>
+    <string name="configure_rule">규칙</string>
+    <string name="app_config_scope_title">LSPosed 스코프에 포함</string>
+    <string name="app_config_scope_summary">켜면 이 앱에 모듈 훅이 적용됩니다 (LSPosed 승인 필요)</string>
+    <string name="app_config_enable_spoofing_title">이 앱의 스푸핑 활성화</string>
+    <string name="app_config_inherit_global_title">전역 프로필 상속</string>
+    <string name="app_config_inherit_global_summary">끄면 이 앱의 지역, 기기, 신호 스위치를 개별 지정할 수 있습니다</string>
+    <string name="app_config_not_running_hint">앱이 실행 중이 아님</string>
+    <string name="app_config_reset_override">전역 프로필로 재설정</string>
+    <string name="app_config_apply_countries">국가 코드 적용</string>
+    <string name="scope_requires_lsp">LSPosed 서비스에 연결되지 않아 스코프를 변경할 수 없습니다</string>
+
+    <!-- Settings tab -->
+    <string name="section_master">핵심 제어</string>
+    <string name="master_switch_title">전역 스푸핑 마스터 스위치</string>
+    <string name="master_switch_summary">끄면 전역 설정을 상속하는 모든 앱이 원본 시스템 API를 사용합니다</string>
+    <string name="ip_link_title">출구 IP 국가 자동 연동</string>
+    <string name="ip_link_summary">출구 IP 새로고침 시 해당 국가 프리셋으로 자동 전환합니다</string>
+
+    <!-- Pre-Launch Guard -->
+    <string name="section_pre_launch_guard">실행 전 유출 차단 가드</string>
+    <string name="guard_enabled_title">실행 전 페일클로즈 가드</string>
+    <string name="guard_enabled_summary">제한 지역 시스템 정보나 출구 IP 감지 시 실행과 네트워크를 차단하고 경고창을 표시합니다</string>
+    <string name="guard_system_title">제한 지역 시스템 정보 유출 차단</string>
+    <string name="guard_system_summary">스푸핑이 꺼졌거나 미적용 시 CN/HK/MO SIM, MCC 460, 시간대, 언어 감지 즉시 차단</string>
+    <string name="guard_strict_raw_title">실제 기기 원본 정보 엄격 검사</string>
+    <string name="guard_strict_raw_summary">스푸핑이 켜져 있어도 기기 원본 SIM/시간대/언어/ROM 지역이 차단 목록에 해당하면 실행 차단</string>
+    <string name="guard_exit_ip_title">실행 전 출구 IP 필수 검증</string>
+    <string name="guard_exit_ip_summary">검증 완료 전까지 앱 네트워크를 일시 중지하며, 제한 지역이거나 검증 불가 시 차단</string>
+    <string name="guard_risky_ip_title">고위험 IP도 함께 차단</string>
+    <string name="guard_risky_ip_summary">출구 IP가 데이터센터/호스팅 또는 프록시/VPN으로 판별되면 실행 차단</string>
+    <string name="guard_mismatch_ip_title">출구 IP와 스푸핑 지역 불일치 차단</string>
+    <string name="guard_mismatch_ip_summary">출구 IP 국가와 현재 스푸핑 국가 코드가 다르면 실행 차단</string>
+    <string name="guard_non_tun_proxy_title">비 TUN 시스템 HTTP 프록시 차단</string>
+    <string name="guard_non_tun_proxy_summary">TUN 없이 HTTP 프록시만 설정된 경우 실행 차단 (TUN 활성 시 프록시 및 tun0 흔적 숨김)</string>
+    <string name="guard_countries_title">차단할 국가 코드</string>
+    <string name="guard_countries_hint">쉼표로 구분된 2자리 ISO 국가 코드를 입력하면 국가명이 자동 표시됩니다</string>
+    <string name="guard_preset_cn3">CN / HK / MO</string>
+    <string name="guard_preset_strict">고위험 전체</string>
+    <string name="guard_preset_us_jp">미/일/영</string>
+    <string name="guard_preset_clear">초기화</string>
+    <string name="claude_guard_fixed_note">참고: 기본 보호 대상 앱에서 가드를 활성화하면 중국(CN), 홍콩(HK), 마카오(MO)가 항상 강제 포함됩니다.</string>
+
+    <!-- Hook groups -->
+    <string name="section_hook_groups">Hook 신호 그룹</string>
+    <string name="hook_telephony_title">통신 / SIM / 기지국</string>
+    <string name="hook_telephony_summary">TelephonyManager(멀티 SIM 포함), gsm.*, SubscriptionInfo, 기지국 정보 비우기</string>
+    <string name="hook_locale_title">언어 / 시간대 / Configuration</string>
+    <string name="hook_locale_summary">Locale, LocaleList, TimeZone, ZoneId.systemDefault, Configuration.locale</string>
+    <string name="hook_location_title">GPS 및 통합 위치</string>
+    <string name="hook_location_summary">LocationManager, GMS FusedLocation, LocationResult, isMock/mock_location 숨김</string>
+    <string name="hook_drift_title">GPS 미세 무작위 드리프트</string>
+    <string name="hook_drift_summary">선택 좌표 주변으로 미세한 무작위 오프셋을 주기적으로 적용해 고정 좌표 방지</string>
+    <string name="hook_drift_interval_title">드리프트 주기 (초)</string>
+    <string name="hook_drift_radius_title">최대 무작위 반경 (m)</string>
+    <string name="hook_build_title">기기 모델 (Build.*)</string>
+    <string name="hook_build_summary">앱 시작 시 BRAND / MANUFACTURER / MODEL / DEVICE / PRODUCT 덮어쓰기</string>
+    <string name="hook_android_id_title">ANDROID_ID 스푸핑</string>
+    <string name="hook_android_id_summary">Settings.Secure.android_id를 가로채 결정론적 16자리 16진 ID 반환</string>
+    <string name="hook_wifi_title">Wi-Fi 정보 정화</string>
+    <string name="hook_wifi_summary">실제 SSID/BSSID/MAC 및 스캔 결과 숨김 (끄면 주변 Wi-Fi 생성도 중지됨)</string>
+    <string name="hook_fake_wifi_title">주변 Wi-Fi 스캔 합성</string>
+    <string name="hook_fake_wifi_summary">Wi-Fi 정화 활성화 시 빈 목록 대신 스푸핑 도시에 맞는 주변 AP 목록 생성</string>
+    <string name="nearby_wifi_count_title">주변 Wi-Fi 생성 개수</string>
+    <string name="hook_unmetered_title">무제한 네트워크 및 프록시/VPN 은닉</string>
+    <string name="hook_unmetered_summary">무제한 연결로 위장하고 TUN 모드에서 VPN 플래그, tun0, getDefaultProxy 흔적 숨김</string>
+
+    <!-- Device identity -->
+    <string name="section_identity">기기 식별자 및 지문</string>
+    <string name="device_model_title">전역 기기 모델</string>
+    <string name="device_auto_match">지역에 맞춰 자동 선택</string>
+    <string name="device_preview_title">현재 기기 매개변수 실시간 미리보기</string>
+    <string name="custom_device_add">사용자 지정 기기 추가</string>
+    <string name="android_id_seed_title">사용자 지정 ANDROID_ID 시드</string>
+    <string name="android_id_seed_auto">기본값: iso_locale 기준 자동 파생</string>
+
+    <!-- Appearance -->
+    <string name="section_appearance">외관 및 UI</string>
+    <string name="ui_engine_title">UI 엔진</string>
+    <string name="liquid_glass_title">리퀴드 글래스</string>
+    <string name="liquid_glass_summary">플로팅 바, 상단 바, 팝업 메뉴에 가장자리 굴절 및 하이라이트 적용</string>
+    <string name="glass_blur_title">가우시안 블러</string>
+    <string name="glass_blur_summary">상단 바, 시트, 메뉴에 실시간 배경 가우시안 블러 적용</string>
+    <string name="theme_mode_title">테마 모드</string>
+    <string name="theme_settings_title">테마 설정</string>
+    <string name="theme_settings_summary">언어, UI 엔진, 리퀴드 글래스, 팔레트 및 예측 뒤로가기</string>
+    <string name="show_nav_badge_title">내비게이션 배지 표시</string>
+    <string name="show_nav_badge_summary">하단 「스코프」 탭 아이콘에 선택된 앱 개수 표시</string>
+    <string name="palette_style_title">팔레트 스타일</string>
+    <string name="color_spec_title">색상 규격</string>
+    <string name="color_spec_summary">Spec 2025는 더욱 풍부하고 현대적인 톤 대비를 제공합니다</string>
+    <string name="predictive_back_title">예측 뒤로가기 애니메이션</string>
+    <string name="predictive_back_summary">하위 페이지에서 스와이프하여 돌아갈 때의 전환 효과</string>
+    <string name="pb_none">없음</string>
+    <string name="pb_aosp">AOSP</string>
+    <string name="pb_miuix">Miuix</string>
+    <string name="pb_scale">스케일</string>
+    <string name="pb_classic">클래식</string>
+    <string name="settings_rules_summary">실행 전 차단 가드, 제한 국가 목록 및 프록시 가드</string>
+    <string name="settings_hooks_summary">통신, 언어·시간대, GPS 드리프트, Wi-Fi 및 VPN 은닉</string>
+    <string name="settings_identity_summary">기기 Build.* 모델 스푸핑 및 ANDROID_ID 시드</string>
+    <string name="section_other">기타</string>
+
+    <!-- About & Updates -->
+    <string name="about_short_title">정보</string>
+    <string name="about_title">Opusetta 정보</string>
+    <string name="about_header_section">정보</string>
+    <string name="about_source_title">소스 코드 보기</string>
+    <string name="about_source_summary">GitHub에서 소스 코드 보기</string>
+    <string name="about_translate_title">번역 기여</string>
+    <string name="about_translate_summary">Weblate에서 Opusetta 번역에 참여하기</string>
+    <string name="about_licenses_title">오픈소스 라이선스</string>
+    <string name="about_licenses_summary">사용된 서드파티 라이브러리 및 라이선스 고지 보기</string>
+    <string name="about_releases_title">업데이트 확인</string>
+    <string name="about_releases_summary">최신 GitHub 릴리스 및 다운로드 채널 확인</string>
+    <string name="auto_check_updates_title">자동 업데이트 확인</string>
+    <string name="auto_check_updates_summary">앱 시작 시 GitHub 최신 릴리스를 자동으로 확인</string>
+    <string name="usage_diagnostics_title">사용 현황 및 진단</string>
+    <string name="usage_diagnostics_summary">OS 환경 및 Hook 호환성 익명 통계 전송</string>
+    <string name="update_checking">최신 GitHub 릴리스 확인 중…</string>
+    <string name="update_up_to_date">최신 버전입니다 (%1$s)</string>
+    <string name="update_available_summary">새 버전 %1$s 사용 가능</string>
+    <string name="update_failed">업데이트 확인 실패: %1$s</string>
+    <string name="update_recheck">다시 확인</string>
+    <string name="update_download_short">다운로드</string>
+    <string name="update_download_action">업데이트 다운로드</string>
+    <string name="update_download_apk">업데이트 다운로드 및 설치</string>
+    <string name="update_install_apk">다운로드된 APK 설치</string>
+    <string name="update_mirrors_title">다운로드 미러</string>
+    <string name="update_mirror_auto">자동 (최속)</string>
+    <string name="update_mirror_github">GitHub 직접 연결</string>
+    <string name="update_mirror_retest">속도 측정</string>
+    <string name="update_mirror_testing">측정 중…</string>
+    <string name="update_mirror_failed">시간 초과</string>
+    <string name="update_downloading">업데이트 APK 다운로드 중…</string>
+    <string name="update_verifying_sha">SHA-256 검증 중…</string>
+    <string name="update_ready_install">업데이트 APK 설치 준비 완료</string>
+    <string name="update_ready_install_verified">SHA-256 검증 통과, 설치 준비 완료</string>
+    <string name="update_sha_mismatch">SHA-256 검증 실패. 다른 미러로 다시 시도하세요</string>
+    <string name="update_grant_install_perm">「알 수 없는 앱 설치」 권한을 허용한 뒤 다시 설치를 누르세요</string>
+    <string name="update_open_installer_fail">시스템 패키지 설치 프로그램을 열 수 없습니다</string>
+    <string name="update_force_title">필수 업데이트</string>
+    <string name="update_force_banner">계속 사용하려면 이 버전을 업데이트해야 합니다. 최신 릴리스를 다운로드하여 설치하세요.</string>
+    <string name="update_exit_app">앱 종료</string>
+
+    <!-- Debug & Logs -->
+    <string name="section_debug">디버그</string>
+    <string name="save_logs_title">로그 파일 저장</string>
+    <string name="save_logs_summary">진단 이벤트를 앱 전용 저장소에 기록</string>
+    <string name="export_logs_title">로그 내보내기</string>
+    <string name="export_logs_summary">기록된 진단 로그 파일 내보내기</string>
+    <string name="exported_logs_msg">로그를 내보냈습니다</string>
+    <string name="visit_homepage">홈페이지 방문</string>
+    <string name="license_label">"라이선스: "</string>
+
+    <!-- Theme & Language -->
+    <string name="theme_system">시스템 설정 따름</string>
+    <string name="theme_light">라이트</string>
+    <string name="theme_dark">다크</string>
+    <string name="monet_title">Monet 다이내믹 컬러</string>
+    <string name="monet_summary">배경화면 또는 선택한 시드 색상으로 HCT 팔레트 생성</string>
+    <string name="seed_color_title">강조 시드 색상</string>
+    <string name="language_title">언어</string>
+    <string name="language_follow_system">시스템 설정 따름</string>
+    <string name="hide_launcher_title">런처 아이콘 숨기기</string>
+    <string name="hide_launcher_summary">숨겨도 LSPosed 관리자에서 이 모듈을 열 수 있습니다</string>
+    <string name="hide_launcher_enabled_msg">런처 아이콘을 숨겼습니다 (LSPosed 관리자에서 실행 가능)</string>
+    <string name="hide_launcher_disabled_msg">런처 아이콘이 복원되었습니다</string>
+
+    <!-- Location Map Picker -->
+    <string name="map_provider_amap">AMap (가오더)</string>
+    <string name="map_provider_baidu">바이두 지도</string>
+    <string name="map_provider_google">Google 지도</string>
+    <string name="map_switch_provider">지도 공급자 전환</string>
+    <string name="map_auto_prefer_title">최속 API 자동 선택</string>
+    <string name="map_auto_prefer_badge">자동</string>
+    <string name="map_ping_testing">측정 중</string>
+    <string name="map_ping_timeout">시간 초과</string>
+    <string name="map_auto_prefer_selected_msg">가장 빠른 지도 API 선택됨: %1$s (%2$dms)</string>
+    <string name="map_auto_prefer_failed_msg">모든 지도 API 시간이 초과되었습니다. 네트워크를 확인하세요</string>
+    <string name="search_action">검색</string>
+    <string name="more_options">더 많은 옵션</string>
+    <string name="auto_scope_claude_msg">권장 대상 앱의 LSPosed 스코프 등록을 요청했습니다</string>
+    <string name="map_search_hint">도시 또는 장소 검색</string>
+    <string name="map_apply_action">선택 좌표를 현재 지역에 적용</string>
+    <string name="map_manual_short_action">수동 좌표</string>
+    <string name="map_manual_input_action">좌표 직접 입력</string>
+    <string name="map_manual_input_summary">\'위도, 경도\'와 좌표계를 입력하면 자동으로 WGS-84로 변환됩니다</string>
+    <string name="map_manual_input_field_hint">위도, 경도 (예: 37.5665, 126.9780)</string>
+    <string name="map_manual_input_field_short">위도, 경도</string>
+    <string name="map_coords_readout">WGS-84 (GPS) · GCJ: %1$s · BD: %2$s</string>
+    <string name="map_jump_active_action">현재 프리셋으로 이동</string>
+    <string name="map_applied_msg">GPS 좌표 적용됨: %1$.5f, %2$.5f</string>
+    <string name="map_search_not_found">일치하는 장소를 찾을 수 없습니다. 지도를 직접 드래그해 선택하세요</string>
+    <string name="map_no_api_note">API 키 없는 AMap / Baidu / Google / OpenStreetMap 타일 및 WGS-84 / GCJ-02 / BD-09 자동 좌표 보정</string>
+
+    <!-- Backup & Actions -->
+    <string name="section_backup">구성 관리</string>
+    <string name="export_json_title">JSON 구성 내보내기</string>
+    <string name="export_json_summary">프리셋, 사용자 지정 지역, 기기 및 앱별 규칙 백업</string>
+    <string name="import_json_title">JSON 구성 가져오기</string>
+    <string name="import_json_summary">JSON 파일에서 구성을 복원하고 LSPosed에 즉시 동기화</string>
+    <string name="reset_config_title">기본값으로 재설정</string>
+    <string name="reset_config_summary">사용자 지정 지역, 기기 및 앱별 재정의 삭제 (외관 설정 유지)</string>
+    <string name="save">저장</string>
+    <string name="cancel">취소</string>
+    <string name="delete">삭제</string>
+    <string name="edit">편집</string>
+    <string name="confirm">확인</string>
+    <string name="synced_msg">구성이 저장 및 동기화되었습니다</string>
+    <string name="exported_msg">구성을 내보냈습니다</string>
+    <string name="export_failed_msg">내보내기 실패</string>
+    <string name="imported_msg">구성을 가져와 동기화했습니다</string>
+    <string name="import_failed_msg">가져오기 실패: 잘못된 JSON 형식</string>
+    <string name="reset_done_msg">기본값으로 재설정되었습니다</string>
+    <string name="scope_approved_msg">스코프가 업데이트되었습니다. 대상 앱을 재시작하세요</string>
+
+    <!-- Accent Seed Names -->
+    <string name="seed_wallpaper">시스템 배경화면</string>
+    <string name="seed_terracotta">테라코타</string>
+    <string name="seed_ocean">오션 블루</string>
+    <string name="seed_forest">포레스트 그린</string>
+    <string name="seed_violet">로열 바이올렛</string>
+    <string name="seed_amber">앰버 골드</string>
+    <string name="seed_rose">로즈 핑크</string>
+    <string name="gms_not_recommended_badge">권장 안 함</string>
+    <string name="gms_risk_warning_banner">Google Play 서비스(GMS)가 스코프에 포함되어 있습니다. GMS 주입은 DroidGuard 이상을 유발하고 Play Integrity 인증에 영향을 줄 수 있습니다. Opusetta는 대상 앱 샌드박스 내에서 직접 처리하므로 GMS 선택 해제를 권장합니다.</string>
+    <string name="companion_routing_section">동반 도메인 라우팅 규칙</string>
+    <string name="companion_routing_desc">규칙 기반 라우팅 환경에서는 주 도메인과 동반 분석·리스크·결제 SDK 도메인을 동일한 출구로 라우팅해 이중 IP 불일치나 신호 누락을 방지하세요.</string>
+    <string name="companion_routing_copy">규칙 복사</string>
+    <string name="companion_routing_copy_and_open">복사 후 %1$s 열기</string>
+    <string name="companion_routing_copied_generic">규칙을 복사했습니다. 클라이언트 재정의 또는 라우팅 규칙에 붙여넣으세요</string>
+    <string name="companion_routing_copied_v2ray">복사되었습니다. 라우팅 설정 → 클립보드에서 가져오기를 선택하세요</string>
+    <string name="companion_routing_preview_toggle">규칙 미리보기 펼치기</string>
+    <string name="companion_routing_preview_hide">규칙 미리보기 접기</string>
+    <string name="companion_routing_copy_only">복사만</string>
+    <string name="fingerprint_copied_msg">Build.FINGERPRINT 복사됨</string>
+    <string name="tap_to_copy_hint">탭하여 복사</string>
+    <string name="tap_to_view_device">상세</string>
+    <string name="env_wireless_network">무선 및 네트워크</string>
+    <string name="env_installer_media">설치 프로그램 및 미디어</string>
+    <string name="env_wifi6_wapi_off">Wi-Fi 6 · WAPI 꺼짐</string>
+    <string name="env_proxy_hidden_ipv6">프록시 숨김 · IPv6 정화</string>
+    <string name="env_play_store">Google Play</string>
+    <string name="env_widevine_drm">Widevine L1 · 범위 지정 DRM</string>
+    <string name="env_passthrough">패스스루</string>
+</resources>

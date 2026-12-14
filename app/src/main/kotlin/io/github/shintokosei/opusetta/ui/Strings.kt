@@ -449,11 +449,22 @@ class Strings private constructor(
     val companionRoutingSection get() = str(R.string.companion_routing_section)
     val companionRoutingDesc get() = str(R.string.companion_routing_desc)
     val companionRoutingCopy get() = str(R.string.companion_routing_copy)
+    val companionRoutingCopyOnly get() = str(R.string.companion_routing_copy_only)
     fun companionRoutingCopyAndOpen(client: String): String = str(R.string.companion_routing_copy_and_open, client)
     val companionRoutingCopiedGeneric get() = str(R.string.companion_routing_copied_generic)
     val companionRoutingCopiedV2ray get() = str(R.string.companion_routing_copied_v2ray)
     val companionRoutingPreviewToggle get() = str(R.string.companion_routing_preview_toggle)
     val companionRoutingPreviewHide get() = str(R.string.companion_routing_preview_hide)
+    val fingerprintCopiedMsg get() = str(R.string.fingerprint_copied_msg)
+    val tapToCopyHint get() = str(R.string.tap_to_copy_hint)
+    val tapToViewDevice get() = str(R.string.tap_to_view_device)
+    val envWirelessNetwork get() = str(R.string.env_wireless_network)
+    val envInstallerMedia get() = str(R.string.env_installer_media)
+    val envWifi6WapiOff get() = str(R.string.env_wifi6_wapi_off)
+    val envProxyHiddenIpv6 get() = str(R.string.env_proxy_hidden_ipv6)
+    val envPlayStore get() = str(R.string.env_play_store)
+    val envWidevineDrm get() = str(R.string.env_widevine_drm)
+    val envPassthrough get() = str(R.string.env_passthrough)
 
     companion object {
         fun of(context: Context, config: ModuleConfig): Strings =

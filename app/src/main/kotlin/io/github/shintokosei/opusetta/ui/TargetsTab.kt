@@ -41,6 +41,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.rememberTextFieldState
@@ -56,7 +57,9 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface as M3Surface
 import androidx.compose.material3.Text as M3Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
@@ -75,6 +78,7 @@ import io.github.shintokosei.opusetta.data.AppIconCache
 import io.github.shintokosei.opusetta.data.HookState
 import io.github.shintokosei.opusetta.data.InstalledAppItem
 import io.github.shintokosei.opusetta.model.AppOverride
+import io.github.shintokosei.opusetta.model.BuiltInPresets
 import io.github.shintokosei.opusetta.model.HookFeatures
 import io.github.shintokosei.opusetta.model.Identifiers
 import io.github.shintokosei.opusetta.model.ModuleConfig
@@ -85,6 +89,7 @@ import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.CardDefaults
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.Text
+import top.yukonga.miuix.kmp.glass.GlassIconButton
 import top.yukonga.miuix.kmp.glass.GlassTextField
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.symbol.ChevronForward
@@ -137,7 +142,22 @@ fun TargetsTab(
     val gmsRiskActive = "com.google.android.gms" in hookState.scope ||
         config.appOverrides["com.google.android.gms"]?.enabled == true
 
+    val listState = rememberLazyListState()
+    var visibleCount by remember(query, showSystem, hookState.scope) { mutableIntStateOf(30) }
+    val pagedApps = remember(filtered, visibleCount) { filtered.take(visibleCount) }
+
+    LaunchedEffect(listState, filtered.size) {
+        androidx.compose.runtime.snapshotFlow {
+            listState.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 0
+        }.collect { lastIdx ->
+            if (visibleCount < filtered.size && lastIdx >= pagedApps.size - 8) {
+                visibleCount = (visibleCount + 30).coerceAtMost(filtered.size)
+            }
+        }
+    }
+
     LazyColumn(
+        state = listState,
         modifier = modifier.fillMaxSize(),
         contentPadding = contentPadding,
     ) {
@@ -152,65 +172,7 @@ fun TargetsTab(
                 )
             }
         }
-        item(key = "search_bar") {
-            Spacer(Modifier.height(6.dp))
-            if (engine == UiEngine.MIUIX) {
-                GlassTextField(
-                    state = searchState,
-                    label = s.searchAppsHint,
-                    useLabelAsPlaceholder = true,
-                    cornerRadius = 26.dp,
-                    lineLimits = TextFieldLineLimits.SingleLine,
-                    leadingIcon = {
-                        Icon(
-                            painter = rememberSymbolPainter(MiuixIcons.Symbol.Search),
-                            contentDescription = null,
-                            tint = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                            modifier = Modifier
-                                .padding(start = 14.dp)
-                                .size(18.dp),
-                        )
-                    },
-                    trailingIcon = if (query.isNotEmpty()) {
-                        {
-                            Icon(
-                                painter = rememberSymbolPainter(MiuixIcons.Symbol.Close1),
-                                contentDescription = s.close,
-                                tint = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                                modifier = Modifier
-                                    .padding(end = 14.dp)
-                                    .size(18.dp)
-                                    .clickable { searchState.edit { replace(0, length, "") } },
-                            )
-                        }
-                    } else null,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 12.dp)
-                        .padding(bottom = 12.dp),
-                )
-            } else {
-                OutlinedTextField(
-                    value = query,
-                    onValueChange = { searchState.edit { replace(0, length, it) } },
-                    placeholder = { M3Text(s.searchAppsHint) },
-                    leadingIcon = { M3Icon(Icons.Rounded.Search, contentDescription = null) },
-                    trailingIcon = if (query.isNotEmpty()) {
-                        {
-                            M3IconButton(onClick = { searchState.edit { replace(0, length, "") } }) {
-                                M3Icon(Icons.Rounded.Close, contentDescription = s.close)
-                            }
-                        }
-                    } else null,
-                    singleLine = true,
-                    shape = RoundedCornerShape(28.dp),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 16.dp)
-                        .padding(bottom = 12.dp),
-                )
-            }
-        }
+        // Full-screen LSPosed search overlay is hosted in MainShell (ScopeAndLocationSearchOverlays)
 
         // Live Hot-Reload card (migrated from Overview tab into Scope tab)
         if (hookState.isActive && hookState.runningTargets.isNotEmpty()) {
@@ -291,7 +253,7 @@ fun TargetsTab(
             }
         }
 
-        items(filtered, key = { it.packageName }) { app ->
+        items(pagedApps, key = { it.packageName }) { app ->
             val inScope = app.packageName in hookState.scope
             val runningInfos = hookState.targetsFor(app.packageName)
             val isRunning = runningInfos.isNotEmpty()
@@ -329,7 +291,7 @@ fun TargetsTab(
 }
 
 @Composable
-private fun ScopeAppListRowCard(
+internal fun ScopeAppListRowCard(
     engine: UiEngine,
     app: InstalledAppItem,
     badge: Triple<String, androidx.compose.ui.graphics.Color, androidx.compose.ui.graphics.Color>?,
@@ -653,57 +615,98 @@ fun AppConfigPage(
                 }
             }
 
-            if (enabled && !inheritGlobal) {
-                // 3. Custom Region & Device
-                item(key = "app_region_device") {
-                    DualSectionTitle(engine = engine, text = s.sectionRegions)
-                    DualGroupCard(engine = engine) {
-                        DualDropdownRow(
-                            engine = engine,
-                            title = s.sectionRegions,
-                            items = regions.map { "${Identifiers.safeFlagPrefix(it.iso)} ${it.displayLabel(s.isEn)}" },
-                            selectedIndex = regionIdx,
-                            wide = true,
-                            onSelectedIndexChange = { idx -> persist(nextRegionId = regions[idx].id) },
-                        )
-                        DualDropdownRow(
-                            engine = engine,
-                            title = s.envDeviceModel,
-                            items = listOf(s.deviceAutoMatch) + devices.map { it.displayName },
-                            selectedIndex = deviceIdx,
-                            wide = true,
-                            onSelectedIndexChange = { idx -> persist(nextDeviceId = if (idx <= 0) "" else devices[idx - 1].id) },
-                        )
+            item(key = "app_custom_sections") {
+                androidx.compose.animation.AnimatedVisibility(
+                    visible = enabled && !inheritGlobal,
+                    enter = androidx.compose.animation.expandVertically(
+                        animationSpec = androidx.compose.animation.core.spring(
+                            stiffness = androidx.compose.animation.core.Spring.StiffnessMediumLow,
+                        ),
+                    ) + androidx.compose.animation.fadeIn(),
+                    exit = androidx.compose.animation.shrinkVertically(
+                        animationSpec = androidx.compose.animation.core.spring(
+                            stiffness = androidx.compose.animation.core.Spring.StiffnessMedium,
+                        ),
+                    ) + androidx.compose.animation.fadeOut(),
+                ) {
+                    val selectedDevice = if (deviceIdx <= 0) {
+                        config.effectiveFor(packageName).device
+                    } else {
+                        devices.getOrElse(deviceIdx - 1) { devices.first() }
                     }
-                }
+                    val secondaryColor = if (engine == UiEngine.MIUIX) MiuixTheme.colorScheme.onSurfaceVariantSummary else MaterialTheme.colorScheme.onSurfaceVariant
+                    val primaryTextColor = if (engine == UiEngine.MIUIX) MiuixTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurface
+                    Column {
+                        // 3. Custom Region & Device
+                        DualSectionTitle(engine = engine, text = s.sectionRegions)
+                        DualGroupCard(engine = engine) {
+                            DualDropdownRow(
+                                engine = engine,
+                                title = s.sectionRegions,
+                                items = regions.map { "${Identifiers.flagEmoji(it.iso)} ${it.displayLabel(s.isEn)}" },
+                                selectedIndex = regionIdx,
+                                wide = true,
+                                onSelectedIndexChange = { idx -> persist(nextRegionId = regions[idx].id) },
+                            )
+                            DualDropdownRow(
+                                engine = engine,
+                                title = s.envDeviceModel,
+                                items = listOf(s.deviceAutoMatch) + devices.map { it.displayName },
+                                selectedIndex = deviceIdx,
+                                wide = true,
+                                onSelectedIndexChange = { idx -> persist(nextDeviceId = if (idx <= 0) "" else devices[idx - 1].id) },
+                            )
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 16.dp, vertical = 8.dp),
+                            ) {
+                                DeviceSpecGridContent(
+                                    engine = engine,
+                                    device = selectedDevice,
+                                    s = s,
+                                    secondaryColor = secondaryColor,
+                                    primaryTextColor = primaryTextColor,
+                                    showMediaDrm = false,
+                                    context = androidx.compose.ui.platform.LocalContext.current,
+                                    installSalt = config.customAndroidIdSeed,
+                                )
+                            }
+                            DualArrowRow(
+                                engine = engine,
+                                title = s.customDeviceAdd,
+                                summary = "${config.customDevices.size} ${s.customTag}",
+                                onClick = {
+                                    controller.editingDevice = null
+                                    controller.showDeviceDialog = true
+                                },
+                            )
+                        }
 
-                // 4. Hook Signal Groups
-                item(key = "app_hook_groups") {
-                    DualSectionTitle(engine = engine, text = s.sectionHookGroups)
-                    DualGroupCard(engine = engine) {
-                        DualSwitchRow(engine, s.hookTelephonyTitle, checked = features.telephony, onCheckedChange = { persist(nextFeatures = features.copy(telephony = it)) })
-                        DualSwitchRow(engine, s.hookLocaleTitle, checked = features.localeTimezone, onCheckedChange = { persist(nextFeatures = features.copy(localeTimezone = it)) })
-                        DualSwitchRow(engine, s.hookLocationTitle, checked = features.location, onCheckedChange = { persist(nextFeatures = features.copy(location = it)) })
-                        DualSwitchRow(engine, s.hookDriftTitle, checked = features.gpsDrift, enabled = features.location, onCheckedChange = { persist(nextFeatures = features.copy(gpsDrift = it)) })
-                        DualSwitchRow(engine, s.hookBuildTitle, checked = features.deviceBuild, onCheckedChange = { persist(nextFeatures = features.copy(deviceBuild = it)) })
-                        DualSwitchRow(engine, s.hookAndroidIdTitle, checked = features.androidId, onCheckedChange = { persist(nextFeatures = features.copy(androidId = it)) })
-                        DualSwitchRow(engine, s.hookWifiTitle, checked = features.wifiSanitize, onCheckedChange = { persist(nextFeatures = features.copy(wifiSanitize = it)) })
-                        DualSwitchRow(engine, s.hookFakeWifiTitle, checked = features.fakeNearbyWifi, onCheckedChange = { persist(nextFeatures = features.copy(fakeNearbyWifi = it)) })
-                        DualSwitchRow(engine, s.hookUnmeteredTitle, checked = features.unmeteredNetwork, onCheckedChange = { persist(nextFeatures = features.copy(unmeteredNetwork = it)) })
-                    }
-                }
+                        // 4. Hook Signal Groups
+                        DualSectionTitle(engine = engine, text = s.sectionHookGroups)
+                        DualGroupCard(engine = engine) {
+                            DualSwitchRow(engine, s.hookTelephonyTitle, checked = features.telephony, onCheckedChange = { persist(nextFeatures = features.copy(telephony = it)) })
+                            DualSwitchRow(engine, s.hookLocaleTitle, checked = features.localeTimezone, onCheckedChange = { persist(nextFeatures = features.copy(localeTimezone = it)) })
+                            DualSwitchRow(engine, s.hookLocationTitle, checked = features.location, onCheckedChange = { persist(nextFeatures = features.copy(location = it)) })
+                            DualSwitchRow(engine, s.hookDriftTitle, checked = features.gpsDrift, enabled = features.location, onCheckedChange = { persist(nextFeatures = features.copy(gpsDrift = it)) })
+                            DualSwitchRow(engine, s.hookBuildTitle, checked = features.deviceBuild, onCheckedChange = { persist(nextFeatures = features.copy(deviceBuild = it)) })
+                            DualSwitchRow(engine, s.hookAndroidIdTitle, checked = features.androidId, onCheckedChange = { persist(nextFeatures = features.copy(androidId = it)) })
+                            DualSwitchRow(engine, s.hookWifiTitle, checked = features.wifiSanitize, onCheckedChange = { persist(nextFeatures = features.copy(wifiSanitize = it)) })
+                            DualSwitchRow(engine, s.hookFakeWifiTitle, checked = features.fakeNearbyWifi, onCheckedChange = { persist(nextFeatures = features.copy(fakeNearbyWifi = it)) })
+                            DualSwitchRow(engine, s.hookUnmeteredTitle, checked = features.unmeteredNetwork, onCheckedChange = { persist(nextFeatures = features.copy(unmeteredNetwork = it)) })
+                        }
 
-                // 5. Pre-Launch Guard
-                item(key = "app_guard_settings") {
-                    DualSectionTitle(engine = engine, text = s.sectionPreLaunchGuard)
-                    DualGroupCard(engine = engine) {
-                        DualSwitchRow(engine, s.guardEnabledTitle, checked = guard.enabled, onCheckedChange = { persist(nextGuard = guard.copy(enabled = it)) })
-                        DualSwitchRow(engine, s.guardSystemTitle, checked = guard.checkSystemSignals, enabled = guard.enabled, onCheckedChange = { persist(nextGuard = guard.copy(checkSystemSignals = it)) })
-                        DualSwitchRow(engine, s.guardStrictRawTitle, checked = guard.strictRawSystem, enabled = guard.enabled, onCheckedChange = { persist(nextGuard = guard.copy(strictRawSystem = it)) })
-                        DualSwitchRow(engine, s.guardExitIpTitle, checked = guard.checkExitIp, enabled = guard.enabled, onCheckedChange = { persist(nextGuard = guard.copy(checkExitIp = it)) })
-                        DualSwitchRow(engine, s.guardRiskyIpTitle, checked = guard.blockRiskyIp, enabled = guard.enabled && guard.checkExitIp, onCheckedChange = { persist(nextGuard = guard.copy(blockRiskyIp = it)) })
-                        DualSwitchRow(engine, s.guardMismatchIpTitle, checked = guard.blockMismatchIp, enabled = guard.enabled && guard.checkExitIp, onCheckedChange = { persist(nextGuard = guard.copy(blockMismatchIp = it)) })
-                        DualSwitchRow(engine, s.guardNonTunProxyTitle, checked = guard.blockNonTunHttpProxy, enabled = guard.enabled, onCheckedChange = { persist(nextGuard = guard.copy(blockNonTunHttpProxy = it)) })
+                        // 5. Pre-Launch Guard
+                        DualSectionTitle(engine = engine, text = s.sectionPreLaunchGuard)
+                        DualGroupCard(engine = engine) {
+                            DualSwitchRow(engine, s.guardEnabledTitle, checked = guard.enabled, onCheckedChange = { persist(nextGuard = guard.copy(enabled = it)) })
+                            DualSwitchRow(engine, s.guardSystemTitle, checked = guard.checkSystemSignals, enabled = guard.enabled, onCheckedChange = { persist(nextGuard = guard.copy(checkSystemSignals = it)) })
+                            DualSwitchRow(engine, s.guardStrictRawTitle, checked = guard.strictRawSystem, enabled = guard.enabled, onCheckedChange = { persist(nextGuard = guard.copy(strictRawSystem = it)) })
+                            DualSwitchRow(engine, s.guardExitIpTitle, checked = guard.checkExitIp, enabled = guard.enabled, onCheckedChange = { persist(nextGuard = guard.copy(checkExitIp = it)) })
+                            DualSwitchRow(engine, s.guardRiskyIpTitle, checked = guard.blockRiskyIp, enabled = guard.enabled && guard.checkExitIp, onCheckedChange = { persist(nextGuard = guard.copy(blockRiskyIp = it)) })
+                            DualSwitchRow(engine, s.guardMismatchIpTitle, checked = guard.blockMismatchIp, enabled = guard.enabled && guard.checkExitIp, onCheckedChange = { persist(nextGuard = guard.copy(blockMismatchIp = it)) })
+                            DualSwitchRow(engine, s.guardNonTunProxyTitle, checked = guard.blockNonTunHttpProxy, enabled = guard.enabled, onCheckedChange = { persist(nextGuard = guard.copy(blockNonTunHttpProxy = it)) })
                         if (guard.enabled) {
                             Column(
                                 modifier = Modifier
@@ -772,6 +775,7 @@ fun AppConfigPage(
                                 }
                             }
                         }
+                    }
                     }
                 }
             }

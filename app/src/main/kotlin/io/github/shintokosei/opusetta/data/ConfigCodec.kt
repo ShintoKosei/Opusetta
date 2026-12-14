@@ -286,6 +286,12 @@ object ConfigCodec {
         put("model", d.model)
         put("device", d.device)
         put("product", d.product)
+        if (d.androidRelease.isNotBlank()) put("androidRelease", d.androidRelease)
+        if (d.securityPatch.isNotBlank()) put("securityPatch", d.securityPatch)
+        if (d.baseband.isNotBlank()) put("baseband", d.baseband)
+        if (d.bootloader.isNotBlank()) put("bootloader", d.bootloader)
+        if (d.tac.isNotBlank()) put("tac", d.tac)
+        if (d.fingerprint.isNotBlank()) put("fingerprint", d.fingerprint)
     }
 
     private fun decodeDevice(o: JSONObject): BuildFingerprint? {
@@ -302,6 +308,12 @@ object ConfigCodec {
             device = o.optString("device", "generic").ifBlank { "generic" },
             product = o.optString("product", "generic").ifBlank { "generic" },
             custom = true,
+            androidRelease = o.optString("androidRelease", "").trim(),
+            securityPatch = o.optString("securityPatch", "").trim(),
+            baseband = o.optString("baseband", "").trim(),
+            bootloader = o.optString("bootloader", "").trim(),
+            tac = o.optString("tac", "").trim(),
+            fingerprint = o.optString("fingerprint", "").trim(),
         )
     }
 

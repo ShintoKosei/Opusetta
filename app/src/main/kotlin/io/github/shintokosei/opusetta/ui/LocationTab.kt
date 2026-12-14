@@ -139,7 +139,10 @@ import io.github.shintokosei.opusetta.model.ModuleConfig
 import io.github.shintokosei.opusetta.model.UiEngine
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.Text
+import top.yukonga.miuix.kmp.glass.GlassIconButton
 import top.yukonga.miuix.kmp.glass.GlassTextField
+import top.yukonga.miuix.kmp.icon.symbol.Search as MiuixSearch
+import androidx.compose.material3.IconButton as M3IconButton
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.symbol.Close1
 import top.yukonga.miuix.kmp.symbol.rememberSymbolPainter
@@ -434,95 +437,47 @@ fun LocationTab(
     ) {
         Spacer(Modifier.height(14.dp))
 
-        // 1. Compact Search Row
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = hPad)
-                .padding(bottom = 8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            if (engine == UiEngine.MIUIX) {
-                GlassTextField(
-                    state = searchState,
-                    label = s.mapSearchHint,
-                    useLabelAsPlaceholder = true,
-                    lineLimits = TextFieldLineLimits.SingleLine,
-                    trailingIcon = if (queryText.isNotEmpty()) {
-                        {
-                            Icon(
-                                painter = rememberSymbolPainter(MiuixIcons.Symbol.Close1),
-                                contentDescription = s.close,
-                                tint = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                                modifier = Modifier
-                                    .padding(end = 12.dp)
-                                    .size(18.dp)
-                                    .clickable {
-                                        searchState.edit { replace(0, length, "") }
-                                        searchResults = emptyList()
-                                        collapseCandidates()
-                                    },
-                            )
-                        }
-                    } else null,
-                    modifier = Modifier
-                        .weight(1f)
-                        .onFocusChanged { fs ->
-                            if (fs.isFocused && searchState.text.isNotBlank()) {
-                                candidatesExpanded = true
-                            }
-                        },
-                )
+        val context = androidx.compose.ui.platform.LocalContext.current
+        LaunchedEffect(controller.pendingMapPick) {
+            val pick = controller.pendingMapPick ?: return@LaunchedEffect
+            centerLat = pick.first
+            centerLon = pick.second
+            pickedCity = pick.third
+            controller.pendingMapPick = null
+            zoomAnim.animateTo(14f.coerceIn(provider.minZoom.toFloat(), provider.maxZoom.toFloat()))
+        }
+        fun jumpToCurrentDeviceLocation() {
+            val lm = context.getSystemService(android.content.Context.LOCATION_SERVICE) as? android.location.LocationManager
+            val loc = runCatching {
+                listOf(
+                    android.location.LocationManager.GPS_PROVIDER,
+                    android.location.LocationManager.NETWORK_PROVIDER,
+                    android.location.LocationManager.PASSIVE_PROVIDER,
+                ).mapNotNull { p -> runCatching { lm?.getLastKnownLocation(p) }.getOrNull() }
+                    .maxByOrNull { it.time }
+            }.getOrNull()
+            if (loc != null) {
+                centerLat = loc.latitude
+                centerLon = loc.longitude
+                pickedCity = if (s.isEn) "Current Location" else "当前位置"
+                scope.launch {
+                    zoomAnim.animateTo(15f.coerceIn(provider.minZoom.toFloat(), provider.maxZoom.toFloat()))
+                }
             } else {
-                OutlinedTextField(
-                    value = queryText,
-                    onValueChange = { txt -> searchState.edit { replace(0, length, txt) } },
-                    placeholder = { M3Text(s.mapSearchHint, maxLines = 1, overflow = TextOverflow.Ellipsis) },
-                    singleLine = true,
-                    trailingIcon = if (queryText.isNotEmpty()) {
-                        {
-                            M3Icon(
-                                imageVector = Icons.Rounded.Close,
-                                contentDescription = s.close,
-                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier
-                                    .size(20.dp)
-                                    .clickable {
-                                        searchState.edit { replace(0, length, "") }
-                                        searchResults = emptyList()
-                                        collapseCandidates()
-                                    },
-                            )
-                        }
-                    } else null,
-                    shape = RoundedCornerShape(18.dp),
-                    modifier = Modifier
-                        .weight(1f)
-                        .onFocusChanged { fs ->
-                            if (fs.isFocused && searchState.text.isNotBlank()) {
-                                candidatesExpanded = true
-                            }
-                        },
-                )
+                controller.onToast(if (s.isEn) "Unable to acquire current location" else "暂未获取到当前位置")
             }
-            Box(
-                modifier = Modifier
-                    .size(46.dp)
-                    .clip(RoundedCornerShape(15.dp))
-                    .background(pinColor)
-                    .clickable(enabled = !searchBusy) { triggerSearch() },
-                contentAlignment = Alignment.Center,
-            ) {
-                M3Icon(
-                    imageVector = Icons.Rounded.Search,
-                    contentDescription = s.mapSearchHint,
-                    tint = if (engine == UiEngine.MIUIX) MiuixTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onPrimary,
-                    modifier = Modifier.size(22.dp),
-                )
+        }
+        val locationPermLauncher = androidx.activity.compose.rememberLauncherForActivityResult(
+            contract = androidx.activity.result.contract.ActivityResultContracts.RequestMultiplePermissions(),
+        ) { granted ->
+            if (granted.values.any { it }) {
+                jumpToCurrentDeviceLocation()
+            } else {
+                controller.onToast(if (s.isEn) "Location permission denied" else "未授予定位权限")
             }
         }
 
+        // 1. Full-screen LSPosed search overlay is hosted in MainShell (ScopeAndLocationSearchOverlays)
         // 2. Immersive Interactive Map Viewport (fills remaining vertical space, ZERO vertical scroll conflict!)
         Box(
             modifier = Modifier
@@ -765,6 +720,32 @@ fun LocationTab(
                     bg = overlayBg,
                     fg = overlayFg,
                     icon = Icons.Rounded.MyLocation,
+                    contentDescription = if (s.isEn) "Current Location" else "当前位置",
+                    onClick = {
+                        val fine = androidx.core.content.ContextCompat.checkSelfPermission(
+                            context,
+                            android.Manifest.permission.ACCESS_FINE_LOCATION,
+                        ) == android.content.pm.PackageManager.PERMISSION_GRANTED
+                        val coarse = androidx.core.content.ContextCompat.checkSelfPermission(
+                            context,
+                            android.Manifest.permission.ACCESS_COARSE_LOCATION,
+                        ) == android.content.pm.PackageManager.PERMISSION_GRANTED
+                        if (fine || coarse) {
+                            jumpToCurrentDeviceLocation()
+                        } else {
+                            locationPermLauncher.launch(
+                                arrayOf(
+                                    android.Manifest.permission.ACCESS_FINE_LOCATION,
+                                    android.Manifest.permission.ACCESS_COARSE_LOCATION,
+                                ),
+                            )
+                        }
+                    },
+                )
+                MapOverlayCircleButton(
+                    bg = overlayBg,
+                    fg = overlayFg,
+                    icon = Icons.Rounded.Refresh,
                     contentDescription = s.mapJumpActiveAction,
                     onClick = {
                         centerLat = activeRegion.lat
@@ -774,16 +755,6 @@ fun LocationTab(
                             zoomAnim.animateTo(13f.coerceIn(provider.minZoom.toFloat(), provider.maxZoom.toFloat()))
                         }
                         controller.onToast("${s.mapJumpActiveAction}: ${activeRegion.city.ifBlank { activeRegion.displayLabel(s.isEn) }}")
-                    },
-                )
-                MapOverlayCircleButton(
-                    bg = overlayBg,
-                    fg = overlayFg,
-                    icon = Icons.Rounded.Refresh,
-                    contentDescription = s.refresh,
-                    onClick = {
-                        MapTileLoader.refreshAll()
-                        controller.onToast(s.refresh)
                     },
                 )
             }

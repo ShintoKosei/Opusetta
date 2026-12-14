@@ -52,6 +52,12 @@ data class BuildFingerprint(
     val device: String,
     val product: String,
     val custom: Boolean = false,
+    val androidRelease: String = "",
+    val securityPatch: String = "",
+    val baseband: String = "",
+    val bootloader: String = "",
+    val tac: String = "",
+    val fingerprint: String = "",
 )
 
 data class HookFeatures(
@@ -381,6 +387,10 @@ object BuiltInDevices {
     val PIXEL_10 = BuildFingerprint("pixel10", "Google Pixel 10", "google", "Google", "Pixel 10", "frankel", "frankel")
     val PIXEL_10_PRO = BuildFingerprint("pixel10pro", "Google Pixel 10 Pro", "google", "Google", "Pixel 10 Pro", "blazer", "blazer")
     val PIXEL_10_PRO_XL = BuildFingerprint("pixel10proxl", "Google Pixel 10 Pro XL", "google", "Google", "Pixel 10 Pro XL", "mustang", "mustang")
+    val PIXEL_11 = BuildFingerprint("pixel11", "Google Pixel 11", "google", "Google", "Pixel 11", "cubs", "cubs")
+    val PIXEL_11_PRO = BuildFingerprint("pixel11pro", "Google Pixel 11 Pro", "google", "Google", "Pixel 11 Pro", "grizzly", "grizzly")
+    val PIXEL_11_PRO_XL = BuildFingerprint("pixel11proxl", "Google Pixel 11 Pro XL", "google", "Google", "Pixel 11 Pro XL", "kodiak", "kodiak")
+    val PIXEL_11_PRO_FOLD = BuildFingerprint("pixel11fold", "Google Pixel 11 Pro Fold", "google", "Google", "Pixel 11 Pro Fold", "yogi", "yogi")
 
     // Samsung Galaxy
     val GALAXY_S23 = BuildFingerprint("s23", "Samsung Galaxy S23", "samsung", "samsung", "SM-S911B", "dm1q", "dm1qxx")
@@ -391,8 +401,11 @@ object BuiltInDevices {
     val GALAXY_S25 = BuildFingerprint("s25", "Samsung Galaxy S25", "samsung", "samsung", "SM-S931B", "pa1q", "pa1qxx")
     val GALAXY_S25_PLUS = BuildFingerprint("s25p", "Samsung Galaxy S25+", "samsung", "samsung", "SM-S936B", "pa2q", "pa2qxx")
     val GALAXY_S25_ULTRA = BuildFingerprint("s25u", "Samsung Galaxy S25 Ultra", "samsung", "samsung", "SM-S938B", "pa3q", "pa3qxx")
-    val GALAXY_S26 = BuildFingerprint("s26", "Samsung Galaxy S26", "samsung", "samsung", "SM-S941B", "m1q", "m1qxx")
+    val GALAXY_S26 = BuildFingerprint("s26", "Samsung Galaxy S26", "samsung", "samsung", "SM-S942B", "m1q", "m1qxx")
+    val GALAXY_S26_PLUS = BuildFingerprint("s26p", "Samsung Galaxy S26+", "samsung", "samsung", "SM-S947B", "m2q", "m2qxx")
     val GALAXY_S26_ULTRA = BuildFingerprint("s26u", "Samsung Galaxy S26 Ultra", "samsung", "samsung", "SM-S948B", "m3q", "m3qxx")
+    val GALAXY_Z_FOLD7 = BuildFingerprint("zfold7", "Samsung Galaxy Z Fold7", "samsung", "samsung", "SM-F966B", "q7q", "q7qxx")
+    val GALAXY_Z_FLIP7 = BuildFingerprint("zflip7", "Samsung Galaxy Z Flip7", "samsung", "samsung", "SM-F766B", "b7q", "b7qxx")
     val GALAXY_Z_FOLD6 = BuildFingerprint("zfold6", "Samsung Galaxy Z Fold6", "samsung", "samsung", "SM-F956B", "q6q", "q6qxx")
     val GALAXY_Z_FLIP6 = BuildFingerprint("zflip6", "Samsung Galaxy Z Flip6", "samsung", "samsung", "SM-F741B", "b6q", "b6qxx")
     val GALAXY_A55 = BuildFingerprint("a55", "Samsung Galaxy A55 5G", "samsung", "samsung", "SM-A556B", "a55x", "a55xnsxx")
@@ -403,6 +416,8 @@ object BuiltInDevices {
     val ONEPLUS_13 = BuildFingerprint("op13", "OnePlus 13 (Global)", "OnePlus", "OnePlus", "CPH2653", "OP5CF9L1", "CPH2653EEA")
     val ONEPLUS_13R = BuildFingerprint("op13r", "OnePlus 13R (Global)", "OnePlus", "OnePlus", "CPH2645", "OP5D2BL1", "CPH2645EEA")
     val ONEPLUS_15 = BuildFingerprint("op15", "OnePlus 15 (Global)", "OnePlus", "OnePlus", "CPH2747", "OP60A1L1", "CPH2747EEA")
+    val ONEPLUS_15_CN = BuildFingerprint("op15cn", "OnePlus 15 (CN)", "OnePlus", "OnePlus", "PLK110", "OP60FFL1", "PLK110")
+    val ONEPLUS_16_CN = BuildFingerprint("op16cn", "OnePlus 16 (CN)", "OnePlus", "OnePlus", "PMA210", "OP61A1L1", "PMA210")
     val ONEPLUS_OPEN = BuildFingerprint("opopen", "OnePlus Open (Global)", "OnePlus", "OnePlus", "CPH2551", "OP5961L1", "CPH2551EEA")
 
     // Nothing, Sony, Motorola, ASUS, Xiaomi Global, Sharp, Fairphone
@@ -418,24 +433,43 @@ object BuiltInDevices {
     val ASUS_ROG_9 = BuildFingerprint("rog9", "ASUS ROG Phone 9 (Global)", "asus", "asus", "ASUS_AI2501", "ASUS_AI2501", "WW_AI2501")
     val XIAOMI_15_GLOBAL = BuildFingerprint("mi15g", "Xiaomi 15 (Global)", "Xiaomi", "Xiaomi", "24129PN74G", "dada", "dada_global")
     val XIAOMI_14T_PRO = BuildFingerprint("mi14tp", "Xiaomi 14T Pro (Global)", "Xiaomi", "Xiaomi", "2407FPN8EG", "rothko", "rothko_global")
+    val XIAOMI_18_PRO_CN = BuildFingerprint("mi18pcn", "Xiaomi 18 Pro (CN)", "Xiaomi", "Xiaomi", "2609BPN61C", "hongkong", "hongkong")
+    val XIAOMI_17_ULTRA_CN = BuildFingerprint("mi17ucn", "Xiaomi 17 Ultra (CN)", "Xiaomi", "Xiaomi", "2512BPNDAC", "nezha", "nezha")
+    val VIVO_X300_ULTRA_CN = BuildFingerprint("vivox300u", "vivo X300 Ultra (CN)", "vivo", "vivo", "V2547A", "PD2547", "PD2547")
+    val VIVO_X300_PRO_CN = BuildFingerprint("vivox300p", "vivo X300 Pro (CN)", "vivo", "vivo", "V2536A", "PD2536", "PD2536")
+    val OPPO_FIND_X9_ULTRA_CN = BuildFingerprint("oppox9u", "OPPO Find X9 Ultra (CN)", "OPPO", "OPPO", "PMA110", "lighthouse", "PMA110")
+    val OPPO_FIND_X9_PRO_CN = BuildFingerprint("oppox9p", "OPPO Find X9 Pro (CN)", "OPPO", "OPPO", "PKZ110", "OP5F11L1", "PKZ110")
     val SHARP_AQUOS_R9 = BuildFingerprint("aquosr9", "SHARP AQUOS R9 (JP)", "SHARP", "SHARP", "SH-51E", "Leitz3", "SH-51E")
     val FAIRPHONE_5 = BuildFingerprint("fp5", "Fairphone 5 (EU)", "Fairphone", "Fairphone", "FP5", "FP5", "FP5")
 
     val DEVICES: List<BuildFingerprint> = listOf(
+        // Google Pixel (2026 -> 2022)
+        PIXEL_11_PRO_XL, PIXEL_11_PRO, PIXEL_11, PIXEL_11_PRO_FOLD,
         PIXEL_10_PRO_XL, PIXEL_10_PRO, PIXEL_10,
-        PIXEL_9_PRO, PIXEL_9, PIXEL_9_PRO_XL, PIXEL_9A, PIXEL_9_PRO_FOLD,
-        PIXEL_8_PRO, PIXEL_8, PIXEL_8A, PIXEL_7_PRO, PIXEL_7,
-        GALAXY_S26_ULTRA, GALAXY_S26,
+        PIXEL_9_PRO_XL, PIXEL_9_PRO, PIXEL_9, PIXEL_9A, PIXEL_9_PRO_FOLD,
+        PIXEL_8_PRO, PIXEL_8, PIXEL_8A,
+        PIXEL_7_PRO, PIXEL_7,
+        // Samsung Galaxy (2026 -> 2023)
+        GALAXY_S26_ULTRA, GALAXY_S26_PLUS, GALAXY_S26,
+        GALAXY_Z_FOLD7, GALAXY_Z_FLIP7,
         GALAXY_S25_ULTRA, GALAXY_S25_PLUS, GALAXY_S25,
         GALAXY_S24_ULTRA, GALAXY_S24_PLUS, GALAXY_S24,
-        GALAXY_Z_FOLD6, GALAXY_Z_FLIP6, GALAXY_A56, GALAXY_A55,
+        GALAXY_Z_FOLD6, GALAXY_Z_FLIP6,
+        GALAXY_A56, GALAXY_A55,
         GALAXY_S23_ULTRA, GALAXY_S23,
-        ONEPLUS_15, ONEPLUS_13, ONEPLUS_13R, ONEPLUS_12, ONEPLUS_OPEN,
+        // OnePlus
+        ONEPLUS_16_CN, ONEPLUS_15_CN, ONEPLUS_15,
+        ONEPLUS_13, ONEPLUS_13R, ONEPLUS_12, ONEPLUS_OPEN,
+        // Xiaomi
+        XIAOMI_18_PRO_CN, XIAOMI_17_ULTRA_CN, XIAOMI_15_GLOBAL, XIAOMI_14T_PRO,
+        // vivo & OPPO (CN Flagships)
+        VIVO_X300_ULTRA_CN, VIVO_X300_PRO_CN,
+        OPPO_FIND_X9_ULTRA_CN, OPPO_FIND_X9_PRO_CN,
+        // Nothing, Sony, Motorola, ASUS, Sharp, Fairphone
         NOTHING_PHONE_3, NOTHING_PHONE_2, NOTHING_PHONE_2A,
         XPERIA_1_VII, XPERIA_1_VI, XPERIA_5_V,
         MOTO_RAZR_50_ULTRA, MOTO_EDGE_50_PRO,
         ASUS_ZENFONE_11U, ASUS_ROG_9,
-        XIAOMI_15_GLOBAL, XIAOMI_14T_PRO,
         SHARP_AQUOS_R9, FAIRPHONE_5,
     )
 

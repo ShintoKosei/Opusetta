@@ -35,6 +35,7 @@ import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -670,6 +671,7 @@ fun DualActionButton(
     primary: Boolean,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
+    danger: Boolean = false,
     onClick: () -> Unit,
 ) {
     if (engine == UiEngine.MIUIX) {
@@ -678,17 +680,38 @@ fun DualActionButton(
             onClick = onClick,
             enabled = enabled,
             modifier = modifier,
-            minHeight = 40.dp,
-            insideMargin = PaddingValues(horizontal = 10.dp, vertical = 10.dp),
-            colors = if (primary) ButtonDefaults.textButtonColorsPrimary() else ButtonDefaults.textButtonColors(),
+            minHeight = 50.dp,
+            insideMargin = PaddingValues(horizontal = 16.dp, vertical = 14.dp),
+            colors = when {
+                danger -> ButtonDefaults.textButtonColors(
+                    color = Color(0xFFD93025),
+                    textColor = Color.White,
+                )
+                primary -> ButtonDefaults.textButtonColorsPrimary()
+                else -> ButtonDefaults.textButtonColors()
+            },
         )
+    } else if (danger) {
+        Button(
+            onClick = onClick,
+            enabled = enabled,
+            modifier = modifier.heightIn(min = 50.dp),
+            shape = RoundedCornerShape(16.dp),
+            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 14.dp),
+            colors = M3ButtonDefaults.buttonColors(
+                containerColor = MaterialTheme.colorScheme.error,
+                contentColor = MaterialTheme.colorScheme.onError,
+            ),
+        ) {
+            M3Text(text, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
+        }
     } else if (primary) {
         Button(
             onClick = onClick,
             enabled = enabled,
-            modifier = modifier,
+            modifier = modifier.heightIn(min = 50.dp),
             shape = RoundedCornerShape(16.dp),
-            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 14.dp),
             colors = M3ButtonDefaults.buttonColors(),
         ) {
             M3Text(text, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
@@ -697,9 +720,9 @@ fun DualActionButton(
         FilledTonalButton(
             onClick = onClick,
             enabled = enabled,
-            modifier = modifier,
+            modifier = modifier.heightIn(min = 50.dp),
             shape = RoundedCornerShape(16.dp),
-            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 14.dp),
         ) {
             M3Text(text, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
         }

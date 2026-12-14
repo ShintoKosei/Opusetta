@@ -112,6 +112,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.RectangleShape
@@ -121,6 +122,7 @@ import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.painterResource
@@ -247,28 +249,10 @@ fun SettingsTab(
             }
         }
 
-        // 2. Appearance (Level 1 strictly keeps: Theme Mode, Theme Settings, Hide Launcher Icon)
+        // 2. Appearance (Level 1: Theme Settings, Hide Launcher Icon)
         item(key = "sec_appearance") {
             DualSectionTitle(engine = engine, text = s.sectionAppearance)
             DualGroupCard(engine = engine) {
-                DualDropdownRow(
-                    engine = engine,
-                    title = s.themeModeTitle,
-                    items = listOf(s.themeSystem, s.themeLight, s.themeDark),
-                    selectedIndex = when (config.themeMode) {
-                        ThemeMode.SYSTEM -> 0
-                        ThemeMode.LIGHT -> 1
-                        ThemeMode.DARK -> 2
-                    },
-                    onSelectedIndexChange = { idx ->
-                        val mode = when (idx) {
-                            1 -> ThemeMode.LIGHT
-                            2 -> ThemeMode.DARK
-                            else -> ThemeMode.SYSTEM
-                        }
-                        controller.setThemeMode(mode)
-                    },
-                )
                 DualArrowRow(
                     engine = engine,
                     title = s.themeSettingsTitle,
@@ -751,6 +735,7 @@ fun SettingsIdentityPage(
                                 isAutoMatched = config.activeDeviceId.isBlank(),
                                 activeRegionLabel = effective.region.displayLabel(s.isEn),
                                 s = s,
+                                installSalt = config.customAndroidIdSeed,
                             )
                             DualArrowRow(
                                 engine = engine,
@@ -809,6 +794,7 @@ private fun DeviceModelPreviewPanel(
     isAutoMatched: Boolean,
     activeRegionLabel: String,
     s: Strings,
+    installSalt: String = "",
 ) {
     val containerBg = if (engine == UiEngine.MIUIX) {
         MiuixTheme.colorScheme.surfaceContainerHigh
@@ -856,10 +842,9 @@ private fun DeviceModelPreviewPanel(
             .padding(horizontal = 12.dp, vertical = 10.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        Row(
+        Column(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically,
+            verticalArrangement = Arrangement.spacedBy(5.dp),
         ) {
             if (engine == UiEngine.MIUIX) {
                 Text(
@@ -902,30 +887,16 @@ private fun DeviceModelPreviewPanel(
             }
         }
 
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
-            DeviceParamCell("Build.BRAND", device.brand, secondaryColor, primaryTextColor, Modifier.weight(1f))
-            DeviceParamCell("Build.MANUFACTURER", device.manufacturer, secondaryColor, primaryTextColor, Modifier.weight(1f))
-        }
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
-            DeviceParamCell("Build.MODEL", device.model, secondaryColor, primaryTextColor, Modifier.weight(1f))
-            DeviceParamCell("Build.DEVICE", device.device, secondaryColor, primaryTextColor, Modifier.weight(1f))
-        }
-        DeviceParamCell("Build.PRODUCT", device.product, secondaryColor, primaryTextColor, Modifier.fillMaxWidth())
-        val previewFingerprint = remember(device) {
-            Identifiers.deriveBuildFingerprint(
-                fp = device,
-                release = android.os.Build.VERSION.RELEASE.orEmpty(),
-                buildId = android.os.Build.ID.orEmpty(),
-                incremental = android.os.Build.VERSION.INCREMENTAL.orEmpty(),
-            )
-        }
-        DeviceParamCell("Build.FINGERPRINT", previewFingerprint, secondaryColor, primaryTextColor, Modifier.fillMaxWidth())
+        DeviceSpecGridContent(
+            engine = engine,
+            device = device,
+            s = s,
+            secondaryColor = secondaryColor,
+            primaryTextColor = primaryTextColor,
+            showMediaDrm = false,
+            context = LocalContext.current,
+            installSalt = installSalt,
+        )
     }
 }
 
@@ -958,6 +929,140 @@ private fun DeviceParamCell(
 }
 
 @Composable
+private fun ThemeModeCardSelector(
+    engine: UiEngine,
+    isDark: Boolean,
+    monetEnabled: Boolean,
+    lightLabel: String,
+    darkLabel: String,
+    onSelectLight: () -> Unit,
+    onSelectDark: () -> Unit,
+) {
+    val primary = if (engine == UiEngine.MIUIX) MiuixTheme.colorScheme.primary else MaterialTheme.colorScheme.primary
+    val primaryContainer = if (engine == UiEngine.MIUIX) MiuixTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.primaryContainer
+    val onSurface = if (engine == UiEngine.MIUIX) MiuixTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurface
+
+    @Composable
+    fun PreviewCard(
+        darkCard: Boolean,
+        selected: Boolean,
+        label: String,
+        onClick: () -> Unit,
+        modifier: Modifier = Modifier,
+    ) {
+        val cardBrush = if (monetEnabled) {
+            val c = if (darkCard) Color(0xFF141011) else Color(0xFFFFF9F9)
+            Brush.verticalGradient(listOf(c, c))
+        } else {
+            Brush.verticalGradient(
+                if (darkCard) listOf(Color(0xFF3876F6), Color(0xFF4FB0F9))
+                else listOf(Color(0xFF3E7BFA), Color(0xFF56B7FF)),
+            )
+        }
+        val pillTopBg = if (monetEnabled) {
+            if (darkCard) primary.copy(alpha = 0.28f) else primaryContainer
+        } else {
+            if (darkCard) Color(0xFF1F4E8C).copy(alpha = 0.55f) else Color.White.copy(alpha = 0.28f)
+        }
+        val pillBottomBg = if (monetEnabled) {
+            if (darkCard) Color.White.copy(alpha = 0.08f) else Color.Black.copy(alpha = 0.05f)
+        } else {
+            if (darkCard) Color(0xFF1F4E8C).copy(alpha = 0.48f) else Color.White.copy(alpha = 0.22f)
+        }
+        val linePrimary = if (monetEnabled) {
+            if (darkCard) Color.White.copy(alpha = 0.80f) else Color(0xFF3E2C30)
+        } else {
+            Color.White.copy(alpha = if (darkCard) 0.72f else 0.86f)
+        }
+        val lineSecondary = linePrimary.copy(alpha = 0.55f)
+
+        val innerPad by androidx.compose.animation.core.animateDpAsState(
+            targetValue = if (selected) 4.dp else 0.dp,
+            animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
+            label = "themeCardInnerPad",
+        )
+        val borderAlpha by androidx.compose.animation.core.animateFloatAsState(
+            targetValue = if (selected) 1f else 0f,
+            animationSpec = androidx.compose.animation.core.tween(220),
+            label = "themeCardBorderAlpha",
+        )
+        Column(
+            modifier = modifier,
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(156.dp)
+                    .clip(RoundedCornerShape(24.dp))
+                    .border(2.5.dp, primary.copy(alpha = borderAlpha), RoundedCornerShape(24.dp))
+                    .padding(innerPad)
+                    .clip(RoundedCornerShape(20.dp))
+                    .background(cardBrush)
+                    .clickable(onClick = onClick)
+                    .padding(horizontal = 14.dp, vertical = 22.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(pillTopBg)
+                            .padding(horizontal = 12.dp, vertical = 12.dp),
+                        verticalArrangement = Arrangement.spacedBy(7.dp),
+                    ) {
+                        Box(Modifier.fillMaxWidth(0.86f).height(4.5.dp).clip(CircleShape).background(linePrimary))
+                        Box(Modifier.fillMaxWidth(0.58f).height(4.5.dp).clip(CircleShape).background(lineSecondary))
+                    }
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(pillBottomBg)
+                            .padding(horizontal = 12.dp, vertical = 12.dp),
+                        verticalArrangement = Arrangement.spacedBy(7.dp),
+                    ) {
+                        Box(Modifier.fillMaxWidth(0.86f).height(4.5.dp).clip(CircleShape).background(linePrimary))
+                        Box(Modifier.fillMaxWidth(0.58f).height(4.5.dp).clip(CircleShape).background(lineSecondary))
+                    }
+                }
+            }
+            M3Text(
+                text = label,
+                fontSize = 13.sp,
+                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+                color = if (selected) primary else onSurface,
+            )
+        }
+    }
+
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = if (engine == UiEngine.MIUIX) 12.dp else 16.dp)
+            .padding(top = 6.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        PreviewCard(
+            darkCard = false,
+            selected = !isDark,
+            label = lightLabel,
+            onClick = onSelectLight,
+            modifier = Modifier.weight(1f),
+        )
+        PreviewCard(
+            darkCard = true,
+            selected = isDark,
+            label = darkLabel,
+            onClick = onSelectDark,
+            modifier = Modifier.weight(1f),
+        )
+    }
+}
+
+@Composable
 fun SettingsThemePage(
     config: ModuleConfig,
     controller: AppController,
@@ -968,9 +1073,32 @@ fun SettingsThemePage(
     val engine = config.uiEngine
     SubpageScaffold(s.themeSettingsTitle, config, isDark, s, onBack) { cp, listModifier ->
         LazyColumn(modifier = listModifier, contentPadding = cp) {
+            item(key = "theme_mode_cards") {
+                ThemeModeCardSelector(
+                    engine = engine,
+                    isDark = isDark,
+                    monetEnabled = config.monetEnabled,
+                    lightLabel = s.themeLight,
+                    darkLabel = s.themeDark,
+                    onSelectLight = { controller.setThemeMode(ThemeMode.LIGHT) },
+                    onSelectDark = { controller.setThemeMode(ThemeMode.DARK) },
+                )
+                Spacer(Modifier.height(10.dp))
+            }
             item(key = "theme_list") {
                 DualGroupCard(engine = engine) {
-                    // Top: Dynamic Weblate language selector (Follow System + packaged locales)
+                    DualSwitchRow(
+                        engine = engine,
+                        title = s.themeSystem,
+                        checked = config.themeMode == ThemeMode.SYSTEM,
+                        onCheckedChange = { follow ->
+                            controller.setThemeMode(
+                                if (follow) ThemeMode.SYSTEM
+                                else if (isDark) ThemeMode.DARK else ThemeMode.LIGHT,
+                            )
+                        },
+                    )
+                    // Dynamic Weblate language selector (Follow System + packaged locales)
                     val localeOptions = remember(s.languageFollowSystem) {
                         AppLocales.buildOptions(s.languageFollowSystem)
                     }
@@ -1026,28 +1154,36 @@ fun SettingsThemePage(
                         checked = config.monetEnabled,
                         onCheckedChange = controller::setMonetEnabled,
                     )
-                    DualDropdownRow(
-                        engine = engine,
-                        title = s.seedColorTitle,
-                        items = s.seedNames,
-                        selectedIndex = config.seedColorIndex,
-                        onSelectedIndexChange = controller::setSeedColorIndex,
-                    )
-                    DualDropdownRow(
-                        engine = engine,
-                        title = s.paletteStyleTitle,
-                        items = s.paletteStyleNames,
-                        selectedIndex = config.paletteStyleIndex,
-                        onSelectedIndexChange = controller::setPaletteStyleIndex,
-                    )
-                    DualDropdownRow(
-                        engine = engine,
-                        title = s.colorSpecTitle,
-                        summary = s.colorSpecSummary,
-                        items = listOf("Spec 2021", "Spec 2025"),
-                        selectedIndex = config.colorSpecIndex,
-                        onSelectedIndexChange = controller::setColorSpecIndex,
-                    )
+                    AnimatedVisibility(
+                        visible = config.monetEnabled,
+                        enter = expandVertically(animationSpec = spring(stiffness = Spring.StiffnessMediumLow)) + fadeIn(),
+                        exit = shrinkVertically(animationSpec = spring(stiffness = Spring.StiffnessMedium)) + fadeOut(),
+                    ) {
+                        Column {
+                            DualDropdownRow(
+                                engine = engine,
+                                title = s.seedColorTitle,
+                                items = s.seedNames,
+                                selectedIndex = config.seedColorIndex,
+                                onSelectedIndexChange = controller::setSeedColorIndex,
+                            )
+                            DualDropdownRow(
+                                engine = engine,
+                                title = s.paletteStyleTitle,
+                                items = s.paletteStyleNames,
+                                selectedIndex = config.paletteStyleIndex,
+                                onSelectedIndexChange = controller::setPaletteStyleIndex,
+                            )
+                            DualDropdownRow(
+                                engine = engine,
+                                title = s.colorSpecTitle,
+                                summary = s.colorSpecSummary,
+                                items = listOf("Spec 2021", "Spec 2025"),
+                                selectedIndex = config.colorSpecIndex,
+                                onSelectedIndexChange = controller::setColorSpecIndex,
+                            )
+                        }
+                    }
                     val pbIdx = PredictiveBackStyle.entries.indexOf(config.predictiveBackStyle).coerceAtLeast(1)
                     DualDropdownRow(
                         engine = engine,

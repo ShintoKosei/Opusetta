@@ -1,0 +1,395 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_subtitle">Protección de Región · API 102</string>
+    <string name="list_separator">", "</string>
+
+    <!-- Tabs -->
+    <string name="tab_overview">Inicio</string>
+    <string name="tab_location">Ubicación</string>
+    <string name="tab_targets">Alcance</string>
+    <string name="tab_settings">Ajustes</string>
+
+    <!-- Status -->
+    <string name="status_running">Activo</string>
+    <string name="status_inactive">Inactivo</string>
+    <string name="status_paused">Pausado</string>
+    <string name="status_module_active">Módulo activo</string>
+    <string name="status_module_inactive">Módulo inactivo</string>
+    <string name="status_hint_enable">Activa este módulo en LSPosed, selecciona las apps objetivo y reinícialas</string>
+    <string name="lsp_api_line">LSP API %1$d</string>
+    <string name="lsp_scoped_none">Sin apps objetivo seleccionadas</string>
+    <string name="lsp_scoped_count">%1$d app(s) en alcance</string>
+    <string name="lsp_scoped_names">En alcance: %1$s</string>
+    <string name="lsp_scoped_names_more">En alcance: %1$s (%2$d en total)</string>
+    <string name="status_scope_count">%1$d en alcance · %2$d proceso(s) activo(s)</string>
+    <string name="stat_scoped_title">Alcance</string>
+    <string name="stat_features_title">Simulado</string>
+    <string name="lsp_scoped_count_line">En alcance: %1$d</string>
+    <string name="disable_master_title">¿Desactivar la suplantación global?</string>
+    <string name="disable_master_message">Todas las apps que heredan el perfil global recibirán de inmediato las API reales del sistema (SIM, región, zona horaria, ubicación e ID). Sin la guardia previa al inicio, se expondrá tu entorno real.</string>
+    <string name="disable_master_confirm">Desactivar</string>
+    <string name="live_monitoring_badge">En vivo</string>
+    <string name="hot_reload_action">Recarga en caliente</string>
+    <string name="hot_reload_all_action">Recargar todo</string>
+    <string name="hot_reload_ing_badge">Recargando…</string>
+    <string name="stale_badge">Desactualizado</string>
+    <string name="launch_app_action">Abrir</string>
+    <string name="hot_reload_success_msg">Recarga en caliente completada (sin reiniciar la app)</string>
+    <string name="hot_reload_summary_ok">%1$d proceso(s) recargado(s)</string>
+    <string name="hot_reload_summary_partial">Recarga: %1$d ok, %2$d fallidos</string>
+    <string name="hot_reload_fail">Error en recarga en caliente</string>
+    <string name="hot_reload_fail_detail">Error en recarga: %1$s</string>
+    <string name="launch_app_failed_msg">No se pudo iniciar la app</string>
+
+    <!-- IP Geo & Audit -->
+    <string name="exit_ip">IP de salida</string>
+    <string name="exit_ip_mask_toggle_desc">Mostrar u ocultar la IP completa</string>
+    <string name="checking">Comprobando…</string>
+    <string name="check_failed_retry">Error · Toca para reintentar</string>
+    <string name="tap_to_check">Toca para comprobar</string>
+    <string name="refresh">Actualizar</string>
+    <string name="apply_matched_region">Sincronizar</string>
+    <string name="ip_audit_action">Auditoría IP local</string>
+    <string name="ip_risk_score_label">Riesgo %1$d</string>
+    <string name="ip_audit_title">Auditoría de IP y antibloqueo</string>
+    <string name="ip_audit_running">Comprobando salidas, IPv4/IPv6, IPPure/IPInfo y DNS del sistema en paralelo…</string>
+    <string name="ip_audit_re_run">Volver a auditar</string>
+    <string name="ip_audit_pass_banner">Todo correcto · Salida limpia y protección adecuada</string>
+    <string name="ip_audit_warn_banner">Advertencias detectadas · Revisa los detalles abajo</string>
+    <string name="ip_audit_fail_banner">Fuga de alto riesgo detectada · Corrige antes de abrir la app</string>
+    <string name="ip_audit_level_pass">OK</string>
+    <string name="ip_audit_level_warn">AVISO</string>
+    <string name="ip_audit_level_fail">RIESGO</string>
+    <string name="ip_audit_external_section">Comprobadores externos (navegador)</string>
+    <string name="ip_audit_open_browser_fail">No se pudo abrir el navegador</string>
+    <string name="ip_datacenter_warn">IP de centro de datos / hosting detectada. La reputación de la IP es independiente de la suplantación del dispositivo; usa una IP residencial.</string>
+    <string name="ip_proxy_warn">Rango de IP marcado como proxy / VPN. Los controles de riesgo pueden señalarlo; se recomienda una salida residencial limpia.</string>
+    <string name="ip_mismatch_warn">La IP de salida está en %1$s, pero la región simulada es %2$s; la discrepancia puede parecer anómala.</string>
+    <string name="disclaimer">Este módulo solo modifica señales del dispositivo dentro de los procesos enganchados. La disponibilidad depende de la reputación de la IP. Reinicia las apps objetivo tras cambiar el modelo Build.</string>
+
+    <!-- Regions -->
+    <string name="section_regions">Región simulada</string>
+    <string name="add_custom_region">Personalizada</string>
+    <string name="browse_all_regions">Ver todas las regiones</string>
+    <string name="long_press_to_edit">Mantén pulsado para editar</string>
+    <string name="region_picker_title">Elegir región simulada</string>
+    <string name="region_search_hint">Buscar región, ISO, ciudad u operador</string>
+    <string name="region_picker_hint">Toca para elegir · Estrella para fijar · Mantén pulsado para editar/restaurar</string>
+    <string name="pinned_regions_section">Fijadas y favoritas</string>
+    <string name="pinned_home_empty_title">Sin regiones fijadas</string>
+    <string name="pinned_home_empty_summary">Abre la biblioteca de regiones y marca con estrella tus favoritas para fijarlas aquí</string>
+    <string name="all_safe_regions_section">Por país</string>
+    <string name="area_all">Todas</string>
+    <string name="area_europe">Europa</string>
+    <string name="area_americas">Norteamérica</string>
+    <string name="area_apac">Asia-Pacífico</string>
+    <string name="area_mea_latam">LatAm/OM</string>
+    <string name="area_guarded">Restringidas</string>
+    <string name="claude_guarded_badge">Región bloqueada</string>
+    <string name="pin_region_action">Fijar</string>
+    <string name="unpin_region_action">Desfijar</string>
+    <string name="modified_tag">Modificado</string>
+    <string name="restore_preset_default">Restaurar predeterminado</string>
+    <string name="restored_preset_msg">Preajuste restaurado al valor predeterminado</string>
+    <string name="built_in_tag">Integrado</string>
+    <string name="custom_tag">Personalizado</string>
+    <string name="section_env_preview">Vista previa del entorno efectivo</string>
+    <string name="env_country_carrier">País / Operador</string>
+    <string name="env_mcc_mnc">MCC / MNC</string>
+    <string name="env_locale_tz">Idioma / Zona horaria</string>
+    <string name="env_location">Ubicación</string>
+    <string name="env_device_model">Modelo de dispositivo</string>
+    <string name="env_signals">Señales activas</string>
+    <string name="env_guard">Guardia previa al inicio</string>
+    <string name="env_nearby_wifi">Simulación de Wi-Fi cercano</string>
+    <string name="tap_to_regenerate">Regenerar</string>
+    <string name="tap_to_view_wifi">Ver redes</string>
+    <string name="tap_to_pick_location">Elegir en mapa</string>
+    <string name="wifi_preview_title">Puntos Wi-Fi cercanos generados</string>
+    <string name="wifi_preview_summary">Puntos de acceso sintéticos devueltos a las apps mediante WifiManager.getScanResults()</string>
+    <string name="wifi_view_row_title">Inspeccionar Wi-Fi generados</string>
+    <string name="wifi_regenerate_batch">Regenerar</string>
+    <string name="close">Cerrar</string>
+    <string name="wifi_regenerated_msg">Wi-Fi cercanos generados (principal: %1$s)</string>
+    <string name="disabled_label">Desactivado</string>
+    <string name="enabled_label">Activado</string>
+    <string name="drift_on_format">" (±%1$dm / %2$ds deriva)"</string>
+
+    <!-- Region / Device / Seed Dialogs -->
+    <string name="dialog_region_add_title">Añadir región personalizada</string>
+    <string name="dialog_region_inspect_title">Ver / Personalizar preajuste</string>
+    <string name="dialog_region_edit_title">Editar región personalizada</string>
+    <string name="dialog_region_modified_summary">Este preajuste integrado ha sido modificado; puedes editarlo o restaurarlo abajo.</string>
+    <string name="dialog_region_builtin_summary">Preajuste seguro integrado. Consulta los valores o personaliza cualquier campo.</string>
+    <string name="dialog_region_custom_summary">Preajuste personalizado. Los cambios se sincronizan al instante.</string>
+    <string name="dialog_region_field_label">Nombre (ej. Suiza · Zúrich)</string>
+    <string name="dialog_region_field_iso">ISO (2 letras)</string>
+    <string name="dialog_region_field_timezone">Zona horaria (IANA)</string>
+    <string name="dialog_region_field_carrier">Operador</string>
+    <string name="dialog_region_field_city">Ciudad</string>
+    <string name="dialog_region_field_lat">Latitud</string>
+    <string name="dialog_region_field_lon">Longitud</string>
+    <string name="dialog_device_field_name">Nombre visible</string>
+    <string name="dialog_device_saved_header">Dispositivos personalizados guardados:</string>
+    <string name="dialog_seed_summary">Déjalo vacío para derivación automática iso_locale; escribe cualquier texto para un ID fijo.</string>
+    <string name="dialog_seed_field">Semilla (vacío = automático)</string>
+    <string name="dialog_seed_generate_random">Generar ID aleatorio</string>
+
+    <!-- Targets tab -->
+    <string name="search_apps_hint">Buscar apps…</string>
+    <string name="show_system_apps">Mostrar apps del sistema</string>
+    <string name="section_scoped_apps">Apps en alcance y reglas</string>
+    <string name="section_installed_apps">Aplicaciones instaladas</string>
+    <string name="scoped_badge">En alcance</string>
+    <string name="running_badge">Activa</string>
+    <string name="override_badge">Regla propia</string>
+    <string name="paused_badge">Pausada</string>
+    <string name="inherit_global_summary">Hereda el perfil global</string>
+    <string name="add_to_scope">Añadir</string>
+    <string name="remove_from_scope">Quitar</string>
+    <string name="configure_rule">Regla</string>
+    <string name="app_config_scope_title">Incluir en el alcance de LSPosed</string>
+    <string name="app_config_scope_summary">Aplicar los hooks del módulo a esta app (requiere aprobación de LSPosed)</string>
+    <string name="app_config_enable_spoofing_title">Activar suplantación para esta app</string>
+    <string name="app_config_inherit_global_title">Heredar perfil global</string>
+    <string name="app_config_inherit_global_summary">Desactívalo para personalizar región, dispositivo y señales por app</string>
+    <string name="app_config_not_running_hint">La app no está en ejecución</string>
+    <string name="app_config_reset_override">Restablecer al perfil global</string>
+    <string name="app_config_apply_countries">Aplicar países</string>
+    <string name="scope_requires_lsp">Sin conexión con el servicio LSPosed</string>
+
+    <!-- Settings tab -->
+    <string name="section_master">Controles principales</string>
+    <string name="master_switch_title">Interruptor global de suplantación</string>
+    <string name="master_switch_summary">Al desactivarlo, todas las apps heredadas usarán las API reales del sistema</string>
+    <string name="ip_link_title">Vincular región a la IP de salida</string>
+    <string name="ip_link_summary">Cambia automáticamente el preajuste según el país de la IP de salida</string>
+
+    <!-- Pre-Launch Guard -->
+    <string name="section_pre_launch_guard">Guardia antifugas previa al inicio</string>
+    <string name="guard_enabled_title">Guardia fail-closed al inicio</string>
+    <string name="guard_enabled_summary">Bloquea el inicio y la red con una alerta si detecta señales o IP restringidas</string>
+    <string name="guard_system_title">Bloquear fugas de señales del sistema</string>
+    <string name="guard_system_summary">Bloquea si se filtran SIM CN/HK/MO, MCC 460/454/455, zona horaria, idioma o región ROM</string>
+    <string name="guard_strict_raw_title">Comprobación estricta del hardware real</string>
+    <string name="guard_strict_raw_summary">Bloquea siempre que el SIM, zona horaria, idioma o ROM reales coincidan con países restringidos</string>
+    <string name="guard_exit_ip_title">Verificar IP de salida antes de iniciar</string>
+    <string name="guard_exit_ip_summary">Pausa la red de la app hasta verificar; bloquea si la IP está restringida o inaccesible</string>
+    <string name="guard_risky_ip_title">Bloquear también IPs de riesgo</string>
+    <string name="guard_risky_ip_summary">Bloquea el inicio si la IP de salida es de centro de datos o proxy/VPN</string>
+    <string name="guard_mismatch_ip_title">Bloquear discrepancia de IP y región</string>
+    <string name="guard_mismatch_ip_summary">Bloquea el inicio si el país de la IP de salida difiere del ISO simulado</string>
+    <string name="guard_non_tun_proxy_title">Bloquear proxy HTTP del sistema sin TUN</string>
+    <string name="guard_non_tun_proxy_summary">Bloquea si hay proxy HTTP sin TUN; con TUN activo se ocultan los rastros de proxy y tun0</string>
+    <string name="guard_countries_title">Países bloqueados</string>
+    <string name="guard_countries_hint">Introduce códigos ISO de 2 letras separados por comas</string>
+    <string name="guard_preset_cn3">CN / HK / MO</string>
+    <string name="guard_preset_strict">Lista completa</string>
+    <string name="guard_preset_us_jp">US / JP / GB</string>
+    <string name="guard_preset_clear">Limpiar</string>
+    <string name="claude_guard_fixed_note">Nota: Las apps protegidas predeterminadas siempre incluyen China (CN), Hong Kong (HK) y Macao (MO) cuando la guardia está activa.</string>
+
+    <!-- Hook groups -->
+    <string name="section_hook_groups">Grupos de señales Hook</string>
+    <string name="hook_telephony_title">Telefonía, SIM y red móvil</string>
+    <string name="hook_telephony_summary">TelephonyManager (incl. multi-SIM), gsm.*, SubscriptionInfo, celdas vacías</string>
+    <string name="hook_locale_title">Idioma, zona horaria y Configuration</string>
+    <string name="hook_locale_summary">Locale, LocaleList, TimeZone, ZoneId.systemDefault y Configuration.locale</string>
+    <string name="hook_location_title">GPS y ubicación combinada</string>
+    <string name="hook_location_summary">LocationManager, GMS FusedLocation, LocationResult y ocultar isMock/mock_location</string>
+    <string name="hook_drift_title">Microderiva de GPS</string>
+    <string name="hook_drift_summary">Varía ligeramente las coordenadas de forma periódica para evitar GPS estático</string>
+    <string name="hook_drift_interval_title">Intervalo de deriva (seg)</string>
+    <string name="hook_drift_radius_title">Radio máximo de deriva (m)</string>
+    <string name="hook_build_title">Modelo de dispositivo (Build.*)</string>
+    <string name="hook_build_summary">Sobrescribe BRAND, MANUFACTURER, MODEL, DEVICE y PRODUCT al iniciar</string>
+    <string name="hook_android_id_title">Suplantar ANDROID_ID</string>
+    <string name="hook_android_id_summary">Intercepta Settings.Secure.android_id con un ID hexadecimal determinista de 16 dígitos</string>
+    <string name="hook_wifi_title">Saneamiento de Wi-Fi</string>
+    <string name="hook_wifi_summary">Oculta SSID/BSSID/MAC y escaneos reales; necesario para Wi-Fi cercano sintético</string>
+    <string name="hook_fake_wifi_title">Escaneo Wi-Fi cercano sintético</string>
+    <string name="hook_fake_wifi_summary">Con el saneamiento activo, genera puntos Wi-Fi acordes a la ciudad simulada</string>
+    <string name="nearby_wifi_count_title">Cantidad de puntos Wi-Fi</string>
+    <string name="hook_unmetered_title">Red sin medición y ocultación Proxy/VPN</string>
+    <string name="hook_unmetered_summary">Oculta indicadores de red medida/VPN, interfaces tun0 y getDefaultProxy en modo TUN</string>
+
+    <!-- Device identity -->
+    <string name="section_identity">Identidad del dispositivo</string>
+    <string name="device_model_title">Modelo global de dispositivo</string>
+    <string name="device_auto_match">Automático según región</string>
+    <string name="device_preview_title">Parámetros actuales del modelo</string>
+    <string name="custom_device_add">Añadir dispositivo personalizado</string>
+    <string name="android_id_seed_title">Semilla ANDROID_ID personalizada</string>
+    <string name="android_id_seed_auto">Predeterminado: derivado de iso_locale</string>
+
+    <!-- Appearance -->
+    <string name="section_appearance">Apariencia</string>
+    <string name="ui_engine_title">Motor de interfaz</string>
+    <string name="liquid_glass_title">Cristal líquido</string>
+    <string name="liquid_glass_summary">Activa refracción de bordes y brillo en barras flotantes y menús emergentes</string>
+    <string name="glass_blur_title">Desenfoque gaussiano</string>
+    <string name="glass_blur_summary">Activa desenfoque de fondo en tiempo real para barras, paneles y menús</string>
+    <string name="theme_mode_title">Modo de tema</string>
+    <string name="theme_settings_title">Ajustes de tema</string>
+    <string name="theme_settings_summary">Idioma, motor UI, cristal líquido, paleta y retroceso predictivo</string>
+    <string name="show_nav_badge_title">Mostrar insignia de navegación</string>
+    <string name="show_nav_badge_summary">Muestra el recuento de apps en el icono de la pestaña Alcance</string>
+    <string name="palette_style_title">Estilo de paleta</string>
+    <string name="color_spec_title">Especificación de color</string>
+    <string name="color_spec_summary">Spec 2025 ofrece un contraste tonal moderno más rico y suave</string>
+    <string name="predictive_back_title">Animación de retroceso predictivo</string>
+    <string name="predictive_back_summary">Estilo de transición al deslizar hacia atrás en subpáginas</string>
+    <string name="pb_none">Ninguna</string>
+    <string name="pb_aosp">AOSP</string>
+    <string name="pb_miuix">Miuix</string>
+    <string name="pb_scale">Escala</string>
+    <string name="pb_classic">Clásica</string>
+    <string name="settings_rules_summary">Guardia al inicio, países bloqueados y control de proxy</string>
+    <string name="settings_hooks_summary">Telefonía, idioma, deriva GPS, Wi-Fi y ocultación VPN</string>
+    <string name="settings_identity_summary">Suplantación Build.* y semilla ANDROID_ID</string>
+    <string name="section_other">Otros</string>
+
+    <!-- About & Updates -->
+    <string name="about_short_title">Acerca de</string>
+    <string name="about_title">Acerca de Opusetta</string>
+    <string name="about_header_section">Acerca de</string>
+    <string name="about_source_title">Ver código fuente</string>
+    <string name="about_source_summary">Ver el código fuente en GitHub</string>
+    <string name="about_translate_title">Contribuir con traducciones</string>
+    <string name="about_translate_summary">Ayuda a traducir Opusetta en Weblate</string>
+    <string name="about_licenses_title">Licencias de código abierto</string>
+    <string name="about_licenses_summary">Ver bibliotecas de terceros y avisos de licencia</string>
+    <string name="about_releases_title">Buscar actualizaciones</string>
+    <string name="about_releases_summary">Comprobar el último lanzamiento en GitHub y canales de descarga</string>
+    <string name="auto_check_updates_title">Comprobación automática</string>
+    <string name="auto_check_updates_summary">Buscar nuevas versiones en GitHub al iniciar la app</string>
+    <string name="usage_diagnostics_title">Uso y diagnóstico</string>
+    <string name="usage_diagnostics_summary">Enviar estadísticas anónimas del sistema y compatibilidad de hooks</string>
+    <string name="update_checking">Buscando última versión en GitHub…</string>
+    <string name="update_up_to_date">Actualizado (%1$s)</string>
+    <string name="update_available_summary">Actualización disponible: %1$s</string>
+    <string name="update_failed">Error al comprobar: %1$s</string>
+    <string name="update_recheck">Comprobar de nuevo</string>
+    <string name="update_download_short">Descargar</string>
+    <string name="update_download_action">Descargar actualización</string>
+    <string name="update_download_apk">Descargar e instalar</string>
+    <string name="update_install_apk">Instalar APK descargado</string>
+    <string name="update_mirrors_title">Espejo de descarga</string>
+    <string name="update_mirror_auto">Automático (más rápido)</string>
+    <string name="update_mirror_github">GitHub directo</string>
+    <string name="update_mirror_retest">Ping</string>
+    <string name="update_mirror_testing">Probando…</string>
+    <string name="update_mirror_failed">Tiempo agotado</string>
+    <string name="update_downloading">Descargando APK de actualización…</string>
+    <string name="update_verifying_sha">Verificando SHA-256…</string>
+    <string name="update_ready_install">APK listo para instalar</string>
+    <string name="update_ready_install_verified">SHA-256 verificado, listo para instalar</string>
+    <string name="update_sha_mismatch">Error de verificación SHA-256; prueba otro espejo</string>
+    <string name="update_grant_install_perm">Permite instalar apps desconocidas y vuelve a tocar instalar</string>
+    <string name="update_open_installer_fail">No se pudo abrir el instalador del sistema</string>
+    <string name="update_force_title">Actualización obligatoria</string>
+    <string name="update_force_banner">Esta versión requiere actualizarse para continuar. Descarga e instala la última versión.</string>
+    <string name="update_exit_app">Salir</string>
+
+    <!-- Debug & Logs -->
+    <string name="section_debug">Depuración</string>
+    <string name="save_logs_title">Guardar archivo de registro</string>
+    <string name="save_logs_summary">Guardar eventos de diagnóstico en el almacenamiento privado de la app</string>
+    <string name="export_logs_title">Exportar registros</string>
+    <string name="export_logs_summary">Exportar el archivo de diagnóstico registrado</string>
+    <string name="exported_logs_msg">Registros exportados</string>
+    <string name="visit_homepage">Visitar sitio web</string>
+    <string name="license_label">"Licencia: "</string>
+
+    <!-- Theme & Language -->
+    <string name="theme_system">Sistema</string>
+    <string name="theme_light">Claro</string>
+    <string name="theme_dark">Oscuro</string>
+    <string name="monet_title">Color dinámico Monet</string>
+    <string name="monet_summary">Genera una paleta tonal HCT completa desde el fondo de pantalla o color base</string>
+    <string name="seed_color_title">Color semilla de acento</string>
+    <string name="language_title">Idioma</string>
+    <string name="language_follow_system">Seguir al sistema</string>
+    <string name="hide_launcher_title">Ocultar icono del lanzador</string>
+    <string name="hide_launcher_summary">Seguirá accesible desde LSPosed Manager</string>
+    <string name="hide_launcher_enabled_msg">Icono oculto (abrir desde LSPosed Manager)</string>
+    <string name="hide_launcher_disabled_msg">Icono restaurado</string>
+
+    <!-- Location Map Picker -->
+    <string name="map_provider_amap">AMap</string>
+    <string name="map_provider_baidu">Baidu Maps</string>
+    <string name="map_provider_google">Google Maps</string>
+    <string name="map_switch_provider">Cambiar proveedor de mapas</string>
+    <string name="map_auto_prefer_title">API más rápida automática</string>
+    <string name="map_auto_prefer_badge">Auto</string>
+    <string name="map_ping_testing">Probando</string>
+    <string name="map_ping_timeout">Agotado</string>
+    <string name="map_auto_prefer_selected_msg">API de mapas más rápida elegida: %1$s (%2$dms)</string>
+    <string name="map_auto_prefer_failed_msg">Todas las API de mapas agotaron el tiempo; revisa tu red</string>
+    <string name="search_action">Buscar</string>
+    <string name="more_options">Más opciones</string>
+    <string name="auto_scope_claude_msg">Alcance de LSPosed solicitado para las apps recomendadas</string>
+    <string name="map_search_hint">Buscar ciudad o lugar</string>
+    <string name="map_apply_action">Aplicar coordenadas elegidas</string>
+    <string name="map_manual_short_action">Coords</string>
+    <string name="map_manual_input_action">Coordenadas manuales</string>
+    <string name="map_manual_input_summary">Introduce \'lat, lon\' y el sistema de origen; se convierte automáticamente a WGS-84</string>
+    <string name="map_manual_input_field_hint">Lat, Lon (ej. 40.4168, -3.7038)</string>
+    <string name="map_manual_input_field_short">Lat, Lon</string>
+    <string name="map_coords_readout">WGS-84 (GPS) · GCJ: %1$s · BD: %2$s</string>
+    <string name="map_jump_active_action">Preajuste activo</string>
+    <string name="map_applied_msg">GPS aplicado: %1$.5f, %2$.5f</string>
+    <string name="map_search_not_found">No se encontró ningún lugar; arrastra el mapa directamente</string>
+    <string name="map_no_api_note">Mapas AMap / Baidu / Google / OSM sin clave API con conversión automática WGS-84 / GCJ-02 / BD-09</string>
+
+    <!-- Backup & Actions -->
+    <string name="section_backup">Configuración</string>
+    <string name="export_json_title">Exportar configuración JSON</string>
+    <string name="export_json_summary">Respaldar preajustes, regiones, dispositivos y reglas por app</string>
+    <string name="import_json_title">Importar configuración JSON</string>
+    <string name="import_json_summary">Restaurar desde JSON y sincronizar al instante con LSPosed</string>
+    <string name="reset_config_title">Restablecer valores predeterminados</string>
+    <string name="reset_config_summary">Borrar regiones personalizadas, dispositivos y reglas por app</string>
+    <string name="save">Guardar</string>
+    <string name="cancel">Cancelar</string>
+    <string name="delete">Eliminar</string>
+    <string name="edit">Editar</string>
+    <string name="confirm">Confirmar</string>
+    <string name="synced_msg">Configuración guardada y sincronizada</string>
+    <string name="exported_msg">Configuración exportada</string>
+    <string name="export_failed_msg">Error al exportar</string>
+    <string name="imported_msg">Configuración importada y sincronizada</string>
+    <string name="import_failed_msg">Error al importar: JSON no válido</string>
+    <string name="reset_done_msg">Valores predeterminados restablecidos</string>
+    <string name="scope_approved_msg">Alcance actualizado; reinicia la app objetivo</string>
+
+    <!-- Accent Seed Names -->
+    <string name="seed_wallpaper">Fondo del sistema</string>
+    <string name="seed_terracotta">Terracota</string>
+    <string name="seed_ocean">Azul océano</string>
+    <string name="seed_forest">Verde bosque</string>
+    <string name="seed_violet">Violeta real</string>
+    <string name="seed_amber">Oro ámbar</string>
+    <string name="seed_rose">Rosa</string>
+    <string name="gms_not_recommended_badge">No recomendado</string>
+    <string name="gms_risk_warning_banner">Google Play Services (GMS) está incluido en el alcance. Inyectar en GMS puede provocar anomalías en DroidGuard y afectar a Play Integrity. Opusetta opera directamente dentro del entorno aislado de cada app; se recomienda desmarcar GMS.</string>
+    <string name="companion_routing_section">Enrutamiento de dominios asociados</string>
+    <string name="companion_routing_desc">En enrutamiento basado en reglas, dirige los dominios principales y los dominios asociados de telemetría, riesgo y pagos por la misma salida para evitar discrepancias de IP.</string>
+    <string name="companion_routing_copy">Copiar reglas</string>
+    <string name="companion_routing_copy_and_open">Copiar y abrir %1$s</string>
+    <string name="companion_routing_copied_generic">Reglas copiadas. Pégalas en las reglas de enrutamiento de tu cliente</string>
+    <string name="companion_routing_copied_v2ray">Copiado. Abre Ajustes de enrutamiento → Importar desde el portapapeles</string>
+    <string name="companion_routing_preview_toggle">Mostrar vista previa</string>
+    <string name="companion_routing_preview_hide">Ocultar vista previa</string>
+    <string name="companion_routing_copy_only">Solo copiar</string>
+    <string name="fingerprint_copied_msg">Build.FINGERPRINT copiado</string>
+    <string name="tap_to_copy_hint">Toca para copiar</string>
+    <string name="tap_to_view_device">Detalles</string>
+    <string name="env_wireless_network">Red inalámbrica</string>
+    <string name="env_installer_media">Instalador y multimedia</string>
+    <string name="env_wifi6_wapi_off">Wi-Fi 6 · WAPI desactivado</string>
+    <string name="env_proxy_hidden_ipv6">Proxy oculto · IPv6 limpio</string>
+    <string name="env_play_store">Google Play</string>
+    <string name="env_widevine_drm">Widevine L1 · DRM aislado</string>
+    <string name="env_passthrough">Directo</string>
+</resources>

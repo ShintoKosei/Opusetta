@@ -29,7 +29,9 @@ package io.github.shintokosei.opusetta.ui
 
 import android.os.Build
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
@@ -37,7 +39,10 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
@@ -278,16 +283,33 @@ internal fun BgEffectBackground(
         val surface = MiuixTheme.colorScheme.surface
         val deviceType = if (isWide) BgDeviceType.PAD else BgDeviceType.PHONE
         val painter = remember { BgEffectPainter() }
-        val preset = remember(deviceType, isDark, paletteOverride) {
+        val targetPreset = remember(deviceType, isDark, paletteOverride) {
             paletteOverride ?: BgEffectPresets.get(deviceType, isDark)
+        }
+        var fromPreset by remember { mutableStateOf(targetPreset) }
+        val blendAnim = remember { Animatable(1f) }
+        LaunchedEffect(targetPreset) {
+            if (targetPreset !== fromPreset) {
+                blendAnim.snapTo(0f)
+                blendAnim.animateTo(
+                    targetValue = 1f,
+                    animationSpec = tween(durationMillis = 750, easing = FastOutSlowInEasing),
+                )
+                fromPreset = targetPreset
+            }
+        }
+        val preset = if (blendAnim.value >= 1f || fromPreset === targetPreset) {
+            targetPreset
+        } else {
+            lerpBgPreset(fromPreset, targetPreset, blendAnim.value)
         }
         val colorStage = remember { Animatable(0f) }
 
-        LaunchedEffect(dynamicBackground, preset) {
+        LaunchedEffect(dynamicBackground, targetPreset) {
             if (!dynamicBackground) return@LaunchedEffect
             var targetStage = floor(colorStage.value) + 1f
             while (isActive) {
-                delay((preset.colorInterpPeriod * 500).toLong())
+                delay((targetPreset.colorInterpPeriod * 500).toLong())
                 colorStage.animateTo(
                     targetValue = targetStage,
                     animationSpec = spring(dampingRatio = 0.9f, stiffness = 35f),
@@ -463,3 +485,25 @@ private const val OS3_BG_FRAG = """
         return vec4(color.rgb * color.a, color.a);
     }
 """
+
+private fun lerpFloatArray(a: FloatArray, b: FloatArray, t: Float): FloatArray {
+    val n = minOf(a.size, b.size)
+    return FloatArray(n) { i -> a[i] + (b[i] - a[i]) * t }
+}
+
+private fun lerpBgPreset(
+    a: BgEffectPaletteConfig,
+    b: BgEffectPaletteConfig,
+    t: Float,
+): BgEffectPaletteConfig = BgEffectPaletteConfig(
+    points = lerpFloatArray(a.points, b.points, t),
+    colors1 = lerpFloatArray(a.colors1, b.colors1, t),
+    colors2 = lerpFloatArray(a.colors2, b.colors2, t),
+    colors3 = lerpFloatArray(a.colors3, b.colors3, t),
+    colorInterpPeriod = a.colorInterpPeriod + (b.colorInterpPeriod - a.colorInterpPeriod) * t,
+    lightOffset = a.lightOffset + (b.lightOffset - a.lightOffset) * t,
+    saturateOffset = a.saturateOffset + (b.saturateOffset - a.saturateOffset) * t,
+    pointOffset = a.pointOffset + (b.pointOffset - a.pointOffset) * t,
+    fallbackLight = b.fallbackLight,
+    fallbackDark = b.fallbackDark,
+)

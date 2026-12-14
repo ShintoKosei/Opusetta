@@ -208,6 +208,19 @@ object HookStatus {
             }
         } catch (t: Throwable) {
             Log.w(TAG, "Live monitor poll failed: ${t.javaClass.simpleName}: ${t.message}")
+            val disconnected = t is android.os.DeadObjectException ||
+                t is android.os.RemoteException ||
+                t is SecurityException ||
+                t.cause is android.os.DeadObjectException ||
+                t.cause is android.os.RemoteException
+            if (disconnected) {
+                if (service === svc) service = null
+                _state.value = HookState(
+                    serviceBound = false,
+                    settled = true,
+                    lastUpdatedAt = System.currentTimeMillis(),
+                )
+            }
         }
     }
 

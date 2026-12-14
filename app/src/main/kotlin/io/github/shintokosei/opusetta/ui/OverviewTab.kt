@@ -143,7 +143,7 @@ fun OverviewTab(
         // 1A. LSPosed / KernelSU Style Hero Status Card + Dual Stat Row (InstallerX Revived style)
         item(key = "lsp_hero_card") {
             Spacer(Modifier.height(6.dp))
-            LspHeroStatusCard(
+            ModuleStatusHeroCard(
                 engine = engine,
                 config = config,
                 hookState = hookState,
@@ -237,7 +237,7 @@ fun OverviewTab(
                                     ipFontSizeSp = (ipFontSizeSp - 1f).coerceAtLeast(10f)
                                 }
                             },
-                            modifier = Modifier.weight(1f),
+                            modifier = Modifier.weight(1f, fill = false),
                         )
                         if (ip != null) {
                             Icon(
@@ -263,7 +263,7 @@ fun OverviewTab(
                                     ipFontSizeSp = (ipFontSizeSp - 1f).coerceAtLeast(10f)
                                 }
                             },
-                            modifier = Modifier.weight(1f),
+                            modifier = Modifier.weight(1f, fill = false),
                         )
                         if (ip != null) {
                             M3Icon(
@@ -615,6 +615,8 @@ fun OverviewTab(
                                 .fillMaxHeight(),
                         )
                     }
+                    var showDeviceDetailSheet by remember { mutableStateOf(false) }
+    var showWirelessDetailSheet by remember { mutableStateOf(false) }
                     Row(
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                         modifier = Modifier
@@ -629,10 +631,33 @@ fun OverviewTab(
                                 .weight(1f)
                                 .fillMaxHeight(),
                         )
+                        val deviceSpoofActive = config.masterEnabled && config.features.deviceBuild
+                        val previewDevice = if (deviceSpoofActive) {
+                            effective.device
+                        } else {
+                            remember {
+                                io.github.shintokosei.opusetta.model.BuildFingerprint(
+                                    id = "real_device",
+                                    displayName = "${android.os.Build.BRAND} ${android.os.Build.MODEL}",
+                                    brand = android.os.Build.BRAND.orEmpty(),
+                                    manufacturer = android.os.Build.MANUFACTURER.orEmpty(),
+                                    model = android.os.Build.MODEL.orEmpty(),
+                                    device = android.os.Build.DEVICE.orEmpty(),
+                                    product = android.os.Build.PRODUCT.orEmpty(),
+                                    androidRelease = android.os.Build.VERSION.RELEASE.orEmpty(),
+                                    securityPatch = android.os.Build.VERSION.SECURITY_PATCH.orEmpty(),
+                                    baseband = runCatching { android.os.Build.getRadioVersion().orEmpty() }.getOrDefault(""),
+                                    bootloader = android.os.Build.BOOTLOADER.orEmpty(),
+                                    fingerprint = android.os.Build.FINGERPRINT.orEmpty(),
+                                )
+                            }
+                        }
                         DualMetricTile(
                             engine = engine,
                             label = s.envDeviceModel,
-                            value = if (config.features.deviceBuild) "${effective.device.brand}\n${effective.device.model}" else s.disabledLabel,
+                            value = "${previewDevice.brand}\n${previewDevice.model}",
+                            actionHint = s.tapToViewDevice,
+                            onClick = { showDeviceDetailSheet = true },
                             modifier = Modifier
                                 .weight(1f)
                                 .fillMaxHeight(),
@@ -661,6 +686,79 @@ fun OverviewTab(
                                 .fillMaxHeight(),
                         )
                     }
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(IntrinsicSize.Min),
+                    ) {
+                        val wirelessLine1 = if (config.masterEnabled && config.features.wifiSanitize) s.envWifi6WapiOff else s.envPassthrough
+                        val wirelessLine2 = if (config.masterEnabled && config.features.unmeteredNetwork) s.envProxyHiddenIpv6 else s.envPassthrough
+                        val mediaLine1 = if (config.masterEnabled && config.features.deviceBuild) s.envPlayStore else s.envPassthrough
+                        val mediaLine2 = if (config.masterEnabled && config.features.androidId) s.envWidevineDrm else s.envPassthrough
+                        DualMetricTile(
+                            engine = engine,
+                            label = s.envWirelessNetwork,
+                            value = "$wirelessLine1\n$wirelessLine2",
+                            actionHint = s.tapToViewDevice,
+                            onClick = { showWirelessDetailSheet = true },
+                            modifier = Modifier
+                                .weight(1f)
+                                .fillMaxHeight(),
+                        )
+                        DualMetricTile(
+                            engine = engine,
+                            label = s.envInstallerMedia,
+                            value = "$mediaLine1\n$mediaLine2",
+                            modifier = Modifier
+                                .weight(1f)
+                                .fillMaxHeight(),
+                        )
+                    }
+                    val deviceSpoofOn = config.masterEnabled && config.features.deviceBuild
+                    val sheetDevice = if (deviceSpoofOn) {
+                        effective.device
+                    } else {
+                        remember {
+                            io.github.shintokosei.opusetta.model.BuildFingerprint(
+                                id = "real_device",
+                                displayName = "${android.os.Build.BRAND} ${android.os.Build.MODEL}",
+                                brand = android.os.Build.BRAND.orEmpty(),
+                                manufacturer = android.os.Build.MANUFACTURER.orEmpty(),
+                                model = android.os.Build.MODEL.orEmpty(),
+                                device = android.os.Build.DEVICE.orEmpty(),
+                                product = android.os.Build.PRODUCT.orEmpty(),
+                                androidRelease = android.os.Build.VERSION.RELEASE.orEmpty(),
+                                securityPatch = android.os.Build.VERSION.SECURITY_PATCH.orEmpty(),
+                                baseband = runCatching { android.os.Build.getRadioVersion().orEmpty() }.getOrDefault(""),
+                                bootloader = android.os.Build.BOOTLOADER.orEmpty(),
+                                fingerprint = android.os.Build.FINGERPRINT.orEmpty(),
+                            )
+                        }
+                    }
+                    DeviceDetailBottomSheet(
+                        show = showDeviceDetailSheet,
+                        engine = engine,
+                        device = sheetDevice,
+                        modeTag = when {
+                            !deviceSpoofOn -> if (s.isEn) "Real Device · ${s.envPassthrough}" else "真实设备 · ${s.envPassthrough}"
+                            config.activeDeviceId.isBlank() -> "${s.deviceAutoMatch} · ${activeRegion.displayLabel(s.isEn)}"
+                            else -> effective.device.displayName
+                        },
+                        s = s,
+                        onDismiss = { showDeviceDetailSheet = false },
+                        installSalt = if (deviceSpoofOn) config.customAndroidIdSeed else "",
+                    )
+                    WirelessDetailBottomSheet(
+                        show = showWirelessDetailSheet,
+                        engine = engine,
+                        regionIso = activeRegion.iso,
+                        wifiSanitize = config.features.wifiSanitize,
+                        unmeteredNetwork = config.features.unmeteredNetwork,
+                        masterEnabled = config.masterEnabled,
+                        s = s,
+                        onDismiss = { showWirelessDetailSheet = false },
+                    )
                     DualMetricTile(
                         engine = engine,
                         label = s.envLocation,
@@ -856,7 +954,7 @@ internal fun activeHeroSurfaceColor(engine: UiEngine): Color = if (engine == UiE
 }
 
 @Composable
-private fun LspHeroStatusCard(
+private fun ModuleStatusHeroCard(
     engine: UiEngine,
     config: ModuleConfig,
     hookState: HookState,
@@ -880,26 +978,30 @@ private fun LspHeroStatusCard(
     val scopedLine = if (hookState.isActive) s.lspScopedCountLine(hookState.scope.size) else null
 
     val isDark = LocalGlassChrome.current.isDark
-    val useLspGreen = running && !config.monetEnabled
+    val useSemanticStatusColors = !config.monetEnabled
     val cardBg = when {
-        useLspGreen -> if (isDark) Color(0xFF153522) else Color(0xFFDCF2E2)
+        useSemanticStatusColors && running -> if (isDark) Color(0xFF133620) else Color(0xFFDDF9E5)
+        useSemanticStatusColors -> if (isDark) Color(0xFF3B1518) else Color(0xFFFDE8E8)
         running -> activeHeroSurfaceColor(engine)
         engine == UiEngine.MIUIX -> statusColors.warnContainer
         else -> MaterialTheme.colorScheme.errorContainer
     }
     val titleFg = when {
-        useLspGreen -> if (isDark) Color(0xFFA7E3B8) else Color(0xFF14532D)
+        useSemanticStatusColors && running -> if (isDark) Color(0xFFDDF9E5) else Color(0xFF0E1D14)
+        useSemanticStatusColors -> if (isDark) Color(0xFFFECACA) else Color(0xFF7F1D1D)
         running -> if (engine == UiEngine.MIUIX) MiuixTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurface
         engine == UiEngine.MIUIX -> statusColors.warn
         else -> MaterialTheme.colorScheme.onErrorContainer
     }
     val subFg = when {
-        useLspGreen -> titleFg.copy(alpha = if (isDark) 0.82f else 0.80f)
+        useSemanticStatusColors && running -> if (isDark) Color(0xFFA7E3B8) else Color(0xFF1F3B2A)
+        useSemanticStatusColors -> if (isDark) Color(0xFFFCA5A5) else Color(0xFF991B1B)
         running -> if (engine == UiEngine.MIUIX) MiuixTheme.colorScheme.onSurfaceVariantSummary else MaterialTheme.colorScheme.onSurfaceVariant
         else -> titleFg.copy(alpha = 0.84f)
     }
     val watermarkTint = when {
-        useLspGreen -> titleFg.copy(alpha = if (isDark) 0.36f else 0.34f)
+        useSemanticStatusColors && running -> if (isDark) Color(0xFF34D369) else Color(0xFF28C75A)
+        useSemanticStatusColors -> if (isDark) Color(0xFFEF4444) else Color(0xFFDC2626)
         running -> if (engine == UiEngine.MIUIX) MiuixTheme.colorScheme.primary.copy(alpha = 0.44f) else MaterialTheme.colorScheme.primary.copy(alpha = 0.44f)
         engine == UiEngine.MIUIX -> statusColors.warn.copy(alpha = 0.36f)
         else -> MaterialTheme.colorScheme.error.copy(alpha = 0.36f)

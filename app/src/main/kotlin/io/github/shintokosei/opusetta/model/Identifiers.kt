@@ -284,11 +284,78 @@ object Identifiers {
         }
     }
 
+    fun randomHex(len: Int): String {
+        val bytes = ByteArray((len + 1) / 2)
+        secureRng.nextBytes(bytes)
+        val sb = StringBuilder(len)
+        for (b in bytes) {
+            val v = b.toInt() and 0xFF
+            if (sb.length < len) sb.append(HEX[v ushr 4])
+            if (sb.length < len) sb.append(HEX[v and 0x0F])
+        }
+        return sb.toString()
+    }
+
+    private fun sha256Hex(input: String): String {
+        val digest = MessageDigest.getInstance("SHA-256").digest(input.toByteArray(Charsets.UTF_8))
+        val sb = StringBuilder(digest.size * 2)
+        for (b in digest) {
+            val v = b.toInt() and 0xFF
+            sb.append(HEX[v ushr 4]).append(HEX[v and 0x0F])
+        }
+        return sb.toString()
+    }
+
     /**
      * Synthesizes coherent firmware, baseband, SoC, StrongBox, GSMA 8-digit TAC, MMS UA,
      * and eSIM capability metadata matching the selected overseas BuildFingerprint.
      */
-    fun deriveDeviceHardware(fp: BuildFingerprint, release: String = "15"): DerivedDeviceHardware {
+    fun deriveDeviceHardware(
+        fp: BuildFingerprint,
+        release: String = "15",
+        installSalt: String = "",
+    ): DerivedDeviceHardware {
+        val base = deriveDeviceHardwareBase(fp, fp.androidRelease.ifBlank { release })
+        val salt = installSalt.trim()
+        val saltedBootloader = if (fp.bootloader.isNotBlank()) {
+            fp.bootloader.trim()
+        } else if (salt.isNotEmpty()) {
+            val h = sha256Hex("$salt|bl|${fp.id}")
+            val num = (h.take(8).toLongOrNull(16) ?: 12345678L) % 89999999L + 10000000L
+            base.bootloader.replace(Regex("\\d{7,8}$"), num.toString()).let {
+                if (it == base.bootloader) "${base.bootloader}-${h.take(4).uppercase(Locale.ROOT)}" else it
+            }
+        } else {
+            base.bootloader
+        }
+        val saltedRadio = if (fp.baseband.isNotBlank()) {
+            fp.baseband.trim()
+        } else if (salt.isNotEmpty()) {
+            val h = sha256Hex("$salt|bb|${fp.id}")
+            val num = (h.take(8).toLongOrNull(16) ?: 12345678L) % 89999999L + 10000000L
+            base.radioVersion.replace(Regex("\\d{7,8}$"), num.toString()).let {
+                if (it == base.radioVersion) "${base.radioVersion}.${h.take(3).uppercase(Locale.ROOT)}" else it
+            }
+        } else {
+            base.radioVersion
+        }
+        val saltedTac = if (fp.tac.isNotBlank()) {
+            fp.tac.trim()
+        } else if (salt.isNotEmpty() && base.tac8.length == 8) {
+            val h = sha256Hex("$salt|tac|${fp.id}")
+            val d2 = ((h.take(4).toIntOrNull(16) ?: 42) % 100).toString().padStart(2, '0')
+            base.tac8.take(6) + d2
+        } else {
+            base.tac8
+        }
+        return base.copy(
+            bootloader = saltedBootloader,
+            radioVersion = saltedRadio,
+            tac8 = saltedTac,
+        )
+    }
+
+    private fun deriveDeviceHardwareBase(fp: BuildFingerprint, release: String): DerivedDeviceHardware {
         val brandLow = fp.brand.trim().lowercase(Locale.ROOT)
         val modelLow = fp.model.trim().lowercase(Locale.ROOT)
         val devClean = fp.device.trim().ifBlank { "caiman" }
@@ -392,6 +459,8 @@ object Identifiers {
                     "motorola" -> "35742918"
                     "asus" -> "35684021"
                     "xiaomi" -> "86741209"
+                    "vivo" -> "86812405"
+                    "oppo" -> "86793102"
                     "sharp" -> "35498210"
                     "fairphone" -> "35284196"
                     else -> deriveImei(fp.model).take(8)
@@ -557,15 +626,23 @@ object Identifiers {
         release: String,
         buildId: String,
         incremental: String,
+        installSalt: String = "",
     ): String {
+        if (fp.fingerprint.isNotBlank()) return fp.fingerprint.trim()
         fun cleanToken(raw: String, fallback: String): String =
             raw.trim().replace(Regex("[^A-Za-z0-9._-]"), "_").ifBlank { fallback }
         val brand = cleanToken(fp.brand, "google")
         val product = cleanToken(fp.product, "panther")
         val device = cleanToken(fp.device, product)
-        val rel = cleanToken(release, "15")
+        val rel = cleanToken(fp.androidRelease.ifBlank { release }, "15")
         val id = cleanToken(buildId, "AP2A.240905.003")
-        val inc = cleanToken(incremental, "12231197")
+        val salt = installSalt.trim()
+        val inc = if (salt.isNotEmpty()) {
+            val h = sha256Hex("$salt|fp|${fp.id}")
+            ((h.take(8).toLongOrNull(16) ?: 12231197L) % 89999999L + 10000000L).toString()
+        } else {
+            cleanToken(incremental, "12231197")
+        }
         return "$brand/$product/$device:$rel/$id/$inc:user/release-keys"
     }
 

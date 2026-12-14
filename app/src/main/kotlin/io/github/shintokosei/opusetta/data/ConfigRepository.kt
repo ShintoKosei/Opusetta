@@ -52,9 +52,21 @@ object ConfigRepository {
         val raw = dePrefs(context).getString(ModuleConfig.CONFIG_KEY, null)
         val decoded = ConfigCodec.decode(raw)
         if (decoded != null) {
-            _config.value = decoded
+            val migrated = if (decoded.customAndroidIdSeed.isBlank() || decoded.wifiSeed.isBlank()) {
+                decoded.copy(
+                    customAndroidIdSeed = decoded.customAndroidIdSeed.ifBlank { io.github.shintokosei.opusetta.model.Identifiers.randomHex(16) },
+                    wifiSeed = decoded.wifiSeed.ifBlank { io.github.shintokosei.opusetta.model.Identifiers.randomHex(12) },
+                )
+            } else {
+                decoded
+            }
+            _config.value = migrated
+            if (migrated != decoded) persistLocal(context, migrated)
         } else {
-            val initial = ModuleConfig()
+            val initial = ModuleConfig(
+                customAndroidIdSeed = io.github.shintokosei.opusetta.model.Identifiers.randomHex(16),
+                wifiSeed = io.github.shintokosei.opusetta.model.Identifiers.randomHex(12),
+            )
             _config.value = initial
             persistLocal(context, initial)
         }
@@ -82,6 +94,8 @@ object ConfigRepository {
     fun reset(context: Context): ModuleConfig {
         val cur = _config.value
         val fresh = ModuleConfig(
+            customAndroidIdSeed = io.github.shintokosei.opusetta.model.Identifiers.randomHex(16),
+            wifiSeed = io.github.shintokosei.opusetta.model.Identifiers.randomHex(12),
             uiEngine = cur.uiEngine,
             glassBlurEnabled = cur.glassBlurEnabled,
             monetEnabled = cur.monetEnabled,

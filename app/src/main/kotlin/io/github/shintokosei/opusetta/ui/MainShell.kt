@@ -317,6 +317,13 @@ fun MainShell(
                     RegionPickerSheet(config = config, controller = controller, s = s)
                     IpAuditSheet(config = config, hookState = hookState, controller = controller, s = s)
                     AllModuleDialogs(config = config, controller = controller, s = s)
+                    ScopeAndLocationSearchOverlays(
+                        config = config,
+                        hookState = hookState,
+                        controller = controller,
+                        s = s,
+                        onOpenAppConfig = { pkg -> backStack.add(AppRoute.AppConfig(pkg)) },
+                    )
                 }
 
                 AboutUpdateDialog(
@@ -579,28 +586,54 @@ private fun HomeTabsStage(
                                                     }
                                                 }
                                                 1 -> {
-                                                    GlassIconButton(
-                                                        onClick = { showMapProviderMenu = !showMapProviderMenu },
-                                                        inheritTopBarMaterial = false,
-                                                        backdrop = effectiveContentBackdrop,
-                                                        modifier = Modifier.glassPopupAnchor(
-                                                            anchor = mapMenuAnchor,
-                                                            cornerRadius = GlassTopAppBarDefaults.ButtonSize / 2,
-                                                            floating = false,
-                                                        ),
-                                                    ) {
-                                                        Icon(
-                                                            painter = rememberSymbolPainter(MiuixIcons.Symbol.More),
-                                                            contentDescription = s.mapSwitchProvider,
-                                                            tint = MiuixTheme.colorScheme.onBackground,
-                                                            modifier = Modifier
-                                                                .size(24.dp)
-                                                                .glassPopupAnchorContent(mapMenuAnchor),
-                                                        )
+                                                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                                        GlassIconButton(
+                                                            onClick = { controller.showLocationSearch = true },
+                                                            inheritTopBarMaterial = false,
+                                                            backdrop = effectiveContentBackdrop,
+                                                        ) {
+                                                            Icon(
+                                                                painter = rememberSymbolPainter(MiuixIcons.Symbol.Search),
+                                                                contentDescription = s.mapSearchHint,
+                                                                tint = MiuixTheme.colorScheme.onBackground,
+                                                                modifier = Modifier.size(22.dp),
+                                                            )
+                                                        }
+                                                        GlassIconButton(
+                                                            onClick = { showMapProviderMenu = !showMapProviderMenu },
+                                                            inheritTopBarMaterial = false,
+                                                            backdrop = effectiveContentBackdrop,
+                                                            modifier = Modifier.glassPopupAnchor(
+                                                                anchor = mapMenuAnchor,
+                                                                cornerRadius = GlassTopAppBarDefaults.ButtonSize / 2,
+                                                                floating = false,
+                                                            ),
+                                                        ) {
+                                                            Icon(
+                                                                painter = rememberSymbolPainter(MiuixIcons.Symbol.More),
+                                                                contentDescription = s.mapSwitchProvider,
+                                                                tint = MiuixTheme.colorScheme.onBackground,
+                                                                modifier = Modifier
+                                                                    .size(24.dp)
+                                                                    .glassPopupAnchorContent(mapMenuAnchor),
+                                                            )
+                                                        }
                                                     }
                                                 }
                                                 2 -> {
                                                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                                        GlassIconButton(
+                                                            onClick = { controller.showScopeSearch = true },
+                                                            inheritTopBarMaterial = topBarButtonBackdrop == null,
+                                                            backdrop = topBarButtonBackdrop,
+                                                        ) {
+                                                            Icon(
+                                                                painter = rememberSymbolPainter(MiuixIcons.Symbol.Search),
+                                                                contentDescription = s.searchAppsHint,
+                                                                tint = MiuixTheme.colorScheme.onBackground,
+                                                                modifier = Modifier.size(22.dp),
+                                                            )
+                                                        }
                                                         GlassIconButton(
                                                             onClick = {
                                                                 refreshSpinTarget += 360f

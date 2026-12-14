@@ -210,6 +210,7 @@ fun AllModuleDialogs(
                 engine = engine,
                 text = s.confirm,
                 primary = true,
+                danger = true,
                 modifier = Modifier.weight(1f),
                 onClick = {
                     controller.resetConfig()
@@ -378,6 +379,12 @@ private fun DeviceEditorDialog(
     var model by remember(src, controller.showDeviceDialog) { mutableStateOf(src?.model ?: "Pixel 9") }
     var device by remember(src, controller.showDeviceDialog) { mutableStateOf(src?.device ?: "tokay") }
     var product by remember(src, controller.showDeviceDialog) { mutableStateOf(src?.product ?: "tokay") }
+    var androidRelease by remember(src, controller.showDeviceDialog) { mutableStateOf(src?.androidRelease ?: "") }
+    var securityPatch by remember(src, controller.showDeviceDialog) { mutableStateOf(src?.securityPatch ?: "") }
+    var baseband by remember(src, controller.showDeviceDialog) { mutableStateOf(src?.baseband ?: "") }
+    var bootloader by remember(src, controller.showDeviceDialog) { mutableStateOf(src?.bootloader ?: "") }
+    var tac by remember(src, controller.showDeviceDialog) { mutableStateOf(src?.tac ?: "") }
+    var fingerprint by remember(src, controller.showDeviceDialog) { mutableStateOf(src?.fingerprint ?: "") }
 
     val valid = brand.isNotBlank() && manufacturer.isNotBlank() && model.isNotBlank() && device.isNotBlank() && product.isNotBlank()
 
@@ -387,7 +394,12 @@ private fun DeviceEditorDialog(
         title = s.customDeviceAdd,
         onDismiss = { controller.showDeviceDialog = false },
     ) {
-        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Column(
+            modifier = Modifier
+                .heightIn(max = 460.dp)
+                .verticalScroll(rememberScrollState()),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
             DualFormInput(engine, s.dialogDeviceFieldName, displayName, { displayName = it })
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 DualFormInput(engine, "BRAND", brand, { brand = it }, Modifier.weight(1f))
@@ -398,6 +410,16 @@ private fun DeviceEditorDialog(
                 DualFormInput(engine, "DEVICE", device, { device = it }, Modifier.weight(1f))
                 DualFormInput(engine, "PRODUCT", product, { product = it }, Modifier.weight(1f))
             }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                DualFormInput(engine, "Android", androidRelease, { androidRelease = it }, Modifier.weight(1f))
+                DualFormInput(engine, "Patch", securityPatch, { securityPatch = it }, Modifier.weight(1f))
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                DualFormInput(engine, "Baseband", baseband, { baseband = it }, Modifier.weight(1f))
+                DualFormInput(engine, "Bootloader", bootloader, { bootloader = it }, Modifier.weight(1f))
+            }
+            DualFormInput(engine, "TAC", tac, { tac = it })
+            DualFormInput(engine, "Build.FINGERPRINT", fingerprint, { fingerprint = it })
 
             if (config.customDevices.isNotEmpty()) {
                 Spacer(Modifier.height(4.dp))
@@ -447,6 +469,12 @@ private fun DeviceEditorDialog(
                                 device = device.trim(),
                                 product = product.trim(),
                                 custom = true,
+                                androidRelease = androidRelease.trim(),
+                                securityPatch = securityPatch.trim(),
+                                baseband = baseband.trim(),
+                                bootloader = bootloader.trim(),
+                                tac = tac.trim(),
+                                fingerprint = fingerprint.trim(),
                             ),
                         )
                         controller.showDeviceDialog = false
@@ -618,6 +646,7 @@ private fun NearbyWifiPreviewDialog(
                 engine = engine,
                 text = s.disableMasterConfirm,
                 primary = true,
+                danger = true,
                 modifier = Modifier.weight(1f),
                 onClick = {
                     controller.showDisableMasterConfirm = false
