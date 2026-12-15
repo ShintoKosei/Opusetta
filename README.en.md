@@ -6,12 +6,13 @@
 
 [简体中文](README.md) · **English**
 
-A modern Android device-environment spoofing and guard module built on `libxposed` API 102. Designed for region-sensitive Android applications such as Claude, it provides fine-grained overrides for Telephony/SIM, Locale & TimeZone, GPS/Fused Location (with micro-drift), Device Model (`Build.*`), deterministic `ANDROID_ID`, Wi-Fi sanitization & synthetic nearby APs, and unmetered/VPN masking — paired with a fail-closed Pre-Launch Guard, local IP & anti-ban audit, and a dual Miuix / Material 3 Expressive UI.
+A modern Android device-environment spoofing and guard module built on `libxposed` API 102. Designed for region-sensitive Android applications such as Claude, it provides fine-grained overrides for Telephony/SIM, TimeZone, Locale & Configuration, GPS/Fused Location (with micro-drift), Device Model (`Build.*`), deterministic `ANDROID_ID`, Wi-Fi sanitization & synthetic nearby APs, and unmetered/VPN masking — paired with a fail-closed Pre-Launch Guard, local IP & environment audit, and a dual Miuix / Material 3 Expressive UI.
 
-> Blending *Opus* (Latin for a musical work) with the Italian diminutive suffix *-etta* (as in *operetta*, echoing small-form pieces like a *sonatina*), **Opusetta** means *"a little opus"*—reflected in its two-tone `Opus` + `etta` wordmark and nimble, ~3 MB footprint.
+> Blending *Opus* (Latin for a musical work) with the Italian diminutive suffix *-etta* (as in *operetta*, echoing small-form pieces like a *sonatina*), **Opusetta** means *"a little opus"*—reflected in its two-tone `Opus` + `etta` wordmark and nimble, under 4 MB footprint.
 
 ![Android](https://img.shields.io/badge/Android-io.github.shintokosei.opusetta-DB7656?logo=android&logoColor=white)
 ![LSPosed](https://img.shields.io/badge/libxposed-API%20102-3482FF)
+[![Translation status](https://l10n.8526.nl/widget/opusetta/svg-badge.svg)](https://l10n.8526.nl/engage/opusetta/)
 ![License](https://img.shields.io/badge/License-GPL--3.0-blue)
 
 <br clear="right" />
@@ -28,11 +29,11 @@ A modern Android device-environment spoofing and guard module built on `libxpose
 
 ## Core Features
 
-- **7 Fine-Grained Device Hook Groups (with Per-App Overrides)**: Overrides Telephony/SIM (ISO, MCC/MNC, carrier, cell info), Locale & TimeZone (`Locale`, `LocaleList`, `TimeZone`, `ZoneId`), GPS & GMS Fused Location (with periodic random micro-drift and `isMock` hiding), Device Model (`Build.*`), deterministic `ANDROID_ID`, Wi-Fi sanitization with city-matched synthetic nearby APs, and unmetered network / TUN-VPN masking.
+- **8 Independent Signal Groups (with Per-App Overrides)**: Overrides Telephony/SIM (ISO, MCC/MNC, carrier, cell info), TimeZone (`TimeZone`, `ZoneId`), Locale & Configuration (`Locale`, `LocaleList`, `Configuration` — decoupled from TimeZone with built-in Google / Gemini locale exemption), GPS & GMS Fused Location (with periodic random micro-drift and `isMock` hiding), Device Model (`Build.*`), deterministic `ANDROID_ID`, Wi-Fi sanitization with city-matched synthetic nearby APs, and unmetered network / TUN-VPN masking.
 - **Fail-Closed Pre-Launch Guard**: Evaluates raw system baseline signals, blocked-country rules, and proxy state before target app startup and Activity presentation, blocking risky launches before real environment metadata can leak.
-- **Live Hot Reload & Scope Management**: Leverages `libxposed` API 102 services to push configuration updates into running target processes without restarting (restart is only required after changing `Build.*` model fields), with built-in app scanning and one-click scope requests for recommended target apps.
-- **Local IP & Anti-Ban Audit + 4-Source Map Picker**: Runs parallel checks against target service edges, IPv4/IPv6 dual-stack, IPPure/IPInfo risk databases, and system DNS with optional exit-IP auto-region matching; includes a zero-API-key AMap / Baidu / Google / OpenStreetMap tile picker with automatic WGS-84 / GCJ-02 / BD-09 coordinate conversion.
-- **Rich Presets & JSON Config Backup**: Ships with multi-region carrier presets, pinning, custom region/device editors, full JSON export/import, and optional diagnostic log export.
+- **Lock-Free Live Config & Dual-Framework Adaptation**: Built on `libxposed` API 102 services, runtime configuration takes effect live inside target processes via a lock-free memory snapshot (zero main-thread I/O stalls; restarting the target app is only required after changing static `Build.*` model fields). The Home screen supports bidirectional sub-second activation detection, automatic framework branding, and one-click scope management for both **LSPosed** and **Vector**.
+- **Local IP & Environment Audit + 4-Source Map Picker**: Runs parallel checks against target service edges, IPv4/IPv6 dual-stack, IPPure/IPInfo risk databases, and system DNS with optional exit-IP auto-region matching, plus **one-tap companion domain routing rule export (Clash · Mihomo / Sing-box / v2rayNG)**; includes a zero-API-key AMap / Baidu / Google / OpenStreetMap tile picker with automatic WGS-84 / GCJ-02 / BD-09 coordinate conversion.
+- **Multi-Region Presets, Secure Updates & Privacy Diagnostics**: Ships with multi-region carrier & device presets, full JSON export/import, in-app updates (**compact update prompt, concurrent multi-mirror selection & strict official signing certificate verification**), and zero-PII diagnostic snapshot / local log export.
 - **Dual UI Engines, Dynamic HCT Color & Predictive Back**: Live switching between **Miuix** (with Liquid Glass and real-time Gaussian blur) and **Material 3 Expressive**, powered by Monet HCT palettes (Spec 2021 / Spec 2025), 10 palette styles, and customizable predictive back transitions.
 
 ---
@@ -48,9 +49,9 @@ To balance community transparency in the UI/data layers with sustainable mainten
 
 ## Quickstart
 
-1. **Download**: Grab the signed, hardened release APK (`Opusetta-v*-release.apk`) from [Releases](https://github.com/Xposed-Modules-Repo/io.github.shintokosei.opusetta/releases) or the official broadcast channel.
-2. **Enable in LSPosed**: Install the APK, open an LSPosed Manager supporting `libxposed` API 102, enable **Opusetta**, and select your target apps (e.g. `com.anthropic.claude`).
-3. **Select Region & Audit**: Open Opusetta, run **Local IP Check** on the Home tab, pick a spoof region matching your exit IP, configure Pre-Launch Guard or per-app overrides as needed, and restart the target app.
+1. **Download**: Grab the official signed release APK (`Opusetta-v*-release.apk`) from [GitHub Releases](https://github.com/ShintoKosei/Opusetta/releases) or [LSPosed Module Repository](https://modules.lsposed.org/module/io.github.shintokosei.opusetta).
+2. **Enable in Framework Manager**: Install the APK, open an **LSPosed or Vector** Manager supporting `libxposed` API 102, enable **Opusetta**, and select your target apps (e.g. `com.anthropic.claude`).
+3. **Select Region & Audit**: Open Opusetta, run **Local IP & Environment Audit** on the Home tab, pick a spoof region matching your exit IP, configure Pre-Launch Guard or per-app overrides as needed, and restart the target app.
 
 ---
 
@@ -73,12 +74,25 @@ git clone https://github.com/ShintoKosei/Opusetta.git
 
 ---
 
-## Privacy, Security & Disclaimer
+## Privacy, Network Access & Disclaimer
 
-- **Local-Only Device-Side Scope**: Opusetta only modifies device-side APIs inside your selected hooked target processes. It operates with no proprietary backend servers and collects zero telemetry.
-- **Explicit Network Requests Only**: The manager UI only performs read-only network requests when you explicitly trigger Exit IP / Local IP Audit checks or browse map tiles on the Location tab. Service availability still depends on your exit IP reputation.
-- **Configuration & Supply-Chain Integrity**: Config import/export uses Android's local Storage Access Framework (SAF). Official release APKs are signed in a private build pipeline via encrypted secrets and published with `SHA256SUMS.txt` checksums.
+- **Device-Side Isolation Boundary**: Opusetta only modifies device-side system signals locally inside the sandboxed processes of your selected target apps. It never proxies, intercepts, or relays target app business traffic or account credentials.
+- **Transparent Network Access**:
+  - **User-Initiated Features**: Network requests are made when you manually trigger Exit IP / Local IP & Environment Audit checks, browse online map tiles or search POIs on the Location tab, or manually check for and download updates. All multilingual UI strings are statically bundled into the APK at build time, so switching languages works completely offline (tapping "Contribute Translations" simply opens Weblate in your external browser).
+  - **Automatic Update Checks**: The manager checks for release updates on launch or when returning to the foreground, with automatic multi-mirror failover (standard update prompts can be adjusted under **Settings → Auto-check updates**).
+  - **Usage & Diagnostics**: In official signed releases, while **Settings → Usage & Diagnostics** is enabled (on by default and adjustable anytime in Settings), anonymized, de-identified system environment and hook compatibility statistics are submitted (limited to Android SDK/ROM family, module version, and non-sensitive feature toggle summaries — never collecting personal accounts, custom precise coordinates, contacts, or clipboard data). Open-source shell builds compiled from this public repository (`publicHook`) do not include diagnostics reporting.
+- **Configuration & Release Integrity**: Config import/export and diagnostic log export run strictly locally via Android's Storage Access Framework (SAF). Official releases are signed in a private build pipeline with `SHA256SUMS.txt` checksums, and the in-app updater strictly verifies official signing certificate consistency before launching the installer.
 - **Disclaimer**: This project is provided strictly for Android system research, privacy testing, and educational use. Do not use it in violation of applicable laws, regulations, or third-party rights. Modifying device environment signals may violate the terms of service of target applications; you assume full responsibility for any risk flags, service restrictions, account suspensions, or other direct or indirect consequences arising from using this software.
+
+---
+
+## Contributing Translations
+
+Opusetta's UI strings are managed as standard Android XML resources on our self-hosted Weblate instance. Contributions to additional languages are welcome:
+
+[![Translation progress](https://l10n.8526.nl/widget/opusetta/multi-auto.svg)](https://l10n.8526.nl/engage/opusetta/)
+
+- Join collaborative translation on [Weblate (l10n.8526.nl)](https://l10n.8526.nl/engage/opusetta/).
 
 ---
 

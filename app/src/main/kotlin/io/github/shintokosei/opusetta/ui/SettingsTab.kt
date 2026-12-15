@@ -237,7 +237,7 @@ fun SettingsTab(
                 DualArrowRow(
                     engine = engine,
                     title = s.sectionHookGroups,
-                    summary = "${features.activeGroupCount()} / 7 · ${s.settingsHooksSummary}",
+                    summary = "${features.activeGroupCount()} / ${io.github.shintokosei.opusetta.model.HookFeatures.TOTAL_GROUPS} · ${s.settingsHooksSummary}",
                     onClick = { onPushRoute(AppRoute.Hooks) },
                 )
                 DualArrowRow(
@@ -560,11 +560,19 @@ fun SettingsHooksPage(
                     )
                     DualSwitchRow(
                         engine = engine,
+                        title = s.hookTimezoneTitle,
+                        summary = s.hookTimezoneSummary,
+                        checked = features.timezone,
+                        enabled = config.masterEnabled,
+                        onCheckedChange = { v -> controller.updateFeatures { it.copy(timezone = v) } },
+                    )
+                    DualSwitchRow(
+                        engine = engine,
                         title = s.hookLocaleTitle,
                         summary = s.hookLocaleSummary,
-                        checked = features.localeTimezone,
+                        checked = features.locale,
                         enabled = config.masterEnabled,
-                        onCheckedChange = { v -> controller.updateFeatures { it.copy(localeTimezone = v) } },
+                        onCheckedChange = { v -> controller.updateFeatures { it.copy(locale = v) } },
                     )
                     DualSwitchRow(
                         engine = engine,

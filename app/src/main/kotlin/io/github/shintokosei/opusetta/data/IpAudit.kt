@@ -317,8 +317,8 @@ object IpAuditEvaluator {
             !hookActive -> t("LSPosed 模块未激活，伪装与断网熔断均未生效", "LSPosed module inactive — spoofing & guard not running")
             !config.masterEnabled -> t("全局伪装总开关已关闭", "Master spoofing switch is OFF")
             !claudeScoped && !duetScoped -> t("推荐目标应用均未加入 LSPosed 作用域", "Recommended target apps are not in LSPosed scope")
-            !config.guard.enabled || !config.guard.checkExitIp -> t("建议开启启动前防泄漏守卫与出口 IP 强校验", "Enable Pre-Launch Guard and Exit IP verification")
-            else -> t("模块、作用域与启动前熔断守卫全部就绪", "Module, scope, and fail-closed Pre-Launch Guard are ready")
+            !config.guard.enabled || !config.guard.checkExitIp -> t("建议开启启动前防泄漏守卫与出口 IP 强校验", "Enable startup shield and outbound IP verification")
+            else -> t("模块、作用域与启动前熔断守卫全部就绪", "Module, scope, and startup shield are ready")
         }
         val guardDetail = t(
             "作用域: 主应用=${if (claudeScoped) "已勾选" else "未勾选"} · Duet=${if (duetScoped) "已勾选" else "未勾选"}\n伪装地区: ${Identifiers.countryLabel(spoofIso, false)} · 熔断守卫: ${if (config.guard.enabled) "已开启" else "已关闭"}",

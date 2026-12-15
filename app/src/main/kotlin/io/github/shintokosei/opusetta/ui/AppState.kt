@@ -130,6 +130,10 @@ class AppController(
     var showDisableMasterConfirm by mutableStateOf(false)
     var showLicensesDialog by mutableStateOf(false)
     var showUpdateSheet by mutableStateOf(false)
+    var showCompactUpdatePrompt by mutableStateOf(false)
+    var waitingInstallPermission by mutableStateOf(false)
+    var dismissedAutoUpdateTag by mutableStateOf<String?>(null)
+    private var lastAutoUpdateCheckAtMs: Long = 0L
     var showLocationSearch by mutableStateOf(false)
     var showScopeSearch by mutableStateOf(false)
     var pendingMapPick by mutableStateOf<Triple<Double, Double, String>?>(null)
@@ -262,7 +266,33 @@ class AppController(
         }
     }
 
-    fun checkForUpdates(force: Boolean = true, openDialogOnAvailable: Boolean = false) {
+    fun onHostResume() {
+        if (waitingInstallPermission) {
+            val granted = android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.O ||
+                context.packageManager.canRequestPackageInstalls()
+            if (granted) {
+                waitingInstallPermission = false
+                val cur = updateDownloadState
+                if (cur is UpdateDownloadState.ReadyToInstall && cur.file.exists()) {
+                    launchInstallerWithToast(cur.file, strings())
+                }
+            }
+        }
+        val cfg = ConfigRepository.config.value
+        val now = System.currentTimeMillis()
+        if (cfg.autoCheckUpdates && !forceUpdateRequired && !updateChecking &&
+            now - lastAutoUpdateCheckAtMs >= 30L * 60L * 1000L
+        ) {
+            lastAutoUpdateCheckAtMs = now
+            checkForUpdates(force = true, openDialogOnAvailable = false, autoPrompt = true)
+        }
+    }
+
+    fun checkForUpdates(
+        force: Boolean = true,
+        openDialogOnAvailable: Boolean = false,
+        autoPrompt: Boolean = false,
+    ) {
         if (updateChecking || (!force && updateResult != null)) return
         updateChecking = true
         if (updateMirrorPings.isEmpty()) {
@@ -289,9 +319,13 @@ class AppController(
                 updateDownloadState = UpdateDownloadState.Idle
             } else if (res.forceUpdate) {
                 forceUpdateRequired = true
+                showCompactUpdatePrompt = false
                 showUpdateSheet = true
+            } else if (autoPrompt && res.latestTag != dismissedAutoUpdateTag && !showUpdateSheet) {
+                showCompactUpdatePrompt = true
             }
             if (openDialogOnAvailable && res is UpdateCheckResult.Available) {
+                showCompactUpdatePrompt = false
                 showUpdateSheet = true
             }
         }
@@ -324,16 +358,16 @@ class AppController(
             return
         }
         val avail = updateResult as? UpdateCheckResult.Available ?: return
-        val effectiveMirror = UpdateChecker.resolveEffectiveMirror(
+        val candidates = UpdateChecker.buildCandidateMirrors(
             preferred = UpdateMirror.fromId(cfg.preferredUpdateMirrorId),
             pings = updateMirrorPings,
         )
         scope.launch {
             val finalState = withContext(Dispatchers.IO) {
-                UpdateChecker.downloadAndVerifyApk(
+                UpdateChecker.downloadAndVerifyApkWithFailover(
                     cacheDir = context.cacheDir,
                     available = avail,
-                    mirror = effectiveMirror,
+                    candidates = candidates,
                     context = context,
                 ) { progressState ->
                     scope.launch(Dispatchers.Main) {
@@ -358,10 +392,21 @@ class AppController(
 
     private fun launchInstallerWithToast(file: java.io.File, s: Strings) {
         when (UpdateChecker.installApk(context, file)) {
-            UpdateChecker.InstallLaunchOutcome.REQUESTED_PERMISSION -> onToast(s.updateGrantInstallPerm)
-            UpdateChecker.InstallLaunchOutcome.SIGNATURE_MISMATCH -> onToast(s.updateShaMismatch)
-            UpdateChecker.InstallLaunchOutcome.FAILED -> onToast(s.updateOpenInstallerFail)
-            UpdateChecker.InstallLaunchOutcome.LAUNCHED_INSTALLER -> Unit
+            UpdateChecker.InstallLaunchOutcome.REQUESTED_PERMISSION -> {
+                waitingInstallPermission = true
+                onToast(s.updateGrantInstallPerm)
+            }
+            UpdateChecker.InstallLaunchOutcome.SIGNATURE_MISMATCH -> {
+                waitingInstallPermission = false
+                onToast(s.updateShaMismatch)
+            }
+            UpdateChecker.InstallLaunchOutcome.FAILED -> {
+                waitingInstallPermission = false
+                onToast(s.updateOpenInstallerFail)
+            }
+            UpdateChecker.InstallLaunchOutcome.LAUNCHED_INSTALLER -> {
+                waitingInstallPermission = false
+            }
         }
     }
 

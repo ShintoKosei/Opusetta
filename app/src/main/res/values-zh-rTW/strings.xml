@@ -193,8 +193,10 @@
     <string name="section_hook_groups">Hook 訊號分組</string>
     <string name="hook_telephony_title">電信 / SIM / 基地台</string>
     <string name="hook_telephony_summary">TelephonyManager(含多卡重載)、SystemProperties gsm.*、SubscriptionInfo、置空基地台資訊</string>
-    <string name="hook_locale_title">語言 / 時區 / Configuration</string>
-    <string name="hook_locale_summary">Locale、LocaleList、TimeZone、ZoneId.systemDefault 及 Configuration.locale</string>
+    <string name="hook_timezone_title">時區</string>
+    <string name="hook_timezone_summary">TimeZone、ZoneId.systemDefault 及系統時區屬性</string>
+    <string name="hook_locale_title">語言 / Configuration</string>
+    <string name="hook_locale_summary">Locale、LocaleList 及 Configuration.locale（自動相容 Google / Gemini）</string>
     <string name="hook_location_title">GPS 與融合定位</string>
     <string name="hook_location_summary">LocationManager、GMS FusedLocation、LocationResult 及隱藏 isMock/mock_location</string>
     <string name="hook_drift_title">GPS 微小隨機漂移</string>
@@ -392,4 +394,6 @@
     <string name="env_play_store">Google Play</string>
     <string name="env_widevine_drm">Widevine L1 · DRM 衍生</string>
     <string name="env_passthrough">透傳</string>
+    <string name="update_later">稍後</string>
+    <string name="update_now">立即更新</string>
 </resources>

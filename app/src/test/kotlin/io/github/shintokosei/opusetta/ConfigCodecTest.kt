@@ -184,6 +184,39 @@ class ConfigCodecTest {
     }
 
     @Test
+    fun legacyLocaleTimezoneMigratesToSplitTimezoneAndLocale() {
+        val legacyFalse = """{"schemaVersion":3,"features":{"localeTimezone":false}}"""
+        val decodedFalse = ConfigCodec.decode(legacyFalse)
+        assertNotNull(decodedFalse)
+        assertFalse(decodedFalse!!.features.timezone)
+        assertFalse(decodedFalse.features.locale)
+
+        val legacyTrue = """{"schemaVersion":3,"features":{"localeTimezone":true}}"""
+        val decodedTrue = ConfigCodec.decode(legacyTrue)
+        assertNotNull(decodedTrue)
+        assertTrue(decodedTrue!!.features.timezone)
+        assertTrue(decodedTrue.features.locale)
+
+        val splitCfg = ModuleConfig(
+            features = HookFeatures(timezone = true, locale = false),
+            appOverrides = mapOf(
+                "com.example.split" to AppOverride(
+                    packageName = "com.example.split",
+                    inheritGlobal = false,
+                    features = HookFeatures(timezone = false, locale = true),
+                ),
+            ),
+        )
+        val roundTripped = ConfigCodec.decode(ConfigCodec.encode(splitCfg))
+        assertNotNull(roundTripped)
+        assertTrue(roundTripped!!.features.timezone)
+        assertFalse(roundTripped.features.locale)
+        val appEff = roundTripped.effectiveFor("com.example.split")
+        assertFalse(appEff.features.timezone)
+        assertTrue(appEff.features.locale)
+    }
+
+    @Test
     fun invalidJsonReturnsNull() {
         assertNull(ConfigCodec.decode(null))
         assertNull(ConfigCodec.decode("not json"))

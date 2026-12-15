@@ -39,6 +39,11 @@ import java.io.InputStreamReader
 import java.net.HttpURLConnection
 import java.net.URL
 import java.security.MessageDigest
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicInteger
+import java.util.concurrent.atomic.AtomicReference
 
 enum class UpdateMirror(
     val id: String,
@@ -105,6 +110,35 @@ object UpdateChecker {
     private const val LATEST_RELEASE_PAGE_URL = "$RELEASES_PAGE_URL/latest"
     private const val LATEST_RELEASE_API = "https://api.github.com/repos/ShintoKosei/Opusetta/releases/latest"
     private val RELEASE_TAG_REGEX = Regex("""/ShintoKosei/Opusetta/releases/tag/(v?[0-9A-Za-z.\-_]+)""")
+    private val MARKDOWN_BODY_REGEX = Regex("""<div[^>]*class="[^"]*markdown-body[^"]*"[^>]*>(.*?)</div>""", setOf(RegexOption.DOT_MATCHES_ALL, RegexOption.IGNORE_CASE))
+    private val HTML_TAG_REGEX = Regex("""<[^>]+>""")
+    private val DEFAULT_MIRROR_ORDER = listOf(
+        UpdateMirror.GHFAST,
+        UpdateMirror.GHPROXY_COM,
+        UpdateMirror.GHPROXY_NET,
+        UpdateMirror.GITHUB,
+    )
+
+    fun buildCandidateMirrors(
+        preferred: UpdateMirror,
+        pings: Map<UpdateMirror, MirrorPingState> = emptyMap(),
+    ): List<UpdateMirror> {
+        val readySorted = pings.entries
+            .mapNotNull { (m, st) ->
+                if (m == UpdateMirror.AUTO) null
+                else (st as? MirrorPingState.Ready)?.let { m to it.latencyMs }
+            }
+            .sortedBy { it.second }
+            .map { it.first }
+
+        return buildList {
+            if (preferred != UpdateMirror.AUTO) {
+                add(preferred)
+            }
+            readySorted.forEach { if (it !in this) add(it) }
+            DEFAULT_MIRROR_ORDER.forEach { if (it !in this) add(it) }
+        }
+    }
 
     fun check(
         currentVersion: String,
@@ -112,28 +146,75 @@ object UpdateChecker {
         pings: Map<UpdateMirror, MirrorPingState> = emptyMap(),
     ): UpdateCheckResult {
         val preferred = UpdateMirror.fromId(preferredMirrorId)
-        val effective = resolveEffectiveMirror(preferred, pings)
-        val apiRes = fetchApiLatest(currentVersion)
-        if (apiRes !is UpdateCheckResult.Error) return apiRes
-
-        val fallbackMirrors = buildList {
-            if (effective != UpdateMirror.GITHUB) add(effective)
-            if (preferred == UpdateMirror.AUTO) {
-                pings.entries
-                    .mapNotNull { (m, st) -> (st as? MirrorPingState.Ready)?.let { m to it.latencyMs } }
-                    .sortedBy { it.second }
-                    .map { it.first }
-                    .filterNot { it in this || it == UpdateMirror.AUTO }
-                    .forEach { add(it) }
-                UpdateMirror.concreteEntries.filterNot { it in this }.forEach { add(it) }
+        val candidates = buildCandidateMirrors(preferred, pings)
+        if (preferred != UpdateMirror.AUTO) {
+            if (preferred == UpdateMirror.GITHUB) {
+                val apiRes = fetchApiLatest(currentVersion)
+                if (apiRes !is UpdateCheckResult.Error) return apiRes
             }
-        }.distinct()
-
-        for (mirror in fallbackMirrors) {
-            val htmlRes = fetchHtmlLatest(currentVersion, mirror)
-            if (htmlRes !is UpdateCheckResult.Error) return htmlRes
+            for (mirror in candidates) {
+                val htmlRes = fetchHtmlLatest(currentVersion, mirror)
+                if (htmlRes !is UpdateCheckResult.Error) return htmlRes
+            }
+            return fetchApiLatest(currentVersion)
         }
-        return apiRes
+
+        // Happy Eyeballs: give GitHub API a 350ms head-start (rich notes + officialSha256 for proxied users),
+        // then race all candidate mirrors concurrently; first valid Available/UpToDate wins.
+        val pool = Executors.newCachedThreadPool { r ->
+            Thread(r, "Opusetta-upd-race").apply { isDaemon = true }
+        }
+        val winner = AtomicReference<UpdateCheckResult?>(null)
+        val lastError = AtomicReference<UpdateCheckResult.Error>(UpdateCheckResult.Error("Network error"))
+        val apiDone = CountDownLatch(1)
+        val mirrors = candidates.filter { it != UpdateMirror.GITHUB }
+        val remaining = AtomicInteger(1 + mirrors.size)
+        val allDone = CountDownLatch(1)
+
+        fun finishOne(res: UpdateCheckResult) {
+            if (res !is UpdateCheckResult.Error) {
+                if (winner.compareAndSet(null, res)) {
+                    allDone.countDown()
+                }
+            } else {
+                lastError.set(res)
+            }
+            if (remaining.decrementAndGet() == 0) {
+                allDone.countDown()
+            }
+        }
+
+        val futures = mutableListOf<java.util.concurrent.Future<*>>()
+        futures += pool.submit {
+            try {
+                val res = fetchApiLatest(currentVersion)
+                finishOne(res)
+            } finally {
+                apiDone.countDown()
+            }
+        }
+
+        try {
+            apiDone.await(350L, TimeUnit.MILLISECONDS)
+            winner.get()?.let { return it }
+
+            for (mirror in mirrors) {
+                if (winner.get() != null) break
+                futures += pool.submit {
+                    if (winner.get() != null) {
+                        if (remaining.decrementAndGet() == 0) allDone.countDown()
+                        return@submit
+                    }
+                    val res = fetchHtmlLatest(currentVersion, mirror)
+                    finishOne(res)
+                }
+            }
+            allDone.await(7_500L, TimeUnit.MILLISECONDS)
+            return winner.get() ?: lastError.get()
+        } finally {
+            futures.forEach { it.cancel(true) }
+            pool.shutdownNow()
+        }
     }
 
     private fun fetchApiLatest(currentVersion: String): UpdateCheckResult {
@@ -177,13 +258,23 @@ object UpdateChecker {
             }
             val finalUrlTag = RELEASE_TAG_REGEX.find(conn.url?.toString().orEmpty())?.groupValues?.getOrNull(1)
             if (!finalUrlTag.isNullOrBlank()) {
+                val extractedNotes = if (isNewerVersion(finalUrlTag, currentVersion)) {
+                    runCatching {
+                        val html = conn.inputStream?.use {
+                            BufferedReader(InputStreamReader(it, Charsets.UTF_8)).readText()
+                        }.orEmpty()
+                        extractHtmlReleaseNotes(html)
+                    }.getOrDefault("")
+                } else {
+                    ""
+                }
                 return buildResultForTag(
                     tagName = finalUrlTag,
                     currentVersion = currentVersion,
                     htmlUrl = "https://github.com/ShintoKosei/Opusetta/releases/tag/$finalUrlTag",
                     apkUrl = "https://github.com/ShintoKosei/Opusetta/releases/download/$finalUrlTag/Opusetta-$finalUrlTag-release.apk",
                     sha256Url = "https://github.com/ShintoKosei/Opusetta/releases/download/$finalUrlTag/SHA256SUMS.txt",
-                    notes = "",
+                    notes = extractedNotes,
                     publishedDate = "",
                 )
             }
@@ -198,29 +289,73 @@ object UpdateChecker {
         }
     }
 
+    private fun extractHtmlReleaseNotes(html: String): String {
+        val raw = MARKDOWN_BODY_REGEX.find(html)?.groupValues?.getOrNull(1) ?: return ""
+        return raw
+            .replace(Regex("""(?i)<br\s*/?>|</p>|</li>|</h[1-6]>"""), "\n")
+            .replace(Regex("""(?i)<li[^>]*>"""), "• ")
+            .replace(HTML_TAG_REGEX, "")
+            .replace("&amp;", "&")
+            .replace("&lt;", "<")
+            .replace("&gt;", ">")
+            .replace("&quot;", "\"")
+            .replace("&#39;", "'")
+            .replace("&nbsp;", " ")
+            .lineSequence()
+            .map { it.trim() }
+            .filter { it.isNotBlank() }
+            .joinToString("\n")
+            .take(420)
+            .trim()
+    }
+
     fun probeMirror(mirror: UpdateMirror): MirrorPingState {
         if (mirror == UpdateMirror.AUTO) return MirrorPingState.Failed
-        var conn: HttpURLConnection? = null
+        val url = rewriteDownloadUrl(RELEASES_PAGE_URL, mirror)
         val startMs = SystemClock.elapsedRealtime()
-        return try {
-            val url = rewriteDownloadUrl(RELEASES_PAGE_URL, mirror)
+        var conn: HttpURLConnection? = null
+        try {
             conn = (URL(url).openConnection() as HttpURLConnection).apply {
                 requestMethod = "HEAD"
                 instanceFollowRedirects = true
-                connectTimeout = 4_500
-                readTimeout = 4_500
+                connectTimeout = 3_000
+                readTimeout = 3_000
                 setRequestProperty("User-Agent", "Opusetta-Updater")
             }
             val code = conn.responseCode
             if (code in 200..399) {
-                MirrorPingState.Ready((SystemClock.elapsedRealtime() - startMs).coerceAtLeast(1L))
+                return MirrorPingState.Ready((SystemClock.elapsedRealtime() - startMs).coerceAtLeast(1L))
+            }
+            if (code != 405 && code != 403) {
+                return MirrorPingState.Failed
+            }
+        } catch (_: Throwable) {
+            return MirrorPingState.Failed
+        } finally {
+            conn?.disconnect()
+        }
+        // Fallback for reverse proxies rejecting HEAD with 405/403: lightweight Range GET
+        var getConn: HttpURLConnection? = null
+        val rangeStartMs = SystemClock.elapsedRealtime()
+        return try {
+            getConn = (URL(url).openConnection() as HttpURLConnection).apply {
+                requestMethod = "GET"
+                instanceFollowRedirects = true
+                connectTimeout = 3_000
+                readTimeout = 3_000
+                setRequestProperty("Range", "bytes=0-0")
+                setRequestProperty("User-Agent", "Opusetta-Updater")
+            }
+            val code = getConn.responseCode
+            if (code in 200..399) {
+                MirrorPingState.Ready((SystemClock.elapsedRealtime() - rangeStartMs).coerceAtLeast(1L))
             } else {
                 MirrorPingState.Failed
             }
         } catch (_: Throwable) {
             MirrorPingState.Failed
         } finally {
-            conn?.disconnect()
+            getConn?.disconnect()
         }
     }
 
@@ -427,6 +562,38 @@ object UpdateChecker {
         }
     }
 
+    fun downloadAndVerifyApkWithFailover(
+        cacheDir: File,
+        available: UpdateCheckResult.Available,
+        candidates: List<UpdateMirror>,
+        context: Context? = null,
+        onState: (UpdateDownloadState) -> Unit,
+    ): UpdateDownloadState {
+        val list = candidates.filter { it != UpdateMirror.AUTO }.ifEmpty { DEFAULT_MIRROR_ORDER }
+        var lastFailed: UpdateDownloadState.Failed = UpdateDownloadState.Failed("Download failed")
+        for (mirror in list) {
+            val res = downloadAndVerifyApk(
+                cacheDir = cacheDir,
+                available = available,
+                mirror = mirror,
+                context = context,
+                onState = { st ->
+                    if (st !is UpdateDownloadState.Failed) onState(st)
+                },
+            )
+            if (res is UpdateDownloadState.ReadyToInstall) {
+                return res
+            }
+            if (res is UpdateDownloadState.Failed) {
+                lastFailed = res
+                if (res.message == "SIGNATURE_MISMATCH") {
+                    return res.also(onState)
+                }
+            }
+        }
+        return lastFailed.also(onState)
+    }
+
     fun downloadAndVerifyApk(
         cacheDir: File,
         available: UpdateCheckResult.Available,
@@ -517,8 +684,8 @@ object UpdateChecker {
             conn = (URL(url).openConnection() as HttpURLConnection).apply {
                 requestMethod = "GET"
                 instanceFollowRedirects = true
-                connectTimeout = 5_000
-                readTimeout = 5_000
+                connectTimeout = 2_000
+                readTimeout = 2_000
                 setRequestProperty("User-Agent", "Opusetta-Updater")
             }
             if (conn.responseCode !in 200..299) return null

@@ -62,7 +62,8 @@ data class BuildFingerprint(
 
 data class HookFeatures(
     val telephony: Boolean = true,
-    val localeTimezone: Boolean = true,
+    val timezone: Boolean = true,
+    val locale: Boolean = true,
     val location: Boolean = true,
     val gpsDrift: Boolean = true,
     val gpsDriftSeconds: Int = 3,
@@ -76,13 +77,18 @@ data class HookFeatures(
 ) {
     fun activeGroupCount(): Int = listOf(
         telephony,
-        localeTimezone,
+        timezone,
+        locale,
         location,
         deviceBuild,
         androidId,
         wifiSanitize,
         unmeteredNetwork,
     ).count { it }
+
+    companion object {
+        const val TOTAL_GROUPS = 8
+    }
 }
 
 data class PreLaunchGuardConfig(

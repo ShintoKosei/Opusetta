@@ -151,4 +151,33 @@ class UpdateCheckerTest {
         assertFalse(UpdateChecker.hasMatchingCertDigest(setOf(digestHex), setOf("f".repeat(64))))
         assertFalse(UpdateChecker.hasMatchingCertDigest(emptySet(), setOf(digestHex)))
     }
+
+    @Test
+    fun buildCandidateMirrorsPrefersReadyAndDomesticMirrorsBeforeGithub() {
+        val emptyAuto = UpdateChecker.buildCandidateMirrors(UpdateMirror.AUTO, emptyMap())
+        assertEquals(
+            listOf(UpdateMirror.GHFAST, UpdateMirror.GHPROXY_COM, UpdateMirror.GHPROXY_NET, UpdateMirror.GITHUB),
+            emptyAuto,
+        )
+
+        val withPings = UpdateChecker.buildCandidateMirrors(
+            UpdateMirror.AUTO,
+            mapOf(
+                UpdateMirror.GHPROXY_NET to MirrorPingState.Ready(120L),
+                UpdateMirror.GHFAST to MirrorPingState.Ready(350L),
+                UpdateMirror.GITHUB to MirrorPingState.Failed,
+            ),
+        )
+        assertEquals(UpdateMirror.GHPROXY_NET, withPings[0])
+        assertEquals(UpdateMirror.GHFAST, withPings[1])
+        assertEquals(UpdateMirror.GITHUB, withPings.last())
+
+        val explicit = UpdateChecker.buildCandidateMirrors(
+            UpdateMirror.GHPROXY_COM,
+            mapOf(UpdateMirror.GHFAST to MirrorPingState.Ready(80L)),
+        )
+        assertEquals(UpdateMirror.GHPROXY_COM, explicit[0])
+        assertEquals(UpdateMirror.GHFAST, explicit[1])
+        assertEquals(4, explicit.size)
+    }
 }

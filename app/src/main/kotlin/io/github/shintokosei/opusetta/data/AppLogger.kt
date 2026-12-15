@@ -54,7 +54,8 @@ data class DiagnosticSnapshot(
     val activeRegionIso: String,
     val customCoords: Boolean,
     val hookTelephony: Boolean,
-    val hookLocaleTimezone: Boolean,
+    val hookTimezone: Boolean,
+    val hookLocale: Boolean,
     val hookLocation: Boolean,
     val hookDeviceBuild: Boolean,
     val hookAndroidId: Boolean,
@@ -139,14 +140,15 @@ object AppLogger {
             activeRegionIso = sanitizeIso(region.iso),
             customCoords = isCustomCoords,
             hookTelephony = f.telephony,
-            hookLocaleTimezone = f.localeTimezone,
+            hookTimezone = f.timezone,
+            hookLocale = f.locale,
             hookLocation = f.location,
             hookDeviceBuild = f.deviceBuild,
             hookAndroidId = f.androidId,
             hookWifiSanitize = f.wifiSanitize,
             hookUnmeteredNetwork = f.unmeteredNetwork,
             preLaunchGuardEnabled = config.guard.enabled,
-            hookFailureMask = hookFailureMask and 0x7F,
+            hookFailureMask = hookFailureMask and 0xFF,
             ipAuditVerdict = auditReport?.overall?.name ?: "NONE",
             ipAuditExitIso = sanitizeIso(auditExitIso, fallback = "NONE"),
             capturedAt = capturedAt,
@@ -165,11 +167,11 @@ object AppLogger {
                 if (snap.customCoords) ", custom_coords=true" else ", custom_coords=false",
         )
         appendLine(
-            "Hooks: master=${snap.masterEnabled}, telephony=${snap.hookTelephony}, locale_tz=${snap.hookLocaleTimezone}, " +
+            "Hooks: master=${snap.masterEnabled}, telephony=${snap.hookTelephony}, timezone=${snap.hookTimezone}, locale=${snap.hookLocale}, " +
                 "location=${snap.hookLocation}, device_build=${snap.hookDeviceBuild}, android_id=${snap.hookAndroidId}, " +
                 "wifi=${snap.hookWifiSanitize}, net=${snap.hookUnmeteredNetwork}, guard=${snap.preLaunchGuardEnabled}",
         )
-        appendLine(String.format(Locale.ROOT, "HookFailureMask: 0x%02X", snap.hookFailureMask and 0x7F))
+        appendLine(String.format(Locale.ROOT, "HookFailureMask: 0x%02X", snap.hookFailureMask and 0xFF))
         appendLine("IpAudit: verdict=${snap.ipAuditVerdict}, exit_iso=${sanitizeIso(snap.ipAuditExitIso, fallback = "NONE")}")
         appendLine("Captured: ${snap.capturedAt}")
         appendLine("--------------------------------------------------")

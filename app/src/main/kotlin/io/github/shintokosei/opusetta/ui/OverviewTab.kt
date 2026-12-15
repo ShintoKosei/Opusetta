@@ -680,7 +680,7 @@ fun OverviewTab(
                         DualMetricTile(
                             engine = engine,
                             label = s.envSignals,
-                            value = if (config.masterEnabled) "$enabledCount / 7" else s.disabledLabel,
+                            value = if (config.masterEnabled) "$enabledCount / ${io.github.shintokosei.opusetta.model.HookFeatures.TOTAL_GROUPS}" else s.disabledLabel,
                             modifier = Modifier
                                 .weight(1f)
                                 .fillMaxHeight(),

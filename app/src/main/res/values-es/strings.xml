@@ -193,8 +193,10 @@
     <string name="section_hook_groups">Grupos de señales Hook</string>
     <string name="hook_telephony_title">Telefonía, SIM y red móvil</string>
     <string name="hook_telephony_summary">TelephonyManager (incl. multi-SIM), gsm.*, SubscriptionInfo, celdas vacías</string>
-    <string name="hook_locale_title">Idioma, zona horaria y Configuration</string>
-    <string name="hook_locale_summary">Locale, LocaleList, TimeZone, ZoneId.systemDefault y Configuration.locale</string>
+    <string name="hook_timezone_title">Zona horaria</string>
+    <string name="hook_timezone_summary">TimeZone, ZoneId.systemDefault y propiedades de zona horaria del sistema</string>
+    <string name="hook_locale_title">Idioma y Configuration</string>
+    <string name="hook_locale_summary">Locale, LocaleList y Configuration.locale (exime automáticamente a Google / Gemini)</string>
     <string name="hook_location_title">GPS y ubicación combinada</string>
     <string name="hook_location_summary">LocationManager, GMS FusedLocation, LocationResult y ocultar isMock/mock_location</string>
     <string name="hook_drift_title">Microderiva de GPS</string>
@@ -392,4 +394,6 @@
     <string name="env_play_store">Google Play</string>
     <string name="env_widevine_drm">Widevine L1 · DRM aislado</string>
     <string name="env_passthrough">Directo</string>
+    <string name="update_later">Más tarde</string>
+    <string name="update_now">Actualizar ahora</string>
 </resources>

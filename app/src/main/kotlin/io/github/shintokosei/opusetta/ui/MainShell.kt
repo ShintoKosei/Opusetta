@@ -326,6 +326,36 @@ fun MainShell(
                     )
                 }
 
+                val lifecycleOwner = androidx.lifecycle.compose.LocalLifecycleOwner.current
+                androidx.compose.runtime.DisposableEffect(lifecycleOwner, controller) {
+                    val obs = androidx.lifecycle.LifecycleEventObserver { _, event ->
+                        if (event == androidx.lifecycle.Lifecycle.Event.ON_RESUME) {
+                            controller.onHostResume()
+                        }
+                    }
+                    lifecycleOwner.lifecycle.addObserver(obs)
+                    onDispose { lifecycleOwner.lifecycle.removeObserver(obs) }
+                }
+
+                CompactUpdatePromptDialog(
+                    engine = config.uiEngine,
+                    show = controller.showCompactUpdatePrompt && !forceUpdateLocked && !controller.showUpdateSheet,
+                    result = controller.updateResult,
+                    preferredMirrorId = config.preferredUpdateMirrorId,
+                    mirrorPings = controller.updateMirrorPings,
+                    downloadState = controller.updateDownloadState,
+                    s = s,
+                    onDismissLater = { tag ->
+                        controller.dismissedAutoUpdateTag = tag
+                        controller.showCompactUpdatePrompt = false
+                    },
+                    onDownloadOrInstall = controller::downloadOrInstallUpdate,
+                    onOpenFullSheet = {
+                        controller.showCompactUpdatePrompt = false
+                        controller.showUpdateSheet = true
+                    },
+                )
+
                 AboutUpdateDialog(
                     engine = config.uiEngine,
                     liquidGlass = config.liquidGlassEnabled,

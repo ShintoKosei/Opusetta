@@ -591,7 +591,7 @@ private fun CompanionRoutingCard(
                         engine = engine,
                         text = s.companionRoutingCopyAndOpen(detectedClient.displayName),
                         primary = true,
-                        modifier = Modifier.weight(1.45f).height(44.dp),
+                        modifier = Modifier.weight(1.45f),
                         onClick = {
                             copyToClipboard(showToast = true)
                             CompanionRoutingRules.launchClient(context, detectedClient.packageName)
@@ -601,7 +601,7 @@ private fun CompanionRoutingCard(
                         engine = engine,
                         text = s.companionRoutingCopyOnly,
                         primary = false,
-                        modifier = Modifier.weight(0.85f).height(44.dp),
+                        modifier = Modifier.weight(0.85f),
                         onClick = { copyToClipboard(showToast = true) },
                     )
                 } else {
@@ -609,7 +609,7 @@ private fun CompanionRoutingCard(
                         engine = engine,
                         text = s.companionRoutingCopy,
                         primary = true,
-                        modifier = Modifier.fillMaxWidth().height(44.dp),
+                        modifier = Modifier.fillMaxWidth(),
                         onClick = { copyToClipboard(showToast = true) },
                     )
                 }

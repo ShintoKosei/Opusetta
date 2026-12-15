@@ -193,8 +193,10 @@
     <string name="section_hook_groups">Hook 신호 그룹</string>
     <string name="hook_telephony_title">통신 / SIM / 기지국</string>
     <string name="hook_telephony_summary">TelephonyManager(멀티 SIM 포함), gsm.*, SubscriptionInfo, 기지국 정보 비우기</string>
-    <string name="hook_locale_title">언어 / 시간대 / Configuration</string>
-    <string name="hook_locale_summary">Locale, LocaleList, TimeZone, ZoneId.systemDefault, Configuration.locale</string>
+    <string name="hook_timezone_title">시간대</string>
+    <string name="hook_timezone_summary">TimeZone, ZoneId.systemDefault 및 시스템 시간대 속성</string>
+    <string name="hook_locale_title">언어 / Configuration</string>
+    <string name="hook_locale_summary">Locale, LocaleList 및 Configuration.locale (Google / Gemini 자동 호환)</string>
     <string name="hook_location_title">GPS 및 통합 위치</string>
     <string name="hook_location_summary">LocationManager, GMS FusedLocation, LocationResult, isMock/mock_location 숨김</string>
     <string name="hook_drift_title">GPS 미세 무작위 드리프트</string>
@@ -392,4 +394,6 @@
     <string name="env_play_store">Google Play</string>
     <string name="env_widevine_drm">Widevine L1 · 범위 지정 DRM</string>
     <string name="env_passthrough">패스스루</string>
+    <string name="update_later">나중에</string>
+    <string name="update_now">지금 업데이트</string>
 </resources>

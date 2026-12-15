@@ -585,7 +585,8 @@ fun AppConfigPage(
                         DualSectionTitle(engine = engine, text = s.sectionHookGroups)
                         DualGroupCard(engine = engine) {
                             DualSwitchRow(engine, s.hookTelephonyTitle, checked = features.telephony, onCheckedChange = { persist(nextFeatures = features.copy(telephony = it)) })
-                            DualSwitchRow(engine, s.hookLocaleTitle, checked = features.localeTimezone, onCheckedChange = { persist(nextFeatures = features.copy(localeTimezone = it)) })
+                            DualSwitchRow(engine, s.hookTimezoneTitle, checked = features.timezone, onCheckedChange = { persist(nextFeatures = features.copy(timezone = it)) })
+                            DualSwitchRow(engine, s.hookLocaleTitle, checked = features.locale, onCheckedChange = { persist(nextFeatures = features.copy(locale = it)) })
                             DualSwitchRow(engine, s.hookLocationTitle, checked = features.location, onCheckedChange = { persist(nextFeatures = features.copy(location = it)) })
                             DualSwitchRow(engine, s.hookDriftTitle, checked = features.gpsDrift, enabled = features.location, onCheckedChange = { persist(nextFeatures = features.copy(gpsDrift = it)) })
                             DualSwitchRow(engine, s.hookBuildTitle, checked = features.deviceBuild, onCheckedChange = { persist(nextFeatures = features.copy(deviceBuild = it)) })

@@ -48,7 +48,7 @@ class ModuleHook : XposedModule() {
         )
     }
 
-    override fun onHotReloading(param: XposedModuleInterface.HotReloadingParam): Boolean = true
+    override fun onHotReloading(param: XposedModuleInterface.HotReloadingParam): Boolean = false
 
     override fun onHotReloaded(param: XposedModuleInterface.HotReloadedParam) {
         param.oldHookHandles.forEach { handle ->

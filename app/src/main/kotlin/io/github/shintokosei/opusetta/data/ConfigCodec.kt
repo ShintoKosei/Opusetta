@@ -179,7 +179,9 @@ object ConfigCodec {
 
     private fun encodeFeatures(f: HookFeatures): JSONObject = JSONObject().apply {
         put("telephony", f.telephony)
-        put("localeTimezone", f.localeTimezone)
+        put("timezone", f.timezone)
+        put("locale", f.locale)
+        put("localeTimezone", f.timezone && f.locale)
         put("location", f.location)
         put("gpsDrift", f.gpsDrift)
         put("gpsDriftSeconds", f.gpsDriftSeconds.coerceIn(1, 30))
@@ -192,20 +194,24 @@ object ConfigCodec {
         put("unmeteredNetwork", f.unmeteredNetwork)
     }
 
-    private fun decodeFeatures(o: JSONObject): HookFeatures = HookFeatures(
-        telephony = o.optBoolean("telephony", true),
-        localeTimezone = o.optBoolean("localeTimezone", true),
-        location = o.optBoolean("location", true),
-        gpsDrift = o.optBoolean("gpsDrift", true),
-        gpsDriftSeconds = o.optInt("gpsDriftSeconds", 3).coerceIn(1, 30),
-        gpsDriftMeters = o.optInt("gpsDriftMeters", 5).coerceIn(1, 50),
-        deviceBuild = o.optBoolean("deviceBuild", true),
-        androidId = o.optBoolean("androidId", true),
-        wifiSanitize = o.optBoolean("wifiSanitize", true),
-        fakeNearbyWifi = o.optBoolean("fakeNearbyWifi", false),
-        nearbyWifiCount = o.optInt("nearbyWifiCount", 6).coerceIn(3, 12),
-        unmeteredNetwork = o.optBoolean("unmeteredNetwork", true),
-    )
+    private fun decodeFeatures(o: JSONObject): HookFeatures {
+        val legacyCombined = o.optBoolean("localeTimezone", true)
+        return HookFeatures(
+            telephony = o.optBoolean("telephony", true),
+            timezone = if (o.has("timezone")) o.optBoolean("timezone", true) else legacyCombined,
+            locale = if (o.has("locale")) o.optBoolean("locale", true) else legacyCombined,
+            location = o.optBoolean("location", true),
+            gpsDrift = o.optBoolean("gpsDrift", true),
+            gpsDriftSeconds = o.optInt("gpsDriftSeconds", 3).coerceIn(1, 30),
+            gpsDriftMeters = o.optInt("gpsDriftMeters", 5).coerceIn(1, 50),
+            deviceBuild = o.optBoolean("deviceBuild", true),
+            androidId = o.optBoolean("androidId", true),
+            wifiSanitize = o.optBoolean("wifiSanitize", true),
+            fakeNearbyWifi = o.optBoolean("fakeNearbyWifi", false),
+            nearbyWifiCount = o.optInt("nearbyWifiCount", 6).coerceIn(3, 12),
+            unmeteredNetwork = o.optBoolean("unmeteredNetwork", true),
+        )
+    }
 
     private fun encodeGuard(g: PreLaunchGuardConfig): JSONObject = JSONObject().apply {
         put("enabled", g.enabled)

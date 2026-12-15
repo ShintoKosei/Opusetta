@@ -193,8 +193,10 @@
     <string name="section_hook_groups">Hook 信号グループ</string>
     <string name="hook_telephony_title">通信 / SIM / 基地局</string>
     <string name="hook_telephony_summary">TelephonyManager（マルチ SIM 対応）、gsm.*、SubscriptionInfo、基地局情報の空化</string>
-    <string name="hook_locale_title">言語 / タイムゾーン / Configuration</string>
-    <string name="hook_locale_summary">Locale、LocaleList、TimeZone、ZoneId.systemDefault、Configuration.locale</string>
+    <string name="hook_timezone_title">タイムゾーン</string>
+    <string name="hook_timezone_summary">TimeZone、ZoneId.systemDefault、システムタイムゾーン属性</string>
+    <string name="hook_locale_title">言語 / Configuration</string>
+    <string name="hook_locale_summary">Locale、LocaleList、Configuration.locale（Google / Gemini 自動互換）</string>
     <string name="hook_location_title">GPS・融合位置情報</string>
     <string name="hook_location_summary">LocationManager、GMS FusedLocation、LocationResult、isMock/mock_location 隠蔽</string>
     <string name="hook_drift_title">GPS 微小ランダム揺らぎ</string>
@@ -392,4 +394,6 @@
     <string name="env_play_store">Google Play</string>
     <string name="env_widevine_drm">Widevine L1 · スコープ DRM</string>
     <string name="env_passthrough">パススルー</string>
+    <string name="update_later">あとで</string>
+    <string name="update_now">今すぐ更新</string>
 </resources>

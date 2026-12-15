@@ -681,7 +681,7 @@ fun DualActionButton(
             enabled = enabled,
             modifier = modifier,
             minHeight = 50.dp,
-            insideMargin = PaddingValues(horizontal = 16.dp, vertical = 14.dp),
+            insideMargin = PaddingValues(horizontal = 14.dp, vertical = 10.dp),
             colors = when {
                 danger -> ButtonDefaults.textButtonColors(
                     color = Color(0xFFD93025),
@@ -697,7 +697,7 @@ fun DualActionButton(
             enabled = enabled,
             modifier = modifier.heightIn(min = 50.dp),
             shape = RoundedCornerShape(16.dp),
-            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 14.dp),
+            contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp),
             colors = M3ButtonDefaults.buttonColors(
                 containerColor = MaterialTheme.colorScheme.error,
                 contentColor = MaterialTheme.colorScheme.onError,
@@ -711,7 +711,7 @@ fun DualActionButton(
             enabled = enabled,
             modifier = modifier.heightIn(min = 50.dp),
             shape = RoundedCornerShape(16.dp),
-            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 14.dp),
+            contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp),
             colors = M3ButtonDefaults.buttonColors(),
         ) {
             M3Text(text, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
@@ -722,7 +722,7 @@ fun DualActionButton(
             enabled = enabled,
             modifier = modifier.heightIn(min = 50.dp),
             shape = RoundedCornerShape(16.dp),
-            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 14.dp),
+            contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp),
         ) {
             M3Text(text, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
         }
