@@ -926,6 +926,7 @@ fun DualBodyText(
     engine: UiEngine,
     text: String,
     secondary: Boolean = false,
+    error: Boolean = false,
     modifier: Modifier = Modifier,
 ) {
     val styled = remember(text) { annotateTwemojiFlags(text) }
@@ -934,14 +935,22 @@ fun DualBodyText(
         Text(
             text = styled,
             style = if (hasFlag) MiuixTheme.textStyles.body2.copy(platformStyle = TwemojiPlatformStyle) else MiuixTheme.textStyles.body2,
-            color = if (secondary) MiuixTheme.colorScheme.onSurfaceVariantSummary else MiuixTheme.colorScheme.onBackground,
+            color = when {
+                error -> Color(0xFFDC2626)
+                secondary -> MiuixTheme.colorScheme.onSurfaceVariantSummary
+                else -> MiuixTheme.colorScheme.onBackground
+            },
             modifier = modifier,
         )
     } else {
         M3Text(
             text = styled,
             style = if (hasFlag) MaterialTheme.typography.bodySmall.copy(platformStyle = TwemojiPlatformStyle) else MaterialTheme.typography.bodySmall,
-            color = if (secondary) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface,
+            color = when {
+                error -> MaterialTheme.colorScheme.error
+                secondary -> MaterialTheme.colorScheme.onSurfaceVariant
+                else -> MaterialTheme.colorScheme.onSurface
+            },
             modifier = modifier,
         )
     }

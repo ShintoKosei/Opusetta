@@ -113,5 +113,30 @@ class IdentifiersTest {
             incremental = "13492810",
         )
         assertEquals("google/caiman/caiman:16/BP2A.250605.031/13492810:user/release-keys", fp)
+
+        // Host Build.VERSION.RELEASE takes precedence over stale preset androidRelease
+        val stalePreset = io.github.shintokosei.opusetta.model.BuiltInDevices.PIXEL_9_PRO.copy(androidRelease = "15")
+        val alignedFp = Identifiers.deriveBuildFingerprint(
+            fp = stalePreset,
+            release = "16",
+            buildId = "BP2A.250605.031",
+            incremental = "13492810",
+        )
+        assertEquals("google/caiman/caiman:16/BP2A.250605.031/13492810:user/release-keys", alignedFp)
+        val fallbackFp = Identifiers.deriveBuildFingerprint(
+            fp = stalePreset,
+            release = "",
+            buildId = "BP2A.250605.031",
+            incremental = "13492810",
+        )
+        assertEquals("google/caiman/caiman:15/BP2A.250605.031/13492810:user/release-keys", fallbackFp)
+
+        // UI Android release validator matches host major SDK and rejects mismatched versions
+        assertTrue(Identifiers.isAndroidReleaseCompatibleWithHost("", "16"))
+        assertTrue(Identifiers.isAndroidReleaseCompatibleWithHost("16", "16"))
+        assertTrue(Identifiers.isAndroidReleaseCompatibleWithHost("16.1", "16"))
+        org.junit.Assert.assertFalse(Identifiers.isAndroidReleaseCompatibleWithHost("15", "16"))
+        org.junit.Assert.assertFalse(Identifiers.isAndroidReleaseCompatibleWithHost("14", "16"))
+        org.junit.Assert.assertFalse(Identifiers.isAndroidReleaseCompatibleWithHost("16beta", "16"))
     }
 }

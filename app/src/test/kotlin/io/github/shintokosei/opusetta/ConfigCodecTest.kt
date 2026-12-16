@@ -27,10 +27,12 @@ package io.github.shintokosei.opusetta
 import io.github.shintokosei.opusetta.data.ConfigCodec
 import io.github.shintokosei.opusetta.model.AppOverride
 import io.github.shintokosei.opusetta.model.BuildFingerprint
+import io.github.shintokosei.opusetta.model.BuiltInPresets
 import io.github.shintokosei.opusetta.model.HookFeatures
 import io.github.shintokosei.opusetta.model.ModuleConfig
 import io.github.shintokosei.opusetta.model.PreLaunchGuardConfig
 import io.github.shintokosei.opusetta.model.RegionPreset
+import io.github.shintokosei.opusetta.model.RegionValidator
 import io.github.shintokosei.opusetta.model.ThemeMode
 import io.github.shintokosei.opusetta.model.UiEngine
 import io.github.shintokosei.opusetta.model.UiLanguage
@@ -179,8 +181,14 @@ class ConfigCodecTest {
         assertTrue(decoded.guard.checkSystemSignals)
         assertFalse(decoded.guard.strictRawSystem)
         assertTrue(decoded.guard.checkExitIp)
+        assertTrue(decoded.guard.blockMismatchIp)
         assertTrue(decoded.usageDiagnosticsEnabled)
         assertEquals(setOf("CN", "HK", "MO"), decoded.guard.normalizedBlockedCountries)
+
+        val explicitFalseJson = """{"schemaVersion":1,"guard":{"blockMismatchIp":false}}"""
+        val decodedExplicitFalse = ConfigCodec.decode(explicitFalseJson)
+        assertNotNull(decodedExplicitFalse)
+        assertFalse(decodedExplicitFalse!!.guard.blockMismatchIp)
     }
 
     @Test
@@ -221,5 +229,91 @@ class ConfigCodecTest {
         assertNull(ConfigCodec.decode(null))
         assertNull(ConfigCodec.decode("not json"))
         assertNull(ConfigCodec.decode("""{"schemaVersion": 999}"""))
+    }
+
+    @Test
+    fun crossFieldRegionValidationRejectsInvalidEntriesAndAcceptsValidOnes() {
+        fun sample(
+            iso: String = "us",
+            locale: String = "en_US",
+            timezone: String = "America/New_York",
+            mccMnc: String = "310260",
+        ) = RegionPreset(
+            id = "test_r",
+            labelZh = "Test",
+            labelEn = "Test",
+            iso = iso,
+            locale = locale,
+            timezone = timezone,
+            carrier = "T-Mobile",
+            mccMnc = mccMnc,
+            city = "New York",
+            lat = 40.7128,
+            lon = -74.006,
+            custom = true,
+        )
+
+        // Valid baseline
+        assertNull(ConfigCodec.validateRegion(sample()))
+        // All built-in presets pass self-check
+        assertTrue(BuiltInPresets.REGIONS.all { RegionValidator.validate(it) == null })
+
+        // Invalid timezones (unknown IANA & GMT/UTC offsets)
+        assertNotNull(RegionValidator.validate(sample(timezone = "Mars/Phobos")))
+        assertNotNull(RegionValidator.validate(sample(timezone = "GMT+99")))
+        assertNotNull(RegionValidator.validate(sample(timezone = "GMT")))
+        assertNotNull(RegionValidator.validate(sample(timezone = "UTC")))
+
+        // Invalid locale tags
+        assertNotNull(RegionValidator.validate(sample(locale = "not_a_locale!!")))
+        assertNotNull(RegionValidator.validate(sample(locale = "und")))
+        assertNotNull(RegionValidator.validate(sample(locale = "")))
+
+        // Cross-country ISO + MCC mismatch & bad MCC/MNC length & reserved ISO
+        assertNotNull(RegionValidator.validate(sample(iso = "us", mccMnc = "46000")))
+        assertNotNull(RegionValidator.validate(sample(iso = "us", mccMnc = "3102")))
+        assertNotNull(RegionValidator.validate(sample(iso = "zz", mccMnc = "310260")))
+
+        // Import detailed diagnostics surfaces invalid entries instead of silently falling back
+        val badImportJson = """
+            {
+              "schemaVersion": 1,
+              "customRegions": [
+                {
+                  "id": "bad_tz",
+                  "iso": "us",
+                  "locale": "en_US",
+                  "timezone": "Mars/Phobos",
+                  "mccMnc": "310260",
+                  "lat": 40.7,
+                  "lon": -74.0
+                },
+                {
+                  "id": "bad_mcc",
+                  "iso": "us",
+                  "locale": "en_US",
+                  "timezone": "America/New_York",
+                  "mccMnc": "46000",
+                  "lat": 40.7,
+                  "lon": -74.0
+                },
+                {
+                  "id": "good_us",
+                  "iso": "us",
+                  "locale": "en_US",
+                  "timezone": "America/New_York",
+                  "mccMnc": "310260",
+                  "lat": 40.7128,
+                  "lon": -74.006
+                }
+              ]
+            }
+        """.trimIndent()
+        val outcome = ConfigCodec.decodeDetailed(badImportJson, isEn = true)
+        assertEquals(2, outcome.errors.size)
+        assertTrue(outcome.errors.any { it.contains("bad_tz") })
+        assertTrue(outcome.errors.any { it.contains("bad_mcc") })
+        assertEquals(1, outcome.config!!.customRegions.size)
+        assertEquals("good_us", outcome.config!!.customRegions[0].id)
     }
 }

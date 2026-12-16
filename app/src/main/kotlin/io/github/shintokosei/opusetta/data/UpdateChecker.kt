@@ -465,17 +465,15 @@ object UpdateChecker {
         publishedDate: String,
         officialSha256: String? = null,
     ): UpdateCheckResult = if (isNewerVersion(tagName, currentVersion)) {
-        val forceUpdate = notes.contains("[FORCE_UPDATE]", ignoreCase = true)
-        val cleanNotes = notes.replace(Regex("""(?i)\[FORCE_UPDATE]"""), "").trim()
         UpdateCheckResult.Available(
             latestTag = tagName,
             currentVersion = currentVersion,
             releaseUrl = htmlUrl,
             apkUrl = apkUrl,
-            notes = cleanNotes,
+            notes = notes.trim(),
             publishedDate = publishedDate,
             sha256Url = sha256Url,
-            forceUpdate = forceUpdate,
+            forceUpdate = false,
             officialSha256 = officialSha256,
         )
     } else {

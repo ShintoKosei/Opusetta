@@ -31,6 +31,7 @@ import io.github.shintokosei.opusetta.model.ModuleConfig
 import io.github.shintokosei.opusetta.model.PreLaunchGuardConfig
 import io.github.shintokosei.opusetta.model.PredictiveBackStyle
 import io.github.shintokosei.opusetta.model.RegionPreset
+import io.github.shintokosei.opusetta.model.RegionValidator
 import io.github.shintokosei.opusetta.model.ThemeMode
 import io.github.shintokosei.opusetta.model.UiEngine
 import io.github.shintokosei.opusetta.model.UiLanguage
@@ -84,17 +85,47 @@ object ConfigCodec {
         return if (pretty) root.toString(2) else root.toString()
     }
 
-    fun decode(raw: String?): ModuleConfig? {
-        if (raw.isNullOrBlank()) return null
-        return runCatching {
+    data class DecodeOutcome(
+        val config: ModuleConfig?,
+        val errors: List<String>,
+    )
+
+    fun validateRegion(preset: RegionPreset, isEn: Boolean = false): String? =
+        RegionValidator.validate(preset, isEn = isEn)
+
+    fun decode(raw: String?): ModuleConfig? = decodeDetailed(raw, isEn = true).config
+
+    fun decodeDetailed(raw: String?, isEn: Boolean = false): DecodeOutcome {
+        if (raw.isNullOrBlank()) {
+            return DecodeOutcome(
+                config = null,
+                errors = listOf(if (isEn) "Empty configuration JSON" else "配置 JSON 为空"),
+            )
+        }
+        val errors = mutableListOf<String>()
+        val cfg = runCatching {
             val root = JSONObject(raw.trim())
             val schema = root.optInt("schemaVersion", -1)
-            if (schema !in 1..10) return null
+            if (schema !in 1..10) {
+                errors += if (isEn) "Unsupported schemaVersion: $schema" else "不支持的配置版本 schemaVersion: $schema"
+                return@runCatching null
+            }
 
             val customRegions = mutableListOf<RegionPreset>()
             root.optJSONArray("customRegions")?.let { arr ->
                 for (i in 0 until arr.length()) {
-                    arr.optJSONObject(i)?.let { decodeRegion(it, custom = true)?.let(customRegions::add) }
+                    val obj = arr.optJSONObject(i)
+                    if (obj == null) {
+                        errors += "customRegions[$i]: ${if (isEn) "not a JSON object" else "格式错误"}"
+                        continue
+                    }
+                    val (preset, err) = decodeRegionWithError(obj, custom = true, isEn = isEn)
+                    if (preset != null) {
+                        customRegions.add(preset)
+                    } else if (err != null) {
+                        val rid = obj.optString("id", "").trim().ifBlank { "#$i" }
+                        errors += "customRegions[$rid]: $err"
+                    }
                 }
             }
 
@@ -103,8 +134,16 @@ object ConfigCodec {
                 val keys = obj.keys()
                 while (keys.hasNext()) {
                     val id = keys.next()
-                    obj.optJSONObject(id)?.let { rObj ->
-                        decodeRegion(rObj, custom = false)?.let { regionOverrides[id] = it.copy(id = id, custom = false) }
+                    val rObj = obj.optJSONObject(id)
+                    if (rObj == null) {
+                        errors += "regionOverrides[$id]: ${if (isEn) "not a JSON object" else "格式错误"}"
+                        continue
+                    }
+                    val (preset, err) = decodeRegionWithError(rObj, custom = false, isEn = isEn, forcedId = id)
+                    if (preset != null) {
+                        regionOverrides[id] = preset.copy(id = id, custom = false)
+                    } else if (err != null) {
+                        errors += "regionOverrides[$id]: $err"
                     }
                 }
             }
@@ -174,7 +213,10 @@ object ConfigCodec {
                     .getOrDefault(UiLanguage.ZH),
                 languageTag = root.optString("languageTag", "").trim(),
             )
+        }.onFailure { t ->
+            errors += t.message ?: (if (isEn) "Invalid JSON syntax" else "JSON 语法无效")
         }.getOrNull()
+        return DecodeOutcome(config = cfg, errors = errors)
     }
 
     private fun encodeFeatures(f: HookFeatures): JSONObject = JSONObject().apply {
@@ -241,7 +283,7 @@ object ConfigCodec {
             strictRawSystem = o.optBoolean("strictRawSystem", false),
             checkExitIp = o.optBoolean("checkExitIp", true),
             blockRiskyIp = o.optBoolean("blockRiskyIp", false),
-            blockMismatchIp = o.optBoolean("blockMismatchIp", false),
+            blockMismatchIp = o.optBoolean("blockMismatchIp", true),
             blockNonTunHttpProxy = o.optBoolean("blockNonTunHttpProxy", true),
             blockedCountries = if (arr != null) countries else PreLaunchGuardConfig.DEFAULT_BLOCKED_COUNTRIES,
         )
@@ -261,27 +303,48 @@ object ConfigCodec {
         put("lon", r.lon)
     }
 
-    private fun decodeRegion(o: JSONObject, custom: Boolean = true): RegionPreset? {
-        val id = o.optString("id", "").trim()
+    internal fun decodeRegion(o: JSONObject, custom: Boolean = true): RegionPreset? =
+        decodeRegionWithError(o, custom = custom, isEn = true).first
+
+    private fun decodeRegionWithError(
+        o: JSONObject,
+        custom: Boolean = true,
+        isEn: Boolean = true,
+        forcedId: String? = null,
+    ): Pair<RegionPreset?, String?> {
+        val id = (forcedId ?: o.optString("id", "")).trim()
         val iso = o.optString("iso", "").trim().lowercase()
-        if (id.isEmpty() || iso.length != 2) return null
+        val locale = o.optString("locale", "").trim()
+        val timezone = o.optString("timezone", "").trim()
+        val mccMnc = o.optString("mccMnc", "").trim()
         val lat = o.optDouble("lat", Double.NaN)
         val lon = o.optDouble("lon", Double.NaN)
-        if (lat.isNaN() || lon.isNaN() || lat !in -90.0..90.0 || lon !in -180.0..180.0) return null
-        return RegionPreset(
+        val err = RegionValidator.validate(
+            id = id,
+            iso = iso,
+            locale = locale,
+            timezone = timezone,
+            mccMnc = mccMnc,
+            lat = lat,
+            lon = lon,
+            isEn = isEn,
+        )
+        if (err != null) return null to err
+        val preset = RegionPreset(
             id = id,
             labelZh = o.optString("labelZh", id),
             labelEn = o.optString("labelEn", o.optString("labelZh", id)),
             iso = iso,
-            locale = o.optString("locale", "en_US").ifBlank { "en_US" },
-            timezone = o.optString("timezone", "America/New_York").ifBlank { "America/New_York" },
-            carrier = o.optString("carrier", "T-Mobile").ifBlank { "T-Mobile" },
-            mccMnc = o.optString("mccMnc", "310260").ifBlank { "310260" },
-            city = o.optString("city", ""),
+            locale = locale,
+            timezone = timezone,
+            carrier = o.optString("carrier", "").trim(),
+            mccMnc = mccMnc,
+            city = o.optString("city", "").trim(),
             lat = lat,
             lon = lon,
             custom = custom,
         )
+        return preset to null
     }
 
     private fun encodeDevice(d: BuildFingerprint): JSONObject = JSONObject().apply {

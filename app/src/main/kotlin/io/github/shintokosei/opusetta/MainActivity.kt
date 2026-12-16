@@ -26,7 +26,6 @@ package io.github.shintokosei.opusetta
 
 import android.graphics.Color
 import android.os.Bundle
-import android.os.Process
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -46,12 +45,12 @@ import kotlinx.coroutines.withContext
 import io.github.shintokosei.opusetta.data.AppLogger
 import io.github.shintokosei.opusetta.data.ConfigRepository
 import io.github.shintokosei.opusetta.data.HookStatus
+import io.github.shintokosei.opusetta.hook.ConfigSyncBridge
 import io.github.shintokosei.opusetta.hook.RemoteGate
 import io.github.shintokosei.opusetta.ui.OpusettaDualTheme
 import io.github.shintokosei.opusetta.ui.MainShell
 import io.github.shintokosei.opusetta.ui.Strings
 import io.github.shintokosei.opusetta.ui.rememberAppController
-import kotlin.system.exitProcess
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -62,7 +61,7 @@ class MainActivity : ComponentActivity() {
             var gateChecking by remember {
                 mutableStateOf(RemoteGate.isLocallyLocked(this@MainActivity))
             }
-            var forceUpdateLock by remember { mutableStateOf(false) }
+            var forceUpdateLock by remember { mutableStateOf(gateChecking) }
             val config by ConfigRepository.config.collectAsState()
             val hookState by HookStatus.state.collectAsState()
             var resolvedDark by remember { mutableStateOf(false) }
@@ -146,11 +145,7 @@ class MainActivity : ComponentActivity() {
             LaunchedEffect(Unit) {
                 var gateForced = false
                 RemoteGate.checkOnAppResume(this@MainActivity, BuildConfig.VERSION_CODE) { blocked, forceUpdate ->
-                    if (blocked) {
-                        Process.killProcess(Process.myPid())
-                        exitProcess(0)
-                    }
-                    if (forceUpdate) {
+                    if (blocked || forceUpdate) {
                         gateForced = true
                         forceUpdateLock = true
                         controller.requireForceUpdate()
@@ -197,6 +192,7 @@ class MainActivity : ComponentActivity() {
         super.onResume()
         HookStatus.init(this)
         HookStatus.setForegroundActive(true)
+        ConfigSyncBridge.onManagerResume(this)
     }
 
     override fun onPause() {

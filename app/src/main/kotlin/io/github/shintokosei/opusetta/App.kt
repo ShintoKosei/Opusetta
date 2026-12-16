@@ -30,6 +30,7 @@ import android.util.Log
 import io.github.shintokosei.opusetta.data.ConfigRepository
 import io.github.shintokosei.opusetta.data.HookStatus
 import io.github.shintokosei.opusetta.data.MapTileLoader
+import io.github.shintokosei.opusetta.hook.ConfigSyncBridge
 
 class App : Application() {
     override fun onCreate() {
@@ -38,6 +39,7 @@ class App : Application() {
         ConfigRepository.init(this)
         HookStatus.init(this)
         MapTileLoader.init(this)
+        ConfigSyncBridge.migrateOnStartup(this)
         Log.i("Opusetta", "App initialized (pkg=$packageName)")
     }
 

@@ -30,8 +30,8 @@ import android.util.Log
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import io.github.shintokosei.opusetta.hook.ConfigSyncBridge
 import io.github.shintokosei.opusetta.model.ModuleConfig
-import java.io.FileOutputStream
 
 object ConfigRepository {
     private const val TAG = "Opusetta"
@@ -82,9 +82,14 @@ object ConfigRepository {
 
     fun exportJson(pretty: Boolean = true): String = ConfigCodec.encode(_config.value, pretty = pretty)
 
-    fun importJson(context: Context, raw: String): Result<ModuleConfig> {
-        val decoded = ConfigCodec.decode(raw)
-            ?: return Result.failure(IllegalArgumentException("Invalid Opusetta JSON configuration"))
+    fun importJson(context: Context, raw: String, isEn: Boolean = false): Result<ModuleConfig> {
+        val outcome = ConfigCodec.decodeDetailed(raw, isEn = isEn)
+        val decoded = outcome.config
+        if (decoded == null || outcome.errors.isNotEmpty()) {
+            val msg = outcome.errors.joinToString("; ")
+                .ifBlank { if (isEn) "Invalid Opusetta JSON configuration" else "配置 JSON 无效" }
+            return Result.failure(IllegalArgumentException(msg))
+        }
         _config.value = decoded
         persistLocal(context, decoded)
         syncToXposedAsync(context, decoded)
@@ -129,35 +134,6 @@ object ConfigRepository {
             return false
         }
         val json = ConfigCodec.encode(cfg, pretty = false)
-        var prefsOk = false
-        var fileOk = false
-
-        runCatching {
-            val remote = svc.getRemotePreferences(ModuleConfig.PREFS_NAME)
-            prefsOk = remote.edit()
-                .putString(ModuleConfig.CONFIG_KEY, json)
-                .putLong("updated_at", System.currentTimeMillis())
-                .commit()
-        }.onFailure {
-            Log.e(TAG, "ConfigRepository: RemotePreferences push failed", it)
-        }
-
-        runCatching {
-            svc.openRemoteFile(ModuleConfig.REMOTE_FILE_NAME).use { pfd ->
-                FileOutputStream(pfd.fileDescriptor).use { fos ->
-                    fos.channel.truncate(0L)
-                    fos.channel.position(0L)
-                    fos.write(json.toByteArray(Charsets.UTF_8))
-                    fos.flush()
-                    fos.fd.sync()
-                }
-            }
-            fileOk = true
-        }.onFailure {
-            Log.w(TAG, "ConfigRepository: openRemoteFile write skipped: ${it.javaClass.simpleName}: ${it.message}")
-        }
-
-        Log.i(TAG, "ConfigRepository: synced (prefsOk=$prefsOk, fileOk=$fileOk, len=${json.length})")
-        return prefsOk || fileOk
+        return ConfigSyncBridge.writeRemoteSync(context, svc, json)
     }
 }

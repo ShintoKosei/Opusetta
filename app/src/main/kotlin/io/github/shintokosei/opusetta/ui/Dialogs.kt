@@ -55,6 +55,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import android.os.Build
 import io.github.shintokosei.opusetta.model.AppOverride
 import io.github.shintokosei.opusetta.model.BuildFingerprint
 import io.github.shintokosei.opusetta.model.HookFeatures
@@ -62,6 +63,7 @@ import io.github.shintokosei.opusetta.model.Identifiers
 import io.github.shintokosei.opusetta.model.ModuleConfig
 import io.github.shintokosei.opusetta.model.PreLaunchGuardConfig
 import io.github.shintokosei.opusetta.model.RegionPreset
+import io.github.shintokosei.opusetta.model.RegionValidator
 import io.github.shintokosei.opusetta.model.UiEngine
 import top.yukonga.miuix.kmp.glass.GlassDialog
 import top.yukonga.miuix.kmp.glass.GlassTextField
@@ -248,11 +250,17 @@ private fun RegionEditorDialog(
     val parsedLat = latStr.toDoubleOrNull()
     val parsedLon = lonStr.toDoubleOrNull()
     val isoTrim = iso.trim().uppercase(Locale.ROOT)
-    val valid = label.isNotBlank() &&
-        isoTrim.length == 2 &&
-        mccMnc.trim().length in 5..6 &&
-        parsedLat != null && parsedLat in -90.0..90.0 &&
-        parsedLon != null && parsedLon in -180.0..180.0
+    val regionError = RegionValidator.validate(
+        id = src?.id ?: "new",
+        iso = iso,
+        locale = locale,
+        timezone = timezone,
+        mccMnc = mccMnc,
+        lat = parsedLat ?: Double.NaN,
+        lon = parsedLon ?: Double.NaN,
+        isEn = s.isEn,
+    )
+    val valid = label.isNotBlank() && regionError == null
 
     val dialogTitle = when {
         src == null -> s.dialogRegionAddTitle
@@ -295,6 +303,9 @@ private fun RegionEditorDialog(
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 DualFormInput(engine, s.dialogRegionFieldLat, latStr, { latStr = it }, Modifier.weight(1f))
                 DualFormInput(engine, s.dialogRegionFieldLon, lonStr, { lonStr = it }, Modifier.weight(1f))
+            }
+            if (regionError != null) {
+                DualBodyText(engine = engine, text = regionError, error = true)
             }
 
             if (isModifiedBuiltIn) {
@@ -347,13 +358,13 @@ private fun RegionEditorDialog(
                                 labelZh = nextLabelZh,
                                 labelEn = nextLabelEn,
                                 iso = isoTrim.lowercase(Locale.ROOT),
-                                locale = locale.trim().ifBlank { "en_US" },
-                                timezone = timezone.trim().ifBlank { "America/New_York" },
-                                carrier = carrier.trim().ifBlank { "T-Mobile" },
+                                locale = locale.trim(),
+                                timezone = timezone.trim(),
+                                carrier = carrier.trim(),
                                 mccMnc = mccMnc.trim(),
                                 city = city.trim(),
-                                lat = parsedLat ?: 40.7128,
-                                lon = parsedLon ?: -74.006,
+                                lat = parsedLat ?: return@DualActionButton,
+                                lon = parsedLon ?: return@DualActionButton,
                                 custom = !isBuiltIn,
                             ),
                         )
@@ -386,7 +397,9 @@ private fun DeviceEditorDialog(
     var tac by remember(src, controller.showDeviceDialog) { mutableStateOf(src?.tac ?: "") }
     var fingerprint by remember(src, controller.showDeviceDialog) { mutableStateOf(src?.fingerprint ?: "") }
 
-    val valid = brand.isNotBlank() && manufacturer.isNotBlank() && model.isNotBlank() && device.isNotBlank() && product.isNotBlank()
+    val hostRelease = remember { Build.VERSION.RELEASE.orEmpty() }
+    val releaseValid = Identifiers.isAndroidReleaseCompatibleWithHost(androidRelease, hostRelease)
+    val valid = brand.isNotBlank() && manufacturer.isNotBlank() && model.isNotBlank() && device.isNotBlank() && product.isNotBlank() && releaseValid
 
     DualModalDialog(
         engine = engine,
@@ -413,6 +426,17 @@ private fun DeviceEditorDialog(
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 DualFormInput(engine, "Android", androidRelease, { androidRelease = it }, Modifier.weight(1f))
                 DualFormInput(engine, "Patch", securityPatch, { securityPatch = it }, Modifier.weight(1f))
+            }
+            if (!releaseValid) {
+                DualBodyText(
+                    engine = engine,
+                    text = if (s.isEn) {
+                        "Android release must match host SDK (Android $hostRelease; leave blank to follow host)"
+                    } else {
+                        "Android 版本需与系统 SDK 一致（当前：Android $hostRelease，留空将自动跟随）"
+                    },
+                    error = true,
+                )
             }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 DualFormInput(engine, "Baseband", baseband, { baseband = it }, Modifier.weight(1f))

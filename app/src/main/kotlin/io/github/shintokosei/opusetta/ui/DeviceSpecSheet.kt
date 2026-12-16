@@ -54,7 +54,7 @@ internal fun DeviceSpecGridContent(
     context: Context,
     installSalt: String = "",
 ) {
-    val rel = device.androidRelease.ifBlank { Build.VERSION.RELEASE.orEmpty() }
+    val rel = Identifiers.resolveAlignedAndroidRelease(Build.VERSION.RELEASE.orEmpty(), device.androidRelease, fallback = "")
     val patch = device.securityPatch.ifBlank { Build.VERSION.SECURITY_PATCH.orEmpty() }
     val hw = remember(device, rel, installSalt) { Identifiers.deriveDeviceHardware(device, rel, installSalt) }
     val previewFingerprint = remember(device, rel, installSalt) {

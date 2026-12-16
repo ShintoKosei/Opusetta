@@ -28,3 +28,6 @@ Thumbs.db
 *.jks
 *.keystore
 *.p12
+
+# Local agent continuation checkpoints (never commit)
+.context-handoff*.md

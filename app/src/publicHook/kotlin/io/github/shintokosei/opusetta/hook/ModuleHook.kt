@@ -28,6 +28,7 @@ import android.util.Log
 import io.github.libxposed.api.XposedModule
 import io.github.libxposed.api.XposedModuleInterface
 import io.github.shintokosei.opusetta.BuildConfig
+import io.github.shintokosei.opusetta.model.ProcessGuard
 
 /**
  * Open-source shell stub entrypoint.
@@ -39,6 +40,7 @@ import io.github.shintokosei.opusetta.BuildConfig
  */
 class ModuleHook : XposedModule() {
     override fun onPackageReady(param: XposedModuleInterface.PackageReadyParam) {
+        if (ProcessGuard.isIsolatedProcess()) return
         val pkg = param.packageName
         if (pkg == BuildConfig.APPLICATION_ID || pkg == "android") return
         log(
@@ -51,6 +53,7 @@ class ModuleHook : XposedModule() {
     override fun onHotReloading(param: XposedModuleInterface.HotReloadingParam): Boolean = false
 
     override fun onHotReloaded(param: XposedModuleInterface.HotReloadedParam) {
+        if (ProcessGuard.isIsolatedProcess()) return
         param.oldHookHandles.forEach { handle ->
             try { handle.unhook() } catch (_: Throwable) {}
         }

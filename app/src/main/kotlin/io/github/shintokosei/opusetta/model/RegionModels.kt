@@ -24,6 +24,7 @@
 
 package io.github.shintokosei.opusetta.model
 
+import java.time.ZoneId
 import java.util.Locale
 
 data class RegionPreset(
@@ -97,7 +98,7 @@ data class PreLaunchGuardConfig(
     val strictRawSystem: Boolean = false,
     val checkExitIp: Boolean = true,
     val blockRiskyIp: Boolean = false,
-    val blockMismatchIp: Boolean = false,
+    val blockMismatchIp: Boolean = true,
     val blockNonTunHttpProxy: Boolean = true,
     val blockedCountries: List<String> = DEFAULT_BLOCKED_COUNTRIES,
 ) {
@@ -282,6 +283,175 @@ data class EffectivePackageConfig(
     val guard: PreLaunchGuardConfig = PreLaunchGuardConfig(),
 )
 
+object RegionValidator {
+    private val ISO_REGEX = Regex("^[a-z]{2}$")
+    private val MCC_MNC_REGEX = Regex("^\\d{3}\\d{2,3}$")
+    private val RESERVED_ISOS = setOf("zz", "xx", "aq", "xa", "xb", "xc", "xz")
+
+    // Compact ISO 3166-1 alpha-2 -> allowed E.212 3-digit MCC sets covering all BuiltInPresets + common countries.
+    private val ISO_TO_MCCS: Map<String, Set<String>> = mapOf(
+        "us" to setOf("310", "311", "312", "313", "314", "315", "316"),
+        "ca" to setOf("302"),
+        "mx" to setOf("334"),
+        "br" to setOf("724"),
+        "cl" to setOf("730"),
+        "ar" to setOf("722"),
+        "co" to setOf("732"),
+        "pe" to setOf("716"),
+        "uy" to setOf("748"),
+        "ec" to setOf("740"),
+        "cr" to setOf("712"),
+        "pa" to setOf("714"),
+        "gb" to setOf("234", "235"),
+        "ie" to setOf("272"),
+        "de" to setOf("262"),
+        "fr" to setOf("208"),
+        "nl" to setOf("204"),
+        "be" to setOf("206"),
+        "lu" to setOf("270"),
+        "ch" to setOf("228"),
+        "at" to setOf("232"),
+        "dk" to setOf("238"),
+        "se" to setOf("240"),
+        "fi" to setOf("244"),
+        "no" to setOf("242"),
+        "is" to setOf("274"),
+        "es" to setOf("214"),
+        "pt" to setOf("268"),
+        "it" to setOf("222"),
+        "pl" to setOf("260"),
+        "cz" to setOf("230"),
+        "ee" to setOf("248"),
+        "gr" to setOf("202"),
+        "hu" to setOf("216"),
+        "ro" to setOf("226"),
+        "bg" to setOf("284"),
+        "hr" to setOf("219"),
+        "sk" to setOf("231"),
+        "si" to setOf("293"),
+        "lt" to setOf("246"),
+        "lv" to setOf("247"),
+        "ua" to setOf("255"),
+        "ru" to setOf("250"),
+        "by" to setOf("257"),
+        "cy" to setOf("280"),
+        "mt" to setOf("278"),
+        "tr" to setOf("286"),
+        "jp" to setOf("440", "441"),
+        "kr" to setOf("450"),
+        "sg" to setOf("525"),
+        "tw" to setOf("466"),
+        "my" to setOf("502"),
+        "th" to setOf("520"),
+        "au" to setOf("505"),
+        "nz" to setOf("530"),
+        "in" to setOf("404", "405"),
+        "id" to setOf("510"),
+        "ph" to setOf("515"),
+        "vn" to setOf("452"),
+        "pk" to setOf("410"),
+        "bd" to setOf("470"),
+        "lk" to setOf("413"),
+        "kz" to setOf("401"),
+        "ae" to setOf("424", "430", "431"),
+        "il" to setOf("425"),
+        "sa" to setOf("420"),
+        "qa" to setOf("427"),
+        "kw" to setOf("419"),
+        "bh" to setOf("426"),
+        "om" to setOf("422"),
+        "jo" to setOf("416"),
+        "za" to setOf("655"),
+        "eg" to setOf("602"),
+        "ng" to setOf("621"),
+        "ma" to setOf("604"),
+        "ke" to setOf("639"),
+        "cn" to setOf("460", "461", "454", "455"),
+        "hk" to setOf("454"),
+        "mo" to setOf("455"),
+    )
+
+    fun allowedMccsFor(iso: String): Set<String>? = ISO_TO_MCCS[iso.trim().lowercase(Locale.ROOT)]
+
+    fun validate(preset: RegionPreset, isEn: Boolean = false): String? = validate(
+        id = preset.id,
+        iso = preset.iso,
+        locale = preset.locale,
+        timezone = preset.timezone,
+        mccMnc = preset.mccMnc,
+        lat = preset.lat,
+        lon = preset.lon,
+        isEn = isEn,
+    )
+
+    fun validate(
+        id: String,
+        iso: String,
+        locale: String,
+        timezone: String,
+        mccMnc: String,
+        lat: Double,
+        lon: Double,
+        isEn: Boolean = false,
+    ): String? {
+        fun msg(zh: String, en: String) = if (isEn) en else zh
+
+        if (id.trim().isEmpty()) {
+            return msg("地区 ID 不能为空", "Region id must not be blank")
+        }
+
+        val isoNorm = iso.trim().lowercase(Locale.ROOT)
+        if (!ISO_REGEX.matches(isoNorm) || isoNorm in RESERVED_ISOS) {
+            return msg("国家码 ISO 无效：$iso", "Invalid country ISO: $iso")
+        }
+        val allowedMccs = ISO_TO_MCCS[isoNorm]
+            ?: return msg("不支持或未知的国家码 ISO：$iso", "Unknown or unsupported country ISO: $iso")
+
+        val mccNorm = mccMnc.trim()
+        if (!MCC_MNC_REGEX.matches(mccNorm)) {
+            return msg("MCC/MNC 格式需为 5–6 位数字：$mccMnc", "MCC/MNC must be 5–6 digits: $mccMnc")
+        }
+        val mcc = mccNorm.substring(0, 3)
+        if (mcc !in allowedMccs) {
+            return msg(
+                "MCC $mcc 与国家码 ${isoNorm.uppercase(Locale.ROOT)} 不匹配（允许：${allowedMccs.sorted().joinToString("/")}）",
+                "MCC $mcc does not belong to ${isoNorm.uppercase(Locale.ROOT)} (expected: ${allowedMccs.sorted().joinToString("/")})",
+            )
+        }
+
+        val tzNorm = timezone.trim()
+        val tzInvalid = tzNorm.isEmpty() ||
+            tzNorm.equals("GMT", ignoreCase = true) ||
+            tzNorm.equals("UTC", ignoreCase = true) ||
+            tzNorm.equals("Z", ignoreCase = true) ||
+            tzNorm.startsWith("GMT", ignoreCase = true) ||
+            tzNorm.startsWith("UTC", ignoreCase = true) ||
+            tzNorm.startsWith("UT", ignoreCase = true) ||
+            tzNorm.startsWith("Etc/", ignoreCase = true) ||
+            tzNorm.startsWith("+") ||
+            tzNorm.startsWith("-") ||
+            !tzNorm.contains('/') ||
+            runCatching { ZoneId.of(tzNorm) }.isFailure
+        if (tzInvalid) {
+            return msg("时区必须是有效 IANA 地区时区：$timezone", "Timezone must be a valid IANA region id: $timezone")
+        }
+
+        val locRaw = locale.trim()
+        val locTag = locRaw.replace('_', '-')
+        val parsedLocale = if (locTag.isEmpty()) null else {
+            runCatching { Locale.Builder().setLanguageTag(locTag).build() }.getOrNull()
+        }
+        if (parsedLocale == null || parsedLocale.language.isBlank() || parsedLocale.language.equals("und", ignoreCase = true)) {
+            return msg("语言标签 Locale 无效：$locale", "Invalid BCP-47 locale tag: $locale")
+        }
+
+        if (lat.isNaN() || lon.isNaN() || lat !in -90.0..90.0 || lon !in -180.0..180.0) {
+            return msg("经纬度超出有效范围", "Latitude/longitude out of valid range")
+        }
+        return null
+    }
+}
+
 object BuiltInPresets {
     const val DEFAULT_ID = "us_ny"
 
@@ -363,6 +533,14 @@ object BuiltInPresets {
     )
 
     private val BY_ID: Map<String, RegionPreset> = REGIONS.associateBy { it.id }
+
+    init {
+        for (preset in REGIONS) {
+            RegionValidator.validate(preset, isEn = true)?.let { err ->
+                error("Invalid built-in RegionPreset '${preset.id}': $err")
+            }
+        }
+    }
 
     fun byId(id: String): RegionPreset? = BY_ID[id]
 

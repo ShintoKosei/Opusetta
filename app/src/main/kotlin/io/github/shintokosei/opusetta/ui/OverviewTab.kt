@@ -97,6 +97,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.shintokosei.opusetta.BuildConfig
 import io.github.shintokosei.opusetta.data.HookState
+import io.github.shintokosei.opusetta.data.IpGeo
 import io.github.shintokosei.opusetta.model.Identifiers
 import io.github.shintokosei.opusetta.model.ModuleConfig
 import io.github.shintokosei.opusetta.model.RegionPreset
@@ -330,14 +331,18 @@ fun OverviewTab(
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
                         if (ip != null) {
-                            val manualScore = controller.ipAuditReport?.riskScore
-                            val kindText = ip.kindLabel(s.isEn)
-                            val badgeText = if (manualScore != null) {
-                                "$kindText · ${s.ipRiskScoreLabel(manualScore)}"
+                            val homeScore = ip.effectiveRiskScore()
+                            val reportMatchesIp = controller.ipAuditReport != null &&
+                                (io.github.shintokosei.opusetta.data.IpAudit.lastAuditIp.isBlank() ||
+                                    io.github.shintokosei.opusetta.data.IpAudit.lastAuditIp == ip.ip)
+                            val manualScore = if (reportMatchesIp) {
+                                controller.ipAuditReport?.riskScore ?: homeScore
                             } else {
-                                kindText
+                                homeScore
                             }
-                            val isDanger = ip.risky || (manualScore != null && manualScore >= 50)
+                            val kindText = ip.kindLabel(s.isEn)
+                            val badgeText = "$kindText · ${s.ipRiskScoreLabel(manualScore)}"
+                            val isDanger = ip.risky || manualScore >= 50
                             val dangerFg = if (engine == UiEngine.MIUIX) Color(0xFFD93025) else MaterialTheme.colorScheme.error
                             val dangerBg = if (engine == UiEngine.MIUIX) Color(0x26D93025) else MaterialTheme.colorScheme.errorContainer
                             DualBadge(
@@ -370,10 +375,10 @@ fun OverviewTab(
                     )
                 }
 
-                if (ip != null && ip.hosting) {
+                if (ip != null && ip.isHostingEffective()) {
                     Spacer(Modifier.height(10.dp))
                     DualBannerNote(engine, s.ipDatacenterWarn, statusColors.warn, statusColors.warnContainer)
-                } else if (ip != null && ip.proxy) {
+                } else if (ip != null && ip.isProxyEffective()) {
                     Spacer(Modifier.height(10.dp))
                     DualBannerNote(engine, s.ipProxyWarn, statusColors.warn, statusColors.warnContainer)
                 }

@@ -310,7 +310,7 @@ class AppController(
             updateResult = res
             updateChecking = false
             val updateLogStatus = when (res) {
-                is UpdateCheckResult.Available -> "available:${res.latestTag}(force=${res.forceUpdate})"
+                is UpdateCheckResult.Available -> "available:${res.latestTag}"
                 is UpdateCheckResult.UpToDate -> "up_to_date"
                 is UpdateCheckResult.Error -> "error"
             }
@@ -498,6 +498,12 @@ class AppController(
     }
 
     fun saveRegionPreset(preset: RegionPreset) {
+        val s = strings()
+        val err = io.github.shintokosei.opusetta.model.RegionValidator.validate(preset, isEn = s.isEn)
+        if (err != null) {
+            onToast(err)
+            return
+        }
         updateConfig { cfg ->
             if (cfg.isBuiltInRegion(preset.id)) {
                 val nextOverrides = cfg.regionOverrides.toMutableMap()
@@ -517,7 +523,6 @@ class AppController(
                 )
             }
         }
-        val s = strings()
         onToast(s.syncedMsg)
     }
 
@@ -792,14 +797,19 @@ class AppController(
 
     fun importConfig(raw: String) {
         val s = strings()
-        val res = ConfigRepository.importJson(context, raw)
+        val res = ConfigRepository.importJson(context, raw, isEn = s.isEn)
         val loggingNow = ConfigRepository.config.value.enableFileLogging
         if (!loggingNow) {
             AppLogger.clear(context)
         } else {
             AppLogger.append(context, true, "Config", "Import ${if (res.isSuccess) "succeeded" else "failed"}")
         }
-        onToast(if (res.isSuccess) s.importedMsg else s.importFailedMsg)
+        if (res.isSuccess) {
+            onToast(s.importedMsg)
+        } else {
+            val detail = res.exceptionOrNull()?.message?.takeIf { it.isNotBlank() }
+            onToast(if (detail != null) "${s.importFailedMsg}: $detail" else s.importFailedMsg)
+        }
     }
 
     fun resetConfig() {

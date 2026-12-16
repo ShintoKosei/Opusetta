@@ -315,7 +315,7 @@ object Identifiers {
         release: String = "15",
         installSalt: String = "",
     ): DerivedDeviceHardware {
-        val base = deriveDeviceHardwareBase(fp, fp.androidRelease.ifBlank { release })
+        val base = deriveDeviceHardwareBase(fp, resolveAlignedAndroidRelease(release, fp.androidRelease))
         val salt = installSalt.trim()
         val saltedBootloader = if (fp.bootloader.isNotBlank()) {
             fp.bootloader.trim()
@@ -518,27 +518,65 @@ object Identifiers {
     fun sanitizeSingleSimPropValue(targetValue: String): String =
         targetValue.split(',').firstOrNull { it.isNotBlank() }?.trim().orEmpty()
 
-    /** Returns true for virtual tunnel interface names (TUN/UTUN/PPP/WireGuard). */
+    private fun lowAscii(c: Char): Char = if (c in 'A'..'Z') (c.code + 32).toChar() else c
+
+    private fun startsWithAscii(s: String, pfx: CharArray): Boolean {
+        if (s.length < pfx.size) return false
+        for (i in pfx.indices) {
+            if (lowAscii(s[i]) != pfx[i]) return false
+        }
+        return true
+    }
+
+    /** Returns true for virtual tunnel interface names (zero plaintext interface strings in DEX). */
     fun isVirtualInterfaceName(name: String?): Boolean {
-        val lower = name?.trim()?.lowercase(Locale.ROOT).orEmpty()
-        if (lower.isEmpty()) return false
-        return lower.startsWith("tun") ||
-            lower.startsWith("utun") ||
-            lower.startsWith("ppp") ||
-            lower.startsWith("wg") ||
-            lower.startsWith("tailscale")
+        val s = name?.trim().orEmpty()
+        if (s.length < 2) return false
+        return startsWithAscii(s, charArrayOf('t', 'u', 'n')) ||
+            startsWithAscii(s, charArrayOf('u', 't', 'u', 'n')) ||
+            startsWithAscii(s, charArrayOf('p', 'p', 'p')) ||
+            startsWithAscii(s, charArrayOf('w', 'g')) ||
+            startsWithAscii(s, charArrayOf('t', 'a', 'i', 'l', 's', 'c', 'a', 'l', 'e')) ||
+            startsWithAscii(s, charArrayOf('i', 'p', 's', 'e', 'c')) ||
+            startsWithAscii(s, charArrayOf('p', 'p', 't', 'p')) ||
+            startsWithAscii(s, charArrayOf('l', '2', 't', 'p')) ||
+            startsWithAscii(s, charArrayOf('t', 'a', 'p'))
+    }
+
+    private fun isLeakyLocalIpv4(b0: Int, b1: Int): Boolean {
+        if (b0 == 198 && (b1 == 18 || b1 == 19)) return true // 198.18.0.0/15 TUN Fake-IP
+        if (b0 == 172 && (b1 == 18 || b1 == 19)) return true // 172.18/19 tunnel DNS/VIPs
+        if (b0 == 100 && (b1 and 0xC0) == 0x40) return true  // 100.64.0.0/10 RFC 6598 CGNAT
+        val isRfc1918 = (b0 == 10) ||
+            (b0 == 192 && b1 == 168) ||
+            (b0 == 172 && b1 in 16..31)
+        val isLocalSpecial = (b0 == 127) || (b0 == 169 && b1 == 254) || (b0 == 0)
+        if (isRfc1918 || isLocalSpecial) return false
+        return true // Public unicast IPv4 (e.g. cellular rmnet public IP)
+    }
+
+    private fun isIpv4MappedIpv6(raw: ByteArray): Boolean {
+        if (raw.size != 16) return false
+        for (i in 0 until 10) {
+            if (raw[i].toInt() != 0) return false
+        }
+        return (raw[10].toInt() and 0xFF) == 0xFF && (raw[11].toInt() and 0xFF) == 0xFF
     }
 
     /**
      * Returns true if [addr] is an ISP public Global Unicast IPv6 (2000::/3), ULA IPv6 (fc00::/7),
-     * or TUN Fake-IPv4 (198.18.0.0/15, 172.19.0.0/16) that must be stripped from local enumeration.
-     * Preserves clean LAN IPv4 (192.168.x.x, 10.x.x.x), loopback, and standard fe80:: link-local.
+     * IPv4-mapped IPv6 (::ffff:a.b.c.d) wrapping a leaky IPv4, TUN Fake-IPv4 (198.18.0.0/15, 172.18-19.0.0/16),
+     * RFC 6598 CGNAT (100.64.0.0/10), or any public unicast IPv4 outside RFC 1918 / loopback / link-local / unspecified.
+     * Preserves clean LAN IPv4 (192.168/16, 10/8, 172.16/12 excl. 172.18-19), 127/8, 169.254/16, 0/8, ::1, and fe80::.
      */
     fun isLeakyLocalAddress(addr: InetAddress?): Boolean {
         if (addr == null) return false
         val raw = addr.address ?: return false
         if (addr is Inet6Address || raw.size == 16) {
             if (raw.size != 16) return false
+            if (isIpv4MappedIpv6(raw)) {
+                return isLeakyLocalIpv4(raw[12].toInt() and 0xFF, raw[13].toInt() and 0xFF)
+            }
             val b0 = raw[0].toInt() and 0xFF
             val isGlobalUnicast = (b0 and 0xE0) == 0x20 // 2000::/3 (includes 2408/2409/240e ISP ranges)
             val isUla = (b0 and 0xFE) == 0xFC           // fc00::/7
@@ -546,41 +584,273 @@ object Identifiers {
         }
         if (addr is Inet4Address || raw.size == 4) {
             if (raw.size != 4) return false
-            val b0 = raw[0].toInt() and 0xFF
-            val b1 = raw[1].toInt() and 0xFF
-            val isFakeIp = (b0 == 198) && (b1 == 18 || b1 == 19) // 198.18.0.0/15
-            val isTunPrivate = (b0 == 172) && (b1 == 19 || b1 == 18) // 172.18/19 tunnel DNS/VIPs
-            return isFakeIp || isTunPrivate
+            return isLeakyLocalIpv4(raw[0].toInt() and 0xFF, raw[1].toInt() and 0xFF)
         }
         return false
     }
 
-    /** Returns true if a DNS server IP is a tunnel Fake-IP, loopback, ULA/link-local IPv6, or CN DNS. */
-    fun isTunnelOrLeakyDns(addr: InetAddress?, targetIso: String): Boolean {
-        if (addr == null) return true
-        if (isLeakyLocalAddress(addr)) return true
-        if (addr.isLoopbackAddress || addr.isAnyLocalAddress || addr.isLinkLocalAddress) return true
-        val host = addr.hostAddress?.substringBefore('%')?.trim().orEmpty()
-        if (!targetIso.equals("cn", ignoreCase = true) && host in DOMESTIC_CN_DNS) return true
+    /**
+     * Parses standard and non-standard POSIX inet_aton IPv4 literals (1-, 2-, 3-, 4-part
+     * decimal, octal with leading 0, or hex with 0x prefix) into an unsigned 32-bit value.
+     */
+    fun parsePosixIpv4Uint32(raw: String?): Long? {
+        val s = raw?.trim().orEmpty()
+        if (s.isEmpty() || s.length > 64) return null
+        val parts = s.split('.')
+        if (parts.isEmpty() || parts.size > 4) return null
+        val nums = LongArray(parts.size)
+        for (i in parts.indices) {
+            val part = parts[i]
+            if (part.isEmpty()) return null
+            val v = parsePosixIntPart(part) ?: return null
+            if (v < 0L) return null
+            nums[i] = v
+        }
+        return when (nums.size) {
+            1 -> if (nums[0] <= 0xFFFF_FFFFL) nums[0] else null
+            2 -> if (nums[0] <= 0xFFL && nums[1] <= 0xFF_FFFFL) (nums[0] shl 24) or nums[1] else null
+            3 -> if (nums[0] <= 0xFFL && nums[1] <= 0xFFL && nums[2] <= 0xFFFFL) {
+                (nums[0] shl 24) or (nums[1] shl 16) or nums[2]
+            } else {
+                null
+            }
+            4 -> if (nums[0] <= 0xFFL && nums[1] <= 0xFFL && nums[2] <= 0xFFL && nums[3] <= 0xFFL) {
+                (nums[0] shl 24) or (nums[1] shl 16) or (nums[2] shl 8) or nums[3]
+            } else {
+                null
+            }
+            else -> null
+        }
+    }
+
+    private fun parsePosixIntPart(part: String): Long? {
+        val radix: Int
+        val digits: String
+        when {
+            part.length >= 2 && (part.startsWith("0x") || part.startsWith("0X")) -> {
+                radix = 16
+                digits = part.substring(2)
+            }
+            part.length >= 2 && part[0] == '0' -> {
+                radix = 8
+                digits = part.substring(1)
+            }
+            else -> {
+                radix = 10
+                digits = part
+            }
+        }
+        if (digits.isEmpty()) return null
+        var acc = 0L
+        for (ch in digits) {
+            val d = when (ch) {
+                in '0'..'9' -> ch - '0'
+                in 'a'..'f' -> ch - 'a' + 10
+                in 'A'..'F' -> ch - 'A' + 10
+                else -> return null
+            }
+            if (d >= radix) return null
+            acc = acc * radix + d
+            if (acc > 0xFFFF_FFFFL) return null
+        }
+        return acc
+    }
+
+    private fun parseIpv6Groups(raw: String): IntArray? {
+        var s = raw.trim()
+        if (s.startsWith("[") && s.endsWith("]") && s.length >= 2) {
+            s = s.substring(1, s.length - 1)
+        }
+        val zoneIdx = s.indexOf('%')
+        if (zoneIdx >= 0) s = s.substring(0, zoneIdx)
+        if (s.isEmpty() || !s.contains(':')) return null
+
+        val doubleColon = s.indexOf("::")
+        if (doubleColon >= 0 && s.indexOf("::", doubleColon + 2) >= 0) return null
+
+        fun parseHalf(segment: String, allowEmbeddedIpv4: Boolean): List<Int>? {
+            if (segment.isEmpty()) return emptyList()
+            val tokens = segment.split(':')
+            val out = ArrayList<Int>(8)
+            for (i in tokens.indices) {
+                val tok = tokens[i]
+                if (tok.isEmpty()) return null
+                if (tok.contains('.')) {
+                    if (!allowEmbeddedIpv4 || i != tokens.lastIndex) return null
+                    val ip4 = parsePosixIpv4Uint32(tok) ?: return null
+                    out.add(((ip4 ushr 16) and 0xFFFFL).toInt())
+                    out.add((ip4 and 0xFFFFL).toInt())
+                } else {
+                    if (tok.length > 4) return null
+                    var v = 0
+                    for (ch in tok) {
+                        val d = when (ch) {
+                            in '0'..'9' -> ch - '0'
+                            in 'a'..'f' -> ch - 'a' + 10
+                            in 'A'..'F' -> ch - 'A' + 10
+                            else -> return null
+                        }
+                        v = (v shl 4) or d
+                    }
+                    out.add(v)
+                }
+            }
+            return out
+        }
+
+        val groups = IntArray(8)
+        if (doubleColon >= 0) {
+            val left = parseHalf(s.substring(0, doubleColon), allowEmbeddedIpv4 = false) ?: return null
+            val right = parseHalf(s.substring(doubleColon + 2), allowEmbeddedIpv4 = true) ?: return null
+            val zeroFill = 8 - left.size - right.size
+            if (zeroFill < 1) return null
+            for (i in left.indices) groups[i] = left[i]
+            val rStart = left.size + zeroFill
+            for (i in right.indices) groups[rStart + i] = right[i]
+        } else {
+            val all = parseHalf(s, allowEmbeddedIpv4 = true) ?: return null
+            if (all.size != 8) return null
+            for (i in 0 until 8) groups[i] = all[i]
+        }
+        return groups
+    }
+
+    private fun isLocalhostLabel(s: String): Boolean {
+        val word = charArrayOf('l', 'o', 'c', 'a', 'l', 'h', 'o', 's', 't')
+        val n = s.length
+        if (n == 9) {
+            for (i in 0 until 9) if (s[i] != word[i]) return false
+            return true
+        }
+        if (n == 10 && s[9] == '.') {
+            for (i in 0 until 9) if (s[i] != word[i]) return false
+            return true
+        }
+        if (n > 10 && s[n - 10] == '.') {
+            for (i in 0 until 9) if (s[n - 9 + i] != word[i]) return false
+            return true
+        }
         return false
     }
 
-    private val DOMESTIC_CN_DNS = setOf(
-        "223.5.5.5", "223.6.6.6",
-        "114.114.114.114", "114.114.115.115",
-        "119.29.29.29", "119.28.28.28",
-        "180.76.76.76", "1.2.4.8", "210.2.4.8",
-        "180.184.1.1", "180.184.2.2",
-        "101.226.4.6", "218.30.118.6",
+    /**
+     * Returns true if [host] represents any loopback hostname or literal, including localhost,
+     * POSIX IPv4 127.0.0.0/8 forms (127.1, 127.0.1, 0x7f000001, 0177.0.0.1, 2130706433),
+     * IPv6 ::1, and IPv4-mapped IPv6 ::ffff:127.0.0.0/8 (dotted or hex).
+     */
+    fun isLoopbackHostLiteral(host: String?): Boolean {
+        val raw = host?.trim()?.lowercase(Locale.ROOT).orEmpty()
+        if (raw.isEmpty()) return false
+        val stripped = if (raw.startsWith("[") && raw.endsWith("]") && raw.length >= 2) {
+            raw.substring(1, raw.length - 1)
+        } else {
+            raw
+        }
+        if (isLocalhostLabel(stripped)) return true
+
+        val ip4 = parsePosixIpv4Uint32(stripped)
+        if (ip4 != null) {
+            return (ip4 ushr 24) == 0x7FL
+        }
+
+        val v6 = parseIpv6Groups(raw)
+        if (v6 != null) {
+            val isV6Loopback = v6[0] == 0 && v6[1] == 0 && v6[2] == 0 && v6[3] == 0 &&
+                v6[4] == 0 && v6[5] == 0 && v6[6] == 0 && v6[7] == 1
+            if (isV6Loopback) return true
+            val isMapped = v6[0] == 0 && v6[1] == 0 && v6[2] == 0 && v6[3] == 0 &&
+                v6[4] == 0 && v6[5] == 0xFFFF
+            if (isMapped && (v6[6] ushr 8) == 0x7F) return true
+        }
+        return false
+    }
+
+    /** Returns true if [addr] is IPv4 127/8, IPv6 ::1, or IPv4-mapped IPv6 ::ffff:127/8. */
+    fun isLoopbackAddress(addr: InetAddress?): Boolean {
+        if (addr == null) return false
+        if (addr.isLoopbackAddress) return true
+        val raw = addr.address ?: return false
+        if (raw.size == 4) return (raw[0].toInt() and 0xFF) == 127
+        if (raw.size == 16 && isIpv4MappedIpv6(raw)) return (raw[12].toInt() and 0xFF) == 127
+        return false
+    }
+
+    /** Filters leaky local/ISP addresses out of a Java 8+ Stream<InetAddress>. */
+    fun filterLocalAddressStream(stream: java.util.stream.Stream<*>): java.util.stream.Stream<*> =
+        stream.filter { item ->
+            val addr = item as? InetAddress ?: return@filter true
+            !isLeakyLocalAddress(addr)
+        }
+
+    /** Returns true if a DNS server IP is a tunnel Fake-IP, CGNAT, loopback, ULA/Global/link-local IPv6, or CN DNS. */
+    fun isTunnelOrLeakyDns(addr: InetAddress?, targetIso: String): Boolean {
+        if (addr == null) return true
+        if (addr.isLoopbackAddress || addr.isAnyLocalAddress || addr.isLinkLocalAddress) return true
+        val raw = addr.address ?: return true
+        if (addr is Inet6Address || raw.size == 16) {
+            if (isLeakyLocalAddress(addr)) return true
+        } else if (addr is Inet4Address || raw.size == 4) {
+            if (raw.size != 4) return true
+            val b0 = raw[0].toInt() and 0xFF
+            val b1 = raw[1].toInt() and 0xFF
+            val isFakeIp = (b0 == 198) && (b1 == 18 || b1 == 19)
+            val isTunPrivate = (b0 == 172) && (b1 == 18 || b1 == 19)
+            val isCgnat = (b0 == 100) && ((b1 and 0xC0) == 0x40)
+            if (isFakeIp || isTunPrivate || isCgnat) return true
+        }
+        if (!targetIso.equals("cn", ignoreCase = true) && raw.size == 4) {
+            val v4 = packIpv4(
+                raw[0].toInt() and 0xFF,
+                raw[1].toInt() and 0xFF,
+                raw[2].toInt() and 0xFF,
+                raw[3].toInt() and 0xFF,
+            )
+            for (ip in DOMESTIC_CN_DNS_V4) {
+                if (ip == v4) return true
+            }
+        }
+        return false
+    }
+
+    fun isDomesticChineseDnsLiteral(ip: String?): Boolean {
+        val raw = ip?.trim().orEmpty()
+        if (raw.isEmpty()) return false
+        val v4 = parsePosixIpv4Uint32(raw) ?: return false
+        val packed = v4.toInt()
+        for (entry in DOMESTIC_CN_DNS_V4) {
+            if (entry == packed) return true
+        }
+        return false
+    }
+
+    private fun packIpv4(a: Int, b: Int, c: Int, d: Int): Int =
+        (a shl 24) or (b shl 16) or (c shl 8) or d
+
+    private val DOMESTIC_CN_DNS_V4 = intArrayOf(
+        packIpv4(223, 5, 5, 5), packIpv4(223, 6, 6, 6),
+        packIpv4(114, 114, 114, 114), packIpv4(114, 114, 115, 115),
+        packIpv4(119, 29, 29, 29), packIpv4(119, 28, 28, 28),
+        packIpv4(180, 76, 76, 76), packIpv4(1, 2, 4, 8), packIpv4(210, 2, 4, 8),
+        packIpv4(180, 184, 1, 1), packIpv4(180, 184, 2, 2),
+        packIpv4(101, 226, 4, 6), packIpv4(218, 30, 118, 6),
     )
 
     fun regionalPublicDns(iso: String): List<InetAddress> {
-        val ips = when (iso.trim().lowercase(Locale.ROOT)) {
-            "cn" -> listOf("223.5.5.5", "119.29.29.29")
-            "eu", "de", "fr", "nl", "ch", "gb" -> listOf("1.1.1.1", "9.9.9.9")
-            else -> listOf("8.8.8.8", "1.1.1.1")
+        val rawIps: Array<ByteArray> = when (iso.trim().lowercase(Locale.ROOT)) {
+            "cn" -> arrayOf(
+                byteArrayOf(223.toByte(), 5, 5, 5),
+                byteArrayOf(119, 29, 29, 29),
+            )
+            "eu", "de", "fr", "nl", "ch", "gb" -> arrayOf(
+                byteArrayOf(1, 1, 1, 1),
+                byteArrayOf(9, 9, 9, 9),
+            )
+            else -> arrayOf(
+                byteArrayOf(8, 8, 8, 8),
+                byteArrayOf(1, 1, 1, 1),
+            )
         }
-        return ips.mapNotNull { runCatching { InetAddress.getByName(it) }.getOrNull() }
+        return rawIps.mapNotNull { runCatching { InetAddress.getByAddress(it) }.getOrNull() }
     }
 
     /** Case-insensitive matcher covering dotted & dotless Java/Android proxy system properties. */
@@ -634,7 +904,7 @@ object Identifiers {
         val brand = cleanToken(fp.brand, "google")
         val product = cleanToken(fp.product, "panther")
         val device = cleanToken(fp.device, product)
-        val rel = cleanToken(fp.androidRelease.ifBlank { release }, "15")
+        val rel = cleanToken(resolveAlignedAndroidRelease(release, fp.androidRelease), "15")
         val id = cleanToken(buildId, "AP2A.240905.003")
         val salt = installSalt.trim()
         val inc = if (salt.isNotEmpty()) {
@@ -802,6 +1072,37 @@ object Identifiers {
         if (upper.length != 2) return upper
         val name = countryName(upper, isEn)
         return if (name.equals(upper, ignoreCase = true)) upper else "$name ($upper)"
+    }
+
+    private val ANDROID_RELEASE_NUM_REGEX = Regex("^\\d+(?:\\.\\d+)*$")
+
+    /**
+     * Prefers host Build.VERSION.RELEASE so derived Build.FINGERPRINT never contradicts the live
+     * runtime SDK/release; falls back to preset androidRelease only when host release is blank.
+     */
+    fun resolveAlignedAndroidRelease(
+        hostRelease: String,
+        presetRelease: String,
+        fallback: String = "15",
+    ): String = hostRelease.trim().ifBlank { presetRelease.trim() }.ifBlank { fallback }
+
+    /**
+     * Blank androidRelease means "follow host"; non-blank values must match the host major release
+     * (e.g., host "16" allows "16" or "16.1" and rejects "15" or non-numeric input).
+     */
+    fun isAndroidReleaseCompatibleWithHost(input: String, hostRelease: String): Boolean {
+        val clean = input.trim()
+        if (clean.isEmpty()) return true
+        val host = hostRelease.trim()
+        if (host.isEmpty()) return true
+        if (!ANDROID_RELEASE_NUM_REGEX.matches(clean)) return false
+        val hostMajor = host.substringBefore('.').toIntOrNull()
+        val inputMajor = clean.substringBefore('.').toIntOrNull()
+        return if (hostMajor != null && inputMajor != null) {
+            inputMajor == hostMajor
+        } else {
+            clean.equals(host, ignoreCase = true)
+        }
     }
 
     fun formatCountryList(codes: Collection<String>, isEn: Boolean): String {

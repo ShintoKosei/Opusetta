@@ -143,6 +143,7 @@ import androidx.compose.ui.window.DialogProperties
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import kotlinx.coroutines.delay
 import io.github.shintokosei.opusetta.BuildConfig
 import io.github.shintokosei.opusetta.R
 import io.github.shintokosei.opusetta.data.MirrorPingState
@@ -565,14 +566,6 @@ fun SettingsHooksPage(
                         checked = features.timezone,
                         enabled = config.masterEnabled,
                         onCheckedChange = { v -> controller.updateFeatures { it.copy(timezone = v) } },
-                    )
-                    DualSwitchRow(
-                        engine = engine,
-                        title = s.hookLocaleTitle,
-                        summary = s.hookLocaleSummary,
-                        checked = features.locale,
-                        enabled = config.masterEnabled,
-                        onCheckedChange = { v -> controller.updateFeatures { it.copy(locale = v) } },
                     )
                     DualSwitchRow(
                         engine = engine,
@@ -1233,6 +1226,15 @@ fun SettingsAboutPage(
     val layoutDirection = LocalLayoutDirection.current
     val lazyListState = rememberLazyListState()
     var logoHeightPx by remember { mutableIntStateOf(0) }
+    var viewportHeightPx by remember { mutableIntStateOf(0) }
+    var prevFileLogging by remember { mutableStateOf(config.enableFileLogging) }
+    LaunchedEffect(config.enableFileLogging) {
+        if (config.enableFileLogging && !prevFileLogging) {
+            delay(120L)
+            lazyListState.animateScrollToItem(index = 1, scrollOffset = Int.MAX_VALUE / 4)
+        }
+        prevFileLogging = config.enableFileLogging
+    }
     val scrollProgress by remember {
         derivedStateOf {
             if (logoHeightPx <= 0) 0f
@@ -1311,6 +1313,11 @@ fun SettingsAboutPage(
             end = horizontalSafe.calculateEndPadding(layoutDirection),
             bottom = innerPadding.calculateBottomPadding() + navBottom,
         )
+        val minCardsHeightDp = (
+            with(density) { viewportHeightPx.toDp() } -
+                listContentPadding.calculateTopPadding() -
+                listContentPadding.calculateBottomPadding()
+            ).coerceAtLeast(0.dp)
         val logoPaddingTop = innerPadding.calculateTopPadding() + 40.dp
 
         Box(modifier = Modifier.fillMaxSize().then(topBarBackdrop?.let { Modifier.layerBackdrop(it) } ?: Modifier)) {
@@ -1420,6 +1427,7 @@ fun SettingsAboutPage(
                     state = lazyListState,
                     modifier = Modifier
                         .fillMaxSize()
+                        .onSizeChanged { viewportHeightPx = it.height }
                         .scrollEndHaptic()
                         .overScrollVertical(),
                     contentPadding = listContentPadding,
@@ -1461,8 +1469,9 @@ fun SettingsAboutPage(
                     item(key = "about_cards") {
                         Column(
                             modifier = Modifier
-                                .fillParentMaxHeight()
-                                .padding(bottom = listContentPadding.calculateBottomPadding()),
+                                .fillMaxWidth()
+                                .heightIn(min = minCardsHeightDp)
+                                .padding(bottom = 20.dp),
                         ) {
                             SmallTitle(s.aboutHeaderSection)
                             val cardModifier = Modifier
@@ -1556,7 +1565,8 @@ fun SettingsAboutPage(
                                     enter = fadeIn() + expandVertically(),
                                     exit = fadeOut() + shrinkVertically(),
                                 ) {
-                                    BasicComponent(
+                                    DualArrowRow(
+                                        engine = UiEngine.MIUIX,
                                         title = s.exportLogsTitle,
                                         summary = s.exportLogsSummary,
                                         onClick = onExportLogsClick,

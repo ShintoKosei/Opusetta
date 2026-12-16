@@ -63,7 +63,6 @@ import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.PagerDefaults
 import androidx.compose.foundation.pager.rememberPagerState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Bolt
@@ -112,7 +111,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.graphicsLayer
@@ -562,6 +560,22 @@ private fun HomeTabsStage(
                                     onClick = { selectTab(idx) },
                                     icon = navIcons[idx],
                                     label = label,
+                                    badge = when {
+                                        idx == 2 && scopeBadgeCount > 0 -> {
+                                            {
+                                                Badge(
+                                                    containerColor = MiuixTheme.colorScheme.primaryContainer,
+                                                    contentColor = MiuixTheme.colorScheme.onPrimaryContainer,
+                                                ) {
+                                                    Text(scopeBadgeCount.toString())
+                                                }
+                                            }
+                                        }
+                                        idx == 3 && hasUpdateBadge -> {
+                                            { Badge() }
+                                        }
+                                        else -> null
+                                    },
                                 )
                             }
                         }
@@ -749,31 +763,23 @@ private fun HomeTabsStage(
                                                         modifier = Modifier.size(24.dp),
                                                     )
                                                 }
-                                                if (idx == 2 && scopeBadgeCount > 0) {
-                                                    BadgedBox(
-                                                        badge = {
-                                                            Badge(
-                                                                containerColor = MiuixTheme.colorScheme.primaryContainer,
-                                                                contentColor = MiuixTheme.colorScheme.onPrimaryContainer,
-                                                            ) {
-                                                                Text(scopeBadgeCount.toString())
+                                                BadgedBox(
+                                                    badge = {
+                                                        when {
+                                                            idx == 2 && scopeBadgeCount > 0 -> {
+                                                                Badge(
+                                                                    containerColor = MiuixTheme.colorScheme.primaryContainer,
+                                                                    contentColor = MiuixTheme.colorScheme.onPrimaryContainer,
+                                                                ) {
+                                                                    Text(scopeBadgeCount.toString())
+                                                                }
                                                             }
-                                                        },
-                                                    ) { iconContent() }
-                                                } else if (idx == 3 && hasUpdateBadge) {
-                                                    BadgedBox(
-                                                        badge = {
-                                                            Box(
-                                                                modifier = Modifier
-                                                                    .size(8.dp)
-                                                                    .clip(CircleShape)
-                                                                    .background(Color(0xFFE53935)),
-                                                            )
-                                                        },
-                                                    ) { iconContent() }
-                                                } else {
-                                                    iconContent()
-                                                }
+                                                            idx == 3 && hasUpdateBadge -> {
+                                                                Badge()
+                                                            }
+                                                        }
+                                                    },
+                                                ) { iconContent() }
                                                 Text(
                                                     text = label,
                                                     fontSize = 11.sp,
@@ -1194,7 +1200,20 @@ private fun HomeTabsStage(
                             selected = selectedTab == idx,
                             onClick = { selectTab(idx) },
                             icon = {
-                                if (idx == 3 && hasUpdateBadge) {
+                                if (idx == 2 && scopeBadgeCount > 0) {
+                                    M3BadgedBox(
+                                        badge = {
+                                            M3Badge(
+                                                containerColor = MaterialTheme.colorScheme.primaryContainer,
+                                                contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                                            ) {
+                                                M3Text(scopeBadgeCount.toString())
+                                            }
+                                        },
+                                    ) {
+                                        M3Icon(navIcons[idx], contentDescription = label)
+                                    }
+                                } else if (idx == 3 && hasUpdateBadge) {
                                     M3BadgedBox(
                                         badge = { M3Badge(containerColor = Color(0xFFE53935)) },
                                     ) {

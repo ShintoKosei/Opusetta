@@ -64,17 +64,8 @@ data class ExternalCheckerLink(
 }
 
 object IpAuditEvaluator {
-    private val CN_DNS_SERVERS = setOf(
-        "223.5.5.5", "223.6.6.6",
-        "114.114.114.114", "114.114.115.115",
-        "119.29.29.29", "119.28.28.28",
-        "180.76.76.76",
-        "1.2.4.8", "210.2.4.8",
-        "180.184.1.1", "180.184.2.2",
-        "101.226.4.6", "218.30.118.6",
-    )
-
-    fun isDomesticChineseDns(ip: String): Boolean = ip.trim() in CN_DNS_SERVERS
+    fun isDomesticChineseDns(ip: String): Boolean =
+        io.github.shintokosei.opusetta.model.Identifiers.isDomesticChineseDnsLiteral(ip)
 
     fun buildReport(
         claudeAiTrace: IpGeo.Result?,
@@ -92,6 +83,9 @@ object IpAuditEvaluator {
         config: ModuleConfig,
         isEn: Boolean,
         nowMs: Long = System.currentTimeMillis(),
+        ipApiIs: IpGeo.Result? = null,
+        ipWho: IpGeo.Result? = null,
+        cached: IpGeo.Result? = null,
     ): IpAuditReport {
         fun t(zh: String, en: String) = if (isEn) en else zh
 
@@ -193,54 +187,168 @@ object IpAuditEvaluator {
         )
 
         // 3. IP Purity, ASN, Datacenter/Proxy & Multi-DB Geolocation Consistency
+        val liveIp = listOfNotNull(
+            ipPure?.ip, ipInfo?.ip, ipApiIs?.ip, ipWho?.ip,
+            claudeAiTrace?.ip, claudeComTrace?.ip, ipv4Trace?.ip,
+        ).firstOrNull { it.isNotBlank() }.orEmpty()
+        val effectiveCached = cached?.takeIf { c ->
+            liveIp.isBlank() || c.ip.isBlank() || c.ip.equals(liveIp, ignoreCase = true)
+        }
+
         val dbCountries = linkedMapOf<String, String>()
         if (aiCc.isNotBlank()) dbCountries["Cloudflare"] = aiCc
         ipPure?.country?.takeIf { it.isNotBlank() }?.let { dbCountries["IPPure"] = it.uppercase(Locale.ROOT) }
         ipInfo?.country?.takeIf { it.isNotBlank() }?.let { dbCountries["IPInfo"] = it.uppercase(Locale.ROOT) }
         ipApi?.country?.takeIf { it.isNotBlank() }?.let { dbCountries["ip-api"] = it.uppercase(Locale.ROOT) }
+        ipApiIs?.country?.takeIf { it.isNotBlank() }?.let { dbCountries["ipapi.is"] = it.uppercase(Locale.ROOT) }
+        ipWho?.country?.takeIf { it.isNotBlank() }?.let { dbCountries["ipwho.is"] = it.uppercase(Locale.ROOT) }
+        effectiveCached?.country?.takeIf { it.isNotBlank() }?.let { cc ->
+            val key = effectiveCached.source.ifBlank { "cache" }
+            if (key !in dbCountries) dbCountries[key] = cc.uppercase(Locale.ROOT)
+        }
 
         val uniqueDbCcs = dbCountries.values.distinct()
         val multiDbConflict = uniqueDbCcs.size > 1
         val anyRestrictedDb = uniqueDbCcs.any { it in restricted }
-        val isHosting = (ipPure?.hosting == true) || (ipInfo?.hosting == true) || (ipApi?.hosting == true)
-        val isProxy = (ipPure?.proxy == true) || (ipApi?.proxy == true)
-        val isBroadcast = ipPure?.isBroadcast == true
-        val org = listOf(ipPure?.isp, ipInfo?.isp, ipApi?.isp).firstOrNull { !it.isNullOrBlank() }.orEmpty()
-        val asn = listOf(ipPure?.asn, ipInfo?.asn, ipApi?.asn).firstOrNull { !it.isNullOrBlank() }.orEmpty()
-        val city = listOf(ipPure?.city, ipInfo?.city).firstOrNull { !it.isNullOrBlank() }.orEmpty()
-        val exitTz = listOf(ipPure?.timezone, ipInfo?.timezone).firstOrNull { !it.isNullOrBlank() }.orEmpty()
-        val hostname = ipInfo?.hostname.orEmpty()
+        val org = listOf(ipPure?.isp, ipInfo?.isp, ipApiIs?.isp, ipWho?.isp, ipApi?.isp, effectiveCached?.isp)
+            .firstOrNull { !it.isNullOrBlank() }.orEmpty()
+        val asn = listOf(ipPure?.asn, ipInfo?.asn, ipApiIs?.asn, ipWho?.asn, ipApi?.asn, effectiveCached?.asn)
+            .firstOrNull { !it.isNullOrBlank() }.orEmpty()
+        val hostname = listOf(ipInfo?.hostname, ipPure?.hostname, ipApiIs?.hostname, ipWho?.hostname, effectiveCached?.hostname)
+            .firstOrNull { !it.isNullOrBlank() }.orEmpty()
+        val cls = IpGeo.classify(org, asn, hostname)
+        val sources = listOfNotNull(ipPure, ipInfo, ipApi, ipApiIs, ipWho, effectiveCached)
 
-        val computedRisk = ipPure?.fraudScore ?: run {
-            var score = 12
-            if (isHosting) score += 28
-            if (isProxy) score += 30
-            if (isBroadcast) score += 18
-            if (multiDbConflict) score += 25
-            if (anyRestrictedDb) score = 95
-            score.coerceIn(0, 100)
+        // FlClash-aligned type merge priority: hosting > mobile > business/residential > unknown
+        val isHosting = sources.any { it.hosting || it.isResidential == false } || cls.hosting
+        val isTor = sources.any { it.tor }
+        val isAbuser = sources.any { it.abuser }
+        val isBroadcast = ipPure?.isBroadcast == true || effectiveCached?.isBroadcast == true
+
+        // Multi-source flag consensus tally (inspired by FlClash IpQualityExt.tallyOf)
+        val vpnReporters = sources.count { it.reportsVpnProxyTor || it.vpn }
+        val vpnHits = sources.count { it.vpn }
+        val isVpn = vpnHits > 0
+        val proxyReporters = sources.count { it.reportsVpnProxyTor || it.proxy || it.source == "ip-api.com" } +
+            if (cls.proxy) 1 else 0
+        val proxyHits = sources.count { it.proxy } + if (cls.proxy) 1 else 0
+        val isProxy = proxyHits > 0
+
+        val isMobile = !isHosting && !isProxy && !isVpn && (sources.any { it.mobile } || cls.mobile)
+        val isBusiness = !isHosting && !isProxy && !isVpn && !isMobile && sources.any { it.isBusiness }
+        val isResidential = !isHosting && !isProxy && !isVpn && !isMobile && !isBusiness &&
+            (sources.any { it.isResidential == true } || cls.residential)
+        val city = listOf(ipPure?.city, ipInfo?.city, ipApiIs?.city, ipWho?.city, effectiveCached?.city)
+            .firstOrNull { !it.isNullOrBlank() }.orEmpty()
+        val exitTz = listOf(ipPure?.timezone, ipInfo?.timezone, ipApiIs?.timezone, ipWho?.timezone, effectiveCached?.timezone)
+            .firstOrNull { !it.isNullOrBlank() }.orEmpty()
+        val sourcesUnreachable = org.isBlank() && asn.isBlank()
+
+        // Classification floor + FlClash additive factor penalties (vpn +15, proxy +20, abuser +55, tor +70).
+        // A low/missing third-party fraud score never hides an obvious IDC / proxy / VPN / abuser exit.
+        val floorRisk = when {
+            isHosting -> 58
+            isBusiness -> 18
+            isMobile -> 10
+            isResidential -> 8
+            else -> 30
         }
+        val vpnPenalty = if (vpnHits > 0 && vpnReporters > 0) Math.round(15.0 * vpnHits / vpnReporters).toInt() else 0
+        val proxyPenalty = if (proxyHits > 0 && proxyReporters > 0) Math.round(20.0 * proxyHits / proxyReporters).toInt() else 0
+        val torPenalty = if (isTor) 70 else 0
+        val abuserPenalty = if (isAbuser) 55 else 0
+        var heuristicRisk = floorRisk + vpnPenalty + proxyPenalty + torPenalty + abuserPenalty
+        if (isTor) heuristicRisk = maxOf(heuristicRisk, 90)
+        if (isAbuser) heuristicRisk = maxOf(heuristicRisk, 75)
+        if (isProxy && isHosting) heuristicRisk = maxOf(heuristicRisk, 78)
+        else if (isProxy) heuristicRisk = maxOf(heuristicRisk, 72)
+        else if (isVpn && isHosting) heuristicRisk = maxOf(heuristicRisk, 73)
+        else if (isVpn) heuristicRisk = maxOf(heuristicRisk, 65)
+        if (isBroadcast) heuristicRisk = maxOf(heuristicRisk, 62)
+        if (multiDbConflict) heuristicRisk += 25
+        heuristicRisk = heuristicRisk.coerceIn(0, 95)
+
+        val thirdPartyScore = listOfNotNull(ipPure?.fraudScore, ipApiIs?.fraudScore, effectiveCached?.fraudScore).maxOrNull()
+        val computedRisk = when {
+            anyRestrictedDb -> 95
+            thirdPartyScore != null -> maxOf(thirdPartyScore, heuristicRisk)
+            else -> heuristicRisk
+        }.coerceIn(0, 100)
         val purityLevel = when {
-            anyRestrictedDb || computedRisk >= 60 -> AuditLevel.FAIL
-            multiDbConflict || isHosting || isProxy || isBroadcast || computedRisk >= 30 -> AuditLevel.WARN
+            anyRestrictedDb || isTor || isAbuser || isProxy || computedRisk >= 60 -> AuditLevel.FAIL
+            multiDbConflict || isHosting || isVpn || isBroadcast || computedRisk >= 30 -> AuditLevel.WARN
             else -> AuditLevel.PASS
+        }
+        val kindZh = when {
+            isTor -> "Tor 出口节点"
+            (isProxy || isVpn) && isHosting -> "代理 / VPN（机房段）"
+            isProxy || isVpn -> "代理 / VPN"
+            isAbuser && isHosting -> "高风险 / 滥用机房 IP"
+            isAbuser -> "高风险 / 滥用 IP"
+            isHosting -> "机房 / 托管 IP"
+            isBroadcast -> "广播 / 异常段"
+            isMobile -> "移动网络"
+            isBusiness -> "商业 / 政企宽带"
+            isResidential -> "住宅 / 宽带"
+            else -> if (sourcesUnreachable) "未知类型（数据源不可达，建议重试）" else "未知类型（运营商未归类）"
+        }
+        val kindEn = when {
+            isTor -> "Tor exit node"
+            (isProxy || isVpn) && isHosting -> "Proxy/VPN (datacenter)"
+            isProxy || isVpn -> "Proxy / VPN"
+            isAbuser && isHosting -> "High-risk / abuser datacenter IP"
+            isAbuser -> "High-risk / abuser IP"
+            isHosting -> "Datacenter / Hosting IP"
+            isBroadcast -> "Broadcast / abnormal range"
+            isMobile -> "Mobile network"
+            isBusiness -> "Business / Enterprise ISP"
+            isResidential -> "Residential / ISP"
+            else -> if (sourcesUnreachable) "Unknown (data sources unreachable — retry)" else "Unknown (unclassified ISP)"
         }
         val puritySummary = when {
             anyRestrictedDb -> t("多库定位包含受限国家，风控极高", "Geolocation DBs include restricted country")
             multiDbConflict -> t("多库归属国家不一致（疑似广播/脏 IP）", "Multi-DB country conflict (possible broadcast/dirty IP)")
-            isProxy -> t("识别为代理/VPN 段 · 评估风险分 $computedRisk", "Flagged as Proxy/VPN · Risk score $computedRisk")
+            isTor || isAbuser || isProxy || isVpn -> t("识别为${kindZh} · 评估风险分 $computedRisk", "Flagged as $kindEn · Risk score $computedRisk")
             isHosting -> t(
-                "机房/托管 IP · 评估风险分 $computedRisk（独享干净 VPS 可用，忌机场万人骑）",
-                "Datacenter/VPS IP · Risk score $computedRisk (dedicated VPS ok; avoid shared airports)",
+                "${kindZh} · 评估风险分 $computedRisk（独享干净 VPS 可用，忌机场万人骑）",
+                "$kindEn · Risk score $computedRisk (dedicated VPS ok; avoid shared airports)",
             )
-            else -> t("原生/住宅出口 · 评估风险分 $computedRisk（低风险）", "Clean Residential/ISP · Risk score $computedRisk (Low risk)")
+            isMobile -> t("移动网络出口 · 评估风险分 $computedRisk", "Mobile exit · Risk score $computedRisk")
+            isBusiness -> t("商业宽带出口 · 评估风险分 $computedRisk", "Business ISP exit · Risk score $computedRisk")
+            isResidential -> t("住宅/宽带出口 · 评估风险分 $computedRisk（低风险）", "Residential/ISP exit · Risk score $computedRisk (Low risk)")
+            sourcesUnreachable -> t(
+                "${kindZh} · 评估风险分 $computedRisk",
+                "$kindEn · Risk score $computedRisk",
+            )
+            else -> t(
+                "${kindZh} · 评估风险分 $computedRisk（未能归类，建议核对运营商/ASN）",
+                "$kindEn · Risk score $computedRisk (unclassified — check org/ASN)",
+            )
         }
+        val signals = buildList {
+            if (ipApiIs?.hosting == true) add("ipapi.is:datacenter")
+            if (ipApiIs?.vpn == true) add("ipapi.is:vpn")
+            if (ipApiIs?.proxy == true) add("ipapi.is:proxy")
+            if (ipApiIs?.tor == true) add("ipapi.is:tor")
+            if (ipApiIs?.abuser == true) add("ipapi.is:abuser")
+            if (ipPure?.isResidential == false) add("IPPure:non-residential")
+            if (ipPure?.isBroadcast == true) add("IPPure:broadcast")
+            if (cls.reason.isNotBlank() && (cls.hosting || cls.proxy)) add(cls.reason)
+            if (multiDbConflict) add("multi-DB")
+        }.distinct()
         val purityDetail = buildString {
             val displayOrg = if (isEn) org else IpGeo.translateChineseCarrier(org, asn)
             if (asn.isNotBlank() || displayOrg.isNotBlank()) {
                 append(listOf(asn, displayOrg).filter { it.isNotBlank() }.joinToString(" · "))
             } else {
-                append(t("ASN / 运营商未知", "ASN / Org unavailable"))
+                append(t("数据源不可达（可重试）", "Sources unreachable (retry)"))
+            }
+            append("\n")
+            append(t("判定: $kindZh", "Class: $kindEn"))
+            if (signals.isNotEmpty()) {
+                append("\n")
+                append(t("命中依据: ", "Signals: "))
+                append(signals.joinToString(" · "))
             }
             if (city.isNotBlank() || exitTz.isNotBlank()) {
                 append("\n")
@@ -348,12 +456,21 @@ object IpAuditEvaluator {
 }
 
 object IpAudit {
+    internal const val AUDIT_POOL_SIZE = 8
+    internal const val AUDIT_TOTAL_BUDGET_MS = 7500L
+    internal const val AUDIT_SOURCE_TIMEOUT_MS = 4000
+    internal const val AUDIT_V6_TIMEOUT_MS = 3500
+
     @Volatile
     var lastReport: IpAuditReport? = null
         private set
 
     @Volatile
     var lastExitCountryIso: String = ""
+        private set
+
+    @Volatile
+    var lastAuditIp: String = ""
         private set
 
     val EXTERNAL_CHECKERS: List<ExternalCheckerLink> = listOf(
@@ -394,26 +511,38 @@ object IpAudit {
         isEn: Boolean,
     ): IpAuditReport {
         val (vpnActive, dnsServers) = inspectAndroidNetwork(context)
-        val pool = Executors.newFixedThreadPool(6) { r ->
+        val cached = IpGeo.last?.takeIf { System.currentTimeMillis() - IpGeo.lastAt < 120_000L }
+        val pool = Executors.newFixedThreadPool(AUDIT_POOL_SIZE) { r ->
             Thread(r, "Opusetta-ip-audit").apply { isDaemon = true }
         }
+        val deadlineMs = System.currentTimeMillis() + AUDIT_TOTAL_BUDGET_MS
         return try {
-            val fAi = pool.submit(Callable { IpGeo.fetchCloudflareTrace("https://claude.ai/cdn-cgi/trace", 5000) })
-            val fCom = pool.submit(Callable { IpGeo.fetchCloudflareTrace("https://claude.com/cdn-cgi/trace", 5000) })
-            val fV4 = pool.submit(Callable { IpGeo.fetchCloudflareTrace("https://1.1.1.1/cdn-cgi/trace", 4500) })
-            val fV6 = pool.submit(Callable { IpGeo.fetchCloudflareTrace("https://[2606:4700:4700::1111]/cdn-cgi/trace", 3500) })
-            val fPure = pool.submit(Callable { IpGeo.fetchIpPureInfo(5000) })
-            val fInfo = pool.submit(Callable { IpGeo.fetchIpInfo(5000) })
+            val fAi = pool.submit(Callable { IpGeo.fetchCloudflareTrace("https://claude.ai/cdn-cgi/trace", AUDIT_SOURCE_TIMEOUT_MS) })
+            val fCom = pool.submit(Callable { IpGeo.fetchCloudflareTrace("https://claude.com/cdn-cgi/trace", AUDIT_SOURCE_TIMEOUT_MS) })
+            val fV4 = pool.submit(Callable { IpGeo.fetchCloudflareTrace("https://1.1.1.1/cdn-cgi/trace", AUDIT_SOURCE_TIMEOUT_MS) })
+            val fV6 = pool.submit(Callable { IpGeo.fetchCloudflareTrace("https://[2606:4700:4700::1111]/cdn-cgi/trace", AUDIT_V6_TIMEOUT_MS) })
+            val fPure = pool.submit(Callable { IpGeo.fetchIpPureInfo(AUDIT_SOURCE_TIMEOUT_MS) })
+            val fInfo = pool.submit(Callable { IpGeo.fetchIpInfo(AUDIT_SOURCE_TIMEOUT_MS) })
+            val fApiIs = pool.submit(Callable { IpGeo.fetchIpApiIs(AUDIT_SOURCE_TIMEOUT_MS) })
+            val fWhois = pool.submit(Callable { IpGeo.fetchIpWhoIs(null, AUDIT_SOURCE_TIMEOUT_MS) })
 
-            fun <T> await(f: java.util.concurrent.Future<T>, ms: Long): T? =
-                try { f.get(ms, TimeUnit.MILLISECONDS) } catch (_: Throwable) { null }
+            fun <T> await(f: java.util.concurrent.Future<T>, maxMs: Long = 5000L): T? {
+                if (f.isDone) return try { f.get() } catch (_: Throwable) { null }
+                val rem = minOf(maxMs, (deadlineMs - System.currentTimeMillis()).coerceAtLeast(0L))
+                if (rem <= 0L) {
+                    return if (f.isDone) try { f.get() } catch (_: Throwable) { null } else null
+                }
+                return try { f.get(rem, TimeUnit.MILLISECONDS) } catch (_: Throwable) { null }
+            }
 
-            val ai = await(fAi, 5500)
-            val com = await(fCom, 5500)
-            val v4 = await(fV4, 5000)
-            val v6 = await(fV6, 4000)
-            val pure = await(fPure, 5500)
-            val info = await(fInfo, 5500)
+            val ai = await(fAi, 5000L)
+            val com = await(fCom, 5000L)
+            val v4 = await(fV4, 5000L)
+            val v6 = await(fV6, 4000L)
+            val pure = await(fPure, 5000L)
+            val info = await(fInfo, 5000L)
+            val apiIs = await(fApiIs, 5000L)
+            val whois = await(fWhois, 5000L)
 
             val report = IpAuditEvaluator.buildReport(
                 claudeAiTrace = ai,
@@ -430,12 +559,19 @@ object IpAudit {
                 duetScoped = hookState.duetInScope,
                 config = config,
                 isEn = isEn,
+                ipApiIs = apiIs,
+                ipWho = whois,
+                cached = cached,
             )
-            val exitIso = listOfNotNull(ai?.country, com?.country, pure?.country, info?.country, v4?.country)
+            val exitIso = listOfNotNull(ai?.country, com?.country, pure?.country, info?.country, apiIs?.country, whois?.country, v4?.country)
                 .map { it.trim().uppercase(Locale.ROOT) }
                 .firstOrNull { it.length == 2 && it[0] in 'A'..'Z' && it[1] in 'A'..'Z' }
                 .orEmpty()
+            val auditIp = listOfNotNull(pure?.ip, info?.ip, apiIs?.ip, whois?.ip, ai?.ip, com?.ip, v4?.ip)
+                .firstOrNull { it.isNotBlank() }
+                .orEmpty()
             lastExitCountryIso = exitIso
+            lastAuditIp = auditIp
             lastReport = report
             report
         } finally {
