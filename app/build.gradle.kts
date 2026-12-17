@@ -156,7 +156,7 @@ val releaseCertSha256 = envCertSha256.ifBlank {
     }
 }
 
-val releaseVersionCode = 54
+val releaseVersionCode = 55
 val overrideCode = providers.gradleProperty("versionCodeOverride").orNull?.toIntOrNull()
 val localVersionFile = rootProject.file(".local-version.properties")
 val isLocalDebugBuild = System.getenv("CI") == null && gradle.startParameter.taskNames.any { task ->
@@ -196,7 +196,7 @@ android {
         minSdk = 27
         targetSdk = 36
         versionCode = overrideCode ?: if (isLocalDebugBuild) effectiveDebugVersionCode else releaseVersionCode
-        versionName = "2.3.3"
+        versionName = "2.3.4"
         buildConfigField("boolean", "HAS_PRIVATE_CORE", usePrivateCore.toString())
         buildConfigField("String", "SUPPORTED_LOCALES", "\"${packagedLocaleTags.joinToString(",")}\"")
         if (usePrivateNative) {

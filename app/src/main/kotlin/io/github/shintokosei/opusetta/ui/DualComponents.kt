@@ -274,6 +274,7 @@ fun DualBadge(
                 fontWeight = FontWeight.Medium,
                 color = contentColor,
                 maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
             )
         } else {
             M3Text(
@@ -282,6 +283,7 @@ fun DualBadge(
                 fontWeight = FontWeight.Medium,
                 color = contentColor,
                 maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
             )
         }
     }

@@ -318,7 +318,7 @@ fun OverviewTab(
                     }
                 }
 
-                // Bottom row: Left = IP type badge (+ optional sync), Right = 本机IP体检
+                // Bottom row: Left = IP type badge, Right = 本机IP体检
                 Spacer(Modifier.height(12.dp))
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -352,15 +352,6 @@ fun OverviewTab(
                                 contentColor = if (isDanger) dangerFg else statusColors.ok,
                             )
                         }
-                        val matched = ip?.let { config.findRegionByIso(it.country) }
-                        if (matched != null && !matched.iso.equals(activeRegion.iso, ignoreCase = true)) {
-                            DualActionButton(
-                                engine = engine,
-                                text = s.applyMatchedRegion,
-                                primary = false,
-                                onClick = { controller.selectRegion(matched.id) },
-                            )
-                        }
                     }
 
                     Spacer(Modifier.width(8.dp))
@@ -373,6 +364,24 @@ fun OverviewTab(
                             controller.runIpAudit(config, hookState)
                         },
                     )
+                }
+
+                // Optional sync action on its own row so it never gets squeezed by the badge / audit button
+                val matched = ip?.let { config.findRegionByIso(it.country) }
+                if (matched != null && !matched.iso.equals(activeRegion.iso, ignoreCase = true)) {
+                    Spacer(Modifier.height(8.dp))
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.End,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        DualActionButton(
+                            engine = engine,
+                            text = s.applyMatchedRegion,
+                            primary = false,
+                            onClick = { controller.selectRegion(matched.id) },
+                        )
+                    }
                 }
 
                 if (ip != null && ip.isHostingEffective()) {
