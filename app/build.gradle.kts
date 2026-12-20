@@ -1,3 +1,14 @@
+/*
+ * SPDX-License-Identifier: LicenseRef-SCNC-1.0
+ *
+ * Copyright (c) 2026 ShintoKosei (NL8526)
+ *
+ * Licensed under the Strong Copyleft + No Claude License, Version 1.0 (SCNC-1.0).
+ * Derivatives must disclose Corresponding Source under SCNC-1.0.
+ * Zero rights granted to Anthropic, PBC or Claude models/tools (Sections 2.1-2.6;
+ * no personal-tool/IDE exception, and verbal author waivers are void; see LICENSE).
+ */
+
 import org.gradle.api.DefaultTask
 import org.gradle.api.file.DirectoryProperty
 import org.gradle.api.file.RegularFileProperty
@@ -57,6 +68,22 @@ abstract class GenerateZhStringsMirrorTask : DefaultTask() {
             appendLine("</locale-config>")
         }
         localesConfig.writeText(xml, Charsets.UTF_8)
+    }
+}
+
+abstract class PackageScncLicenseTask : DefaultTask() {
+    @get:InputFile
+    @get:PathSensitive(PathSensitivity.RELATIVE)
+    abstract val licenseFile: RegularFileProperty
+
+    @get:OutputDirectory
+    abstract val outputResourcesDir: DirectoryProperty
+
+    @TaskAction
+    fun copyLicense() {
+        val dst = File(outputResourcesDir.get().asFile, "META-INF/LICENSE-SCNC-1.0.txt")
+        dst.parentFile.mkdirs()
+        licenseFile.get().asFile.copyTo(dst, overwrite = true)
     }
 }
 
@@ -156,7 +183,7 @@ val releaseCertSha256 = envCertSha256.ifBlank {
     }
 }
 
-val releaseVersionCode = 55
+val releaseVersionCode = 56
 val overrideCode = providers.gradleProperty("versionCodeOverride").orNull?.toIntOrNull()
 val localVersionFile = rootProject.file(".local-version.properties")
 val isLocalDebugBuild = System.getenv("CI") == null && gradle.startParameter.taskNames.any { task ->
@@ -196,7 +223,7 @@ android {
         minSdk = 27
         targetSdk = 36
         versionCode = overrideCode ?: if (isLocalDebugBuild) effectiveDebugVersionCode else releaseVersionCode
-        versionName = "2.3.4"
+        versionName = "2.3.5"
         buildConfigField("boolean", "HAS_PRIVATE_CORE", usePrivateCore.toString())
         buildConfigField("String", "SUPPORTED_LOCALES", "\"${packagedLocaleTags.joinToString(",")}\"")
         if (usePrivateNative) {
@@ -325,7 +352,7 @@ android {
 
     packaging {
         resources {
-            excludes += "/META-INF/{AL2.0,LGPL2.1}"
+            excludes += "/META-INF/AL2.0"
             excludes += "/META-INF/*.version"
             excludes += "/META-INF/**/LICENSE.txt"
             excludes += "/META-INF/com/android/build/gradle/app-metadata.properties"
@@ -360,10 +387,21 @@ androidComponents {
             mirrorTask,
             GenerateZhStringsMirrorTask::outputResDir,
         )
+        val licenseTask = tasks.register<PackageScncLicenseTask>("package${cap}ScncLicense") {
+            licenseFile.set(rootProject.layout.projectDirectory.file("LICENSE"))
+        }
+        variant.sources.resources?.addGeneratedSourceDirectory(
+            licenseTask,
+            PackageScncLicenseTask::outputResourcesDir,
+        )
         tasks.matching { it.name == "test${cap}UnitTest" }.configureEach {
             dependsOn(mirrorTask)
         }
     }
+}
+
+tasks.matching { it.name == "check" }.configureEach {
+    dependsOn(rootProject.tasks.named("checkLicenseHeaders"))
 }
 
 dependencies {

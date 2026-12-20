@@ -259,8 +259,8 @@
     <string name="about_source_summary">GitHub에서 소스 코드 보기</string>
     <string name="about_translate_title">번역 기여</string>
     <string name="about_translate_summary">Weblate에서 Opusetta 번역에 참여하기</string>
-    <string name="about_licenses_title">오픈소스 라이선스</string>
-    <string name="about_licenses_summary">사용된 서드파티 라이브러리 및 라이선스 고지 보기</string>
+    <string name="about_licenses_title">라이선스 및 고지</string>
+    <string name="about_licenses_summary">SCNC-1.0 (Strong Copyleft) · 앱 및 서드파티 라이선스 고지 보기</string>
     <string name="about_releases_title">업데이트 확인</string>
     <string name="about_releases_summary">최신 GitHub 릴리스 및 다운로드 채널 확인</string>
     <string name="auto_check_updates_title">자동 업데이트 확인</string>

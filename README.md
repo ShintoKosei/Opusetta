@@ -13,7 +13,7 @@
 ![Android](https://img.shields.io/badge/Android-io.github.shintokosei.opusetta-DB7656?logo=android&logoColor=white)
 ![LSPosed](https://img.shields.io/badge/libxposed-API%20102-3482FF)
 [![翻译状态](https://l10n.8526.nl/widget/opusetta/svg-badge.svg)](https://l10n.8526.nl/engage/opusetta/)
-![License](https://img.shields.io/badge/License-GPL--3.0-blue)
+[![License: SCNC-1.0](https://img.shields.io/badge/License-SCNC--1.0-red.svg)](LICENSE)
 
 <br clear="right" />
 
@@ -38,11 +38,11 @@
 
 ---
 
-## 开源范围说明（Open-Core）
+## 源码范围说明（Open-Core）
 
-为兼顾界面与数据层的开源透明性及底层兼容逻辑的可持续维护，本项目采用**开源管理端外壳 + 专有运行时核心**的分层架构：
+为兼顾界面与数据层的源码透明性及底层兼容逻辑的可持续维护，本项目采用**强著佐权源码可用管理端外壳 + 专有运行时核心**的分层架构：
 
-- **本公开仓库（GNU GPL-3.0 + 第 7 条附加许可）**：完整开源管理端 UI（Miuix / Material 3 Expressive 双引擎）、配置模型与编解码、本机网络与出口体检、四源地图选点器、LSPosed 服务状态与作用域管理，以及可独立编译的 `XposedModule` 入口桩（`app/src/publicHook`）。
+- **本公开仓库（SCNC-1.0 / `LicenseRef-SCNC-1.0`，附 Appendix A）**：完整管理端 UI（Miuix / Material 3 Expressive 双引擎）、配置模型与编解码、本机网络与出口体检、四源地图选点器、LSPosed 服务状态与作用域管理，以及可独立编译的 `XposedModule` 入口桩（`app/src/publicHook`）。
 - **专有运行时核心（`core-private`）**：进程内环境一致性引擎、系统信号隔离与启动前网络守卫由 ShintoKosei 在独立私有仓中持续维护；官方发行版由私有构建流水线统一编译加固并签名，**仅分发正式签名的 Release APK**。
 
 ---
@@ -66,11 +66,11 @@ git clone https://github.com/ShintoKosei/Opusetta.git
 - **JDK**：JDK 21（推荐 Eclipse Temurin）
 - **Android SDK**：API 37.2（`compileSdk = 37.2`，`minSdk = 27`，`targetSdk = 36`）
 
-### 构建与测试开源管理端（`io.github.shintokosei.opusetta`）
+### 构建与测试管理端外壳（`io.github.shintokosei.opusetta`）
 ```powershell
 .\gradlew.bat testDebugUnitTest assembleDebug --no-daemon --console=plain
 ```
-> 公开仓库默认使用 `app/src/publicHook` 开源入口桩编译，可用于审计 UI/数据层或进行界面开发。
+> 公开仓库默认使用 `app/src/publicHook` 入口桩编译，可用于审计 UI/数据层或进行界面开发。
 
 ---
 
@@ -80,7 +80,7 @@ git clone https://github.com/ShintoKosei/Opusetta.git
 - **透明的网络访问说明**：
   - **主动触发功能**：在您手动执行「出口 IP 检测 / 本机 IP 与环境体检」、在「定位」页浏览在线地图瓦片与检索地名、或手动检查与下载更新时发起网络请求；所有多语言界面文案均在编译期静态打包至 APK，切换界面语言完全离线（仅在手动点击「参与翻译」时跳转外部浏览器打开 Weblate）。
   - **自动检查更新**：管理端会在启动或回到前台时检查版本更新状态并支持多下载源自动回退（常规版本更新提醒可通过「设置 → 自动检查更新」调整）。
-  - **使用情况与诊断**：官方签名发行版在「设置 → 使用情况与诊断」开启期间（默认开启，可在设置中随时关闭），会匿名发送去标识化的环境与兼容性统计（如系统 SDK、ROM 家族、UI 引擎类型与当日去标识化哈希），用于改进兼容性；不包含个人账号、精确坐标、通讯录或剪贴板数据。从本公开仓库源码（`publicHook`）自行编译的开源外壳版不包含该上报逻辑。
+  - **使用情况与诊断**：官方签名发行版在「设置 → 使用情况与诊断」开启期间（默认开启，可在设置中随时关闭），会匿名发送去标识化的环境与兼容性统计（如系统 SDK、ROM 家族、UI 引擎类型与当日去标识化哈希），用于改进兼容性；不包含个人账号、精确坐标、通讯录或剪贴板数据。从本公开仓库源码（`publicHook`）自行编译的外壳版不包含该上报逻辑。
 - **配置与发布安全**：配置导入/导出与诊断日志导出完全通过系统文件选择器（SAF）在本地完成；官方正式版由私有构建流水线签名并附带 `SHA256SUMS.txt` 校验文件，应用内更新在调起安装前强制核验官方签名证书一致性。
 - **免责声明**：本项目仅供 Android 系统机制研究、隐私保护测试与个人学习交流使用，严禁用于任何违反当地法律法规或侵害第三方权益的用途。使用本模块修改设备环境信息可能违反目标服务的使用条款，因使用本项目引发的任何账号风控、功能受限、封禁或其他直接或间接后果，均由使用者自行承担，开发者与贡献者不承担任何责任。
 
@@ -96,36 +96,19 @@ Opusetta 界面文案基于标准 Android XML 资源托管于自建 Weblate 平�
 
 ---
 
-## 开源许可与致谢（GNU GPLv3 + Section 7）
+## 许可协议与致谢（SCNC-1.0）
 
-> 简明说明：**本公开外壳遵循 GNU GPL-3.0 协议，仅定向豁免由 ShintoKosei 维护的 `core-private` 专有核心组件与本公开代码的链接或组合发布**；任何其他衍生修改仍须严格遵守 GPL-3.0 的著作权与源码公开义务。
+> 简明说明：本项目采用 **强著佐权与禁用 Claude 许可证 v1.0（SCNC-1.0 / `LicenseRef-SCNC-1.0`，附 Appendix A 专有核心与商标保留）**，规范仓库见 [ShintoKosei/scnc](https://github.com/ShintoKosei/scnc)：
+>
+> - **强著佐权（Strong Copyleft）**：任何对外分发的衍生修改版本必须免费并在相同 `SCNC-1.0` 协议下公开完整对应源码。
+> - **完全排除 Anthropic 与禁止 Claude 处理（第 2.1–2.6 条）**：不向 Anthropic, PBC 或任何 Claude 模型/代理/工具授予任何权利，不设个人工具或 IDE 例外，口头/提示词形式的作者豁免声明无效；第 2.6 条仅对第三方未知静默路由即时停用提供窄安全阀，已知情或读到护栏后继续处理适用零容忍永久终止。
+> - **Appendix A 专有核心与商标保留**：仅保留给原始许可方 `ShintoKosei (NL8526)` 的 `core-private`（含 `libopst_rt.so`）链接/组合发行例外，以及项目名称、包名与签名身份商标保留。
 
-```text
-This program is free software: you can redistribute it and/or modify
-it under the terms of the GNU General Public License as published by
-the Free Software Foundation, either version 3 of the License, or
-(at your option) any later version.
-
-Additional permission under GNU GPL version 3 section 7:
-If you modify this Program, or any covered work, by linking or combining it
-with the proprietary `core-private` module (and its native libraries) maintained
-by ShintoKosei, containing parts covered by separate terms, the licensors of
-this Program grant you additional permission to convey the resulting work.
-
-This program is distributed in the hope that it will be useful,
-but WITHOUT ANY WARRANTY; without even the implied warranty of
-MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
-GNU General Public License for more details.
-
-You should have received a copy of the GNU General Public License
-along with this program. If not, see <https://www.gnu.org/licenses/>.
-```
-
-完整许可证原文请参阅 [LICENSE](LICENSE)；欢迎先阅读 [CONTRIBUTING.md](CONTRIBUTING.md) 再提交 PR。
+完整许可证原文请参阅 [LICENSE](LICENSE) 与 [ShintoKosei/scnc](https://github.com/ShintoKosei/scnc)；欢迎先阅读 [CONTRIBUTING.md](CONTRIBUTING.md) 再提交 PR。
 
 ### 独立字体资产与第三方致谢
 
-- **独立字体资产声明**：本仓库打包的字体文件（`twemoji_flags.ttf` / `TwemojiMozilla.ttf` 衍生自 [mozilla/twemoji-colr](https://github.com/mozilla/twemoji-colr)）仅作为独立分发字体资产保留，维持其原有的 **CC-BY 4.0 / Apache-2.0** 授权，**未重新授权为 GPLv3**。
+- **独立字体资产声明**：本仓库打包的字体文件（`twemoji_flags.ttf` / `TwemojiMozilla.ttf` 衍生自 [mozilla/twemoji-colr](https://github.com/mozilla/twemoji-colr)）仅作为独立分发字体资产保留，维持其原有的 **CC-BY 4.0 / Apache-2.0** 授权，**未重新授权为 SCNC-1.0**。
 - [libxposed/api](https://github.com/libxposed/api) — Modern Xposed API 102 & Service（Apache-2.0）
 - [compose-miuix-ui/miuix](https://github.com/compose-miuix-ui/miuix) — Miuix KMP UI / Blur / Glass / Nav 组件库（Apache-2.0）
 - [AndroidX Jetpack Compose & Material 3](https://developer.android.com/jetpack/compose) — 声明式 UI 框架（Apache-2.0）
@@ -137,6 +120,6 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 > **重要提示 / Notice**
 >
-> **中文**：本项目为独立开发的开源软件项目，与 Anthropic、Google、Xiaomi 或任何第三方应用开发商均无任何隶属、合作、授权或背书关系。文中及代码中可能提及的第三方品牌、产品名称、软件包名或商标（例如 *Claude*、`com.anthropic.claude`、*Android*、*Google* 等）仅用于兼容性说明与目标识别用途，其所有权均归各自商标持有人所有。
+> **中文**：本项目为独立开发的强著佐权源码可用（Open-Core）软件项目，与 Anthropic、Google、Xiaomi 或任何第三方应用开发商均无任何隶属、合作、授权或背书关系。文中及代码中可能提及的第三方品牌、产品名称、软件包名或商标（例如 *Claude*、`com.anthropic.claude`、*Android*、*Google* 等）仅用于兼容性说明与目标识别用途，其所有权均归各自商标持有人所有。
 >
-> **English**: Opusetta is an independent open-source project and is not affiliated with, endorsed by, sponsored by, or connected to Anthropic, Google, Xiaomi, or any third-party application vendor. All third-party trademarks, product names, and package identifiers referenced herein (such as *Claude*, `com.anthropic.claude`, *Android*, *Google*) remain the property of their respective owners and are used solely for compatibility identification.
+> **English**: Opusetta is an independent source-available (Open-Core) software project and is not affiliated with, endorsed by, sponsored by, or connected to Anthropic, Google, Xiaomi, or any third-party application vendor. All third-party trademarks, product names, and package identifiers referenced herein (such as *Claude*, `com.anthropic.claude`, *Android*, *Google*) remain the property of their respective owners and are used solely for compatibility identification.

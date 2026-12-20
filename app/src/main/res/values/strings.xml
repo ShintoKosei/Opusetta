@@ -261,8 +261,8 @@
     <string name="about_source_summary">在 GitHub 上查看源代码</string>
     <string name="about_translate_title">贡献翻译</string>
     <string name="about_translate_summary">在 Weblate 上帮助将 Opusetta 翻译为更多语言</string>
-    <string name="about_licenses_title">开放源代码许可</string>
-    <string name="about_licenses_summary">查看本应用所使用的第三方开源库及其许可证信息</string>
+    <string name="about_licenses_title">许可协议与声明</string>
+    <string name="about_licenses_summary">SCNC-1.0 (Strong Copyleft) · 查看本应用与第三方库许可信息</string>
     <string name="about_releases_title">检测与获取更新</string>
     <string name="about_releases_summary">检查 GitHub 最新版本并查看发布渠道</string>
     <string name="auto_check_updates_title">自动检查更新</string>

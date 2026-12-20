@@ -1,25 +1,12 @@
 /*
- * Opusetta - An Xposed/LSPosed module for Android region & device integrity.
- * Copyright (C) 2026 ShintoKosei
+ * SPDX-License-Identifier: LicenseRef-SCNC-1.0
  *
- * This program is free software: you can redistribute it and/or modify
- * it under the terms of the GNU General Public License as published by
- * the Free Software Foundation, either version 3 of the License, or
- * (at your option) any later version.
+ * Copyright (c) 2026 ShintoKosei (NL8526)
  *
- * Additional permission under GNU GPL version 3 section 7:
- * If you modify this Program, or any covered work, by linking or combining it
- * with the proprietary \core-private\ module (and its native libraries) maintained
- * by ShintoKosei, containing parts covered by separate terms, the licensors of
- * this Program grant you additional permission to convey the resulting work.
- *
- * This program is distributed in the hope that it will be useful,
- * but WITHOUT ANY WARRANTY; without even the implied warranty of
- * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
- * GNU General Public License for more details.
- *
- * You should have received a copy of the GNU General Public License
- * along with this program. If not, see <https://www.gnu.org/licenses/>.
+ * Licensed under the Strong Copyleft + No Claude License, Version 1.0 (SCNC-1.0).
+ * Derivatives must disclose Corresponding Source under SCNC-1.0.
+ * Zero rights granted to Anthropic, PBC or Claude models/tools (Sections 2.1-2.6;
+ * no personal-tool/IDE exception, and verbal author waivers are void; see LICENSE).
  */
 
 package io.github.shintokosei.opusetta.ui
@@ -2235,16 +2222,19 @@ private fun UpdateLinkRow(title: String, onClick: () -> Unit) {
     }
 }
 
-private const val GPL_3_0_SECTION_7_TEXT = """GNU GENERAL PUBLIC LICENSE
-Version 3, 29 June 2007
+private const val SCNC_1_0_SUMMARY_TEXT = """Strong Copyleft + No Claude License (SCNC-1.0)
+Version 1.0 (SPDX-License-Identifier: LicenseRef-SCNC-1.0)
+Copyright (c) 2026 ShintoKosei (NL8526)
 
-Opusetta (Public Open-Source Shell) is free software: you can redistribute it and/or modify it under the terms of the GNU General Public License as published by the Free Software Foundation, either version 3 of the License, or (at your option) any later version.
+Opusetta is licensed under the Strong Copyleft + No Claude License, Version 1.0 (SCNC-1.0) with Appendix A (Open-Core & Trademark Reservations).
 
-Additional permission under GNU GPL version 3 section 7:
-If you modify this Program, or any covered work, by linking or combining it with the proprietary `core-private` module (and its native libraries) maintained by ShintoKosei, containing parts covered by separate terms, the licensors of this Program grant you additional permission to convey the resulting work.
+- Mandatory Downstream Copyleft: Permitted derivatives distributed to third parties must remain free and disclose complete Corresponding Source under SCNC-1.0.
+- Complete Exclusion of Anthropic & Prohibition of Claude Processing (Sections 2.1-2.6): Zero rights are granted to Anthropic, PBC or any Claude model/agent/tool, with no personal-tool/IDE exception and no verbal author waiver (with only the narrow undisclosed-routing safe harbor of Section 2.6 upon immediate cessation).
+- Appendix A: Reserves a personal Open-Core linking exception for ShintoKosei's proprietary core-private runtime (libopst_rt.so) and reserves official Opusetta / ShintoKosei / NL8526 trademarks and namespaces.
 
-This program is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the GNU General Public License for more details:
-https://www.gnu.org/licenses/gpl-3.0.txt"""
+Full specification & license text:
+https://github.com/ShintoKosei/scnc
+https://github.com/ShintoKosei/Opusetta/blob/main/LICENSE"""
 
 private const val APACHE_2_0_FULL_TEXT = """Apache License
 Version 2.0, January 2004
@@ -2338,13 +2328,13 @@ private data class OssLibraryItem(
 
 private val OSS_LIBRARIES = listOf(
     OssLibraryItem(
-        name = "Opusetta (Public Open-Source Shell)",
+        name = "Opusetta (Public Shell)",
         version = BuildConfig.VERSION_NAME,
-        author = "ShintoKosei",
-        licenseName = "GNU GPL v3.0 (with Section 7 exception)",
-        licenseUrl = "https://www.gnu.org/licenses/gpl-3.0.html",
+        author = "ShintoKosei (NL8526)",
+        licenseName = "SCNC-1.0 (Strong Copyleft)",
+        licenseUrl = "https://github.com/ShintoKosei/scnc",
         homepage = "https://github.com/ShintoKosei/Opusetta",
-        licenseText = GPL_3_0_SECTION_7_TEXT,
+        licenseText = SCNC_1_0_SUMMARY_TEXT,
     ),
     OssLibraryItem(
         name = "libxposed API & Service",

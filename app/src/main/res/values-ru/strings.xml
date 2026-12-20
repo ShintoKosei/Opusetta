@@ -259,8 +259,8 @@
     <string name="about_source_summary">Открыть исходный код на GitHub</string>
     <string name="about_translate_title">Помочь с переводом</string>
     <string name="about_translate_summary">Перевести Opusetta на Weblate</string>
-    <string name="about_licenses_title">Лицензии открытого ПО</string>
-    <string name="about_licenses_summary">Сторонние библиотеки и тексты лицензий</string>
+    <string name="about_licenses_title">Лицензии и уведомления</string>
+    <string name="about_licenses_summary">SCNC-1.0 (Strong Copyleft) · Просмотр лицензий приложения и сторонних библиотек</string>
     <string name="about_releases_title">Проверка обновлений</string>
     <string name="about_releases_summary">Проверить последний релиз на GitHub и зеркала</string>
     <string name="auto_check_updates_title">Автопроверка обновлений</string>

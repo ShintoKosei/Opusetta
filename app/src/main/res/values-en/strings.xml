@@ -259,8 +259,8 @@
     <string name="about_source_summary">View source on GitHub</string>
     <string name="about_translate_title">Contribute Translation</string>
     <string name="about_translate_summary">Help translate Opusetta on Weblate</string>
-    <string name="about_licenses_title">Open Source Licenses</string>
-    <string name="about_licenses_summary">View third-party libraries and license notices</string>
+    <string name="about_licenses_title">Licenses &amp; Notices</string>
+    <string name="about_licenses_summary">SCNC-1.0 (Strong Copyleft) · View app &amp; third-party licenses</string>
     <string name="about_releases_title">Check &amp; Get Updates</string>
     <string name="about_releases_summary">Check latest GitHub release and download channels</string>
     <string name="auto_check_updates_title">Auto Check Updates</string>

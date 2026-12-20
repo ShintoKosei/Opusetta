@@ -259,8 +259,8 @@
     <string name="about_source_summary">Ver o código-fonte no GitHub</string>
     <string name="about_translate_title">Contribuir com traduções</string>
     <string name="about_translate_summary">Ajude a traduzir o Opusetta no Weblate</string>
-    <string name="about_licenses_title">Licenças de código aberto</string>
-    <string name="about_licenses_summary">Ver bibliotecas de terceiros e avisos de licença</string>
+    <string name="about_licenses_title">Licenças e avisos</string>
+    <string name="about_licenses_summary">SCNC-1.0 (Strong Copyleft) · Ver licenças do app e de terceiros</string>
     <string name="about_releases_title">Verificar atualizações</string>
     <string name="about_releases_summary">Conferir a versão mais recente no GitHub e canais de download</string>
     <string name="auto_check_updates_title">Verificação automática</string>

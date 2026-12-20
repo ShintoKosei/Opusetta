@@ -259,8 +259,8 @@
     <string name="about_source_summary">GitHub でソースコードを表示</string>
     <string name="about_translate_title">翻訳に貢献</string>
     <string name="about_translate_summary">Weblate で Opusetta の多言語翻訳に協力</string>
-    <string name="about_licenses_title">オープンソースライセンス</string>
-    <string name="about_licenses_summary">使用しているサードパーティライブラリとライセンス情報</string>
+    <string name="about_licenses_title">ライセンスと通知</string>
+    <string name="about_licenses_summary">SCNC-1.0 (Strong Copyleft) · アプリとサードパーティのライセンス情報</string>
     <string name="about_releases_title">アップデートの確認</string>
     <string name="about_releases_summary">GitHub の最新リリースとダウンロード経路を確認</string>
     <string name="auto_check_updates_title">自動でアップデートを確認</string>

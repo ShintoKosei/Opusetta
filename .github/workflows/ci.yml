@@ -1,4 +1,4 @@
-name: Open-Source Shell CI
+name: Public Shell CI
 
 on:
   push:
@@ -23,7 +23,7 @@ concurrency:
 
 jobs:
   shell-check:
-    name: Build & Test Open-Source Shell
+    name: Build & Test Public Shell
     runs-on: ubuntu-24.04
     if: >-
       ${{
@@ -72,6 +72,7 @@ jobs:
           set -euo pipefail
           chmod +x gradlew
           ./gradlew \
+            checkLicenseHeaders \
             testDebugUnitTest \
             assembleDebug \
             --stacktrace \
