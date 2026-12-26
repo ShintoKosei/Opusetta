@@ -226,4 +226,64 @@ class IpGeoParseTest {
         assertFalse(biz.risky)
         assertEquals(18, biz.effectiveRiskScore())
     }
+
+    @Test
+    fun queryStealthTier0ShortCircuitsAndFallsBackCleanly() {
+        val us = IpGeo.Result("198.51.100.1", "US", colo = "LAX")
+        val jp = IpGeo.Result("203.0.113.2", "JP", colo = "NRT")
+        val usRep = us.copy(isp = "Frontier", asn = "AS5650", isResidential = true, source = "IPPure")
+
+        // 1. Mismatch short-circuit skips BOTH fallback race and reputation chain
+        var fbCalls = 0
+        var repCalls = 0
+        val r1 = IpGeo.queryStealthTier0(
+            includeReputation = true,
+            shouldShortCircuit = { it.country != "US" },
+            tier0Fetcher = { jp },
+            fallbackRaceFetcher = { fbCalls++; us },
+            reputationFetcher = { _, _ -> repCalls++; usRep },
+        )
+        assertEquals("JP", r1?.country)
+        assertEquals(0, fbCalls)
+        assertEquals(0, repCalls)
+
+        // 2. includeReputation=false skips reputation chain even on region match
+        fbCalls = 0; repCalls = 0
+        val r2 = IpGeo.queryStealthTier0(
+            includeReputation = false,
+            shouldShortCircuit = { it.country != "US" },
+            tier0Fetcher = { us },
+            fallbackRaceFetcher = { fbCalls++; jp },
+            reputationFetcher = { _, _ -> repCalls++; usRep },
+        )
+        assertEquals("US", r2?.country)
+        assertEquals(0, fbCalls)
+        assertEquals(0, repCalls)
+
+        // 3. Matched + includeReputation=true escalates to reputation without fallback race
+        fbCalls = 0; repCalls = 0
+        val r3 = IpGeo.queryStealthTier0(
+            includeReputation = true,
+            shouldShortCircuit = { it.country != "US" },
+            tier0Fetcher = { us },
+            fallbackRaceFetcher = { fbCalls++; jp },
+            reputationFetcher = { _, _ -> repCalls++; usRep },
+        )
+        assertEquals("IPPure", r3?.source)
+        assertEquals(0, fbCalls)
+        assertEquals(1, repCalls)
+
+        // 4. Tier-0 failure triggers fallback race and respects short-circuit
+        fbCalls = 0; repCalls = 0
+        val r4 = IpGeo.queryStealthTier0(
+            includeReputation = true,
+            shouldShortCircuit = { it.country != "US" },
+            tier0Fetcher = { null },
+            fallbackRaceFetcher = { fbCalls++; jp },
+            reputationFetcher = { _, _ -> repCalls++; usRep },
+        )
+        assertEquals("JP", r4?.country)
+        assertEquals(1, fbCalls)
+        assertEquals(0, repCalls)
+    }
 }

@@ -28,6 +28,7 @@ data class InstalledAppItem(
     val packageName: String,
     val label: String,
     val isSystem: Boolean,
+    val versionName: String = "",
 )
 
 object InstalledAppsLoader {
@@ -44,10 +45,17 @@ object InstalledAppsLoader {
                     (info.flags and ApplicationInfo.FLAG_UPDATED_SYSTEM_APP) == 0
                 val label = runCatching { pm.getApplicationLabel(info).toString() }
                     .getOrDefault(info.packageName)
+                val verName = if (info.packageName in ModuleConfig.ADAPTED_TARGET_VERSIONS) {
+                    runCatching { pm.getPackageInfo(info.packageName, 0).versionName.orEmpty().trim() }
+                        .getOrDefault("")
+                } else {
+                    ""
+                }
                 InstalledAppItem(
                     packageName = info.packageName,
                     label = label.ifBlank { info.packageName },
                     isSystem = isSys,
+                    versionName = verName,
                 )
             }
             .sortedWith(

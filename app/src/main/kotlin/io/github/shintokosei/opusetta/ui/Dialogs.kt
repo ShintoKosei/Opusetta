@@ -26,14 +26,9 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Text as M3Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -43,6 +38,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import android.os.Build
+import com.nl8526.opuix.components.SuperBottomSheet
+import com.nl8526.opuix.components.TextField as OpuixTextField
 import io.github.shintokosei.opusetta.model.AppOverride
 import io.github.shintokosei.opusetta.model.BuildFingerprint
 import io.github.shintokosei.opusetta.model.HookFeatures
@@ -82,34 +79,15 @@ fun DualModalDialog(
                 content = content,
             )
         }
-    } else if (show) {
-        AlertDialog(
+    } else {
+        SuperBottomSheet(
+            visible = show,
             onDismissRequest = onDismiss,
-            shape = RoundedCornerShape(28.dp),
-            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-            title = {
-                Column {
-                    M3Text(title, style = MaterialTheme.typography.headlineSmall)
-                    if (!summary.isNullOrBlank()) {
-                        Spacer(Modifier.height(4.dp))
-                        M3Text(
-                            summary,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                }
-            },
-            text = {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .heightIn(max = 440.dp)
-                        .verticalScroll(rememberScrollState()),
-                    content = content,
-                )
-            },
-            confirmButton = {},
+            title = title,
+            description = summary,
+            maxHeightFraction = 0.88f,
+            scrollableContent = true,
+            content = content,
         )
     }
 }
@@ -141,12 +119,11 @@ internal fun DualFormInput(
             modifier = modifier.fillMaxWidth(),
         )
     } else {
-        OutlinedTextField(
+        OpuixTextField(
             value = value,
             onValueChange = onValueChange,
-            label = { M3Text(label) },
+            label = label,
             singleLine = true,
-            shape = RoundedCornerShape(14.dp),
             modifier = modifier.fillMaxWidth(),
         )
     }
@@ -678,8 +655,8 @@ private fun NearbyWifiPreviewDialog(
             listOf(
                 "libxposed API & Service" to "Apache License 2.0",
                 "Miuix (KMP UI / Blur / Glass)" to "Apache License 2.0",
-                "AndroidX Compose & Material 3" to "Apache License 2.0",
-                "Material Kolor (HCT Spec2025)" to "MIT License",
+                "Opuix (Warm-Paper Editorial UI)" to "Apache License 2.0",
+                "AndroidX Jetpack Compose" to "Apache License 2.0",
                 "Twemoji Mozilla (Flag Subset)" to "CC-BY 4.0 / Apache 2.0",
             ).forEach { (lib, lic) ->
                 DualMetricTile(engine = engine, label = lic, value = lib, modifier = Modifier.fillMaxWidth())

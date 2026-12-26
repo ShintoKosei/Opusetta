@@ -6,7 +6,7 @@
 
 **简体中文** · [English](README.en.md)
 
-基于最新 `libxposed` API 102 构建的现代化 Android 设备环境守卫模块。针对 Claude 等对地区与环境信号敏感的客户端，提供电信/SIM、时区、语言 / Configuration、GPS/融合定位（含微漂移）、设备型号（`Build.*`）、确定性 `ANDROID_ID`、Wi-Fi 信息净化与合成、非计费网络及代理/VPN 痕迹隐藏，并配备启动前断网熔断守卫、本机 IP 与环境体检及双 UI 引擎（Miuix / Material 3 Expressive）。
+基于最新 `libxposed` API 102 构建的现代化 Android 设备环境守卫模块。针对 Claude 等对地区与环境信号敏感的客户端，提供电信/SIM、时区、语言 / Configuration、GPS/融合定位（含微漂移）、设备型号（`Build.*`）、确定性 `ANDROID_ID`、Wi-Fi 信息净化与合成、非计费网络及代理/VPN 痕迹隐藏，并配备启动前断网熔断守卫、本机 IP 与环境体检及双 UI 引擎（Opuix / Miuix）。
 
 > **Opusetta** 由古典音乐中的 *Opus*（作品、乐章）与意大利语指小后缀 *-etta*（小巧、轻盈，如 *Operetta* 轻歌剧，亦呼应 *Sonatina* 小奏鸣曲的精巧曲式）拼合而成，意为**“一首轻巧的小品曲”**——既对应字标中 `Opus` 与 `etta` 的双色切分，也契合模块不足 4 MB、克制利落的体量。
 
@@ -34,7 +34,7 @@
 - **无锁配置实时生效与双框架原生适配**：依托 `libxposed` API 102 服务通道，运行期配置基于无锁内存快照在目标进程内实时生效（零主线程 I/O 阻塞，仅修改 `Build.*` 静态机型字段需重启目标应用）；主页支持 **LSPosed** 与 **Vector** 双向秒级激活状态检测、框架名称自动识别与一键作用域管理。
 - **本机 IP 与环境体检 + 四源地图搜索选点**：并行探测节点连通性、双栈网络与风险评分，支持出口 IP 自动联动伪装地区，并内置**伴随域名路由规则一键导出（Clash · Mihomo / Sing-box / v2rayNG）**；内置高德 / 百度 / 谷歌 / OpenStreetMap 四源免 Key 瓦片与多候选下拉搜索、经纬度直达及自动坐标纠偏。
 - **多地区预设、安全更新与隐私诊断**：内置多洲常用地区与机型预设，支持完整 JSON 导入/导出、应用内更新（普通更新轻量弹窗提醒、多源并发优选与官方签名证书强校验），以及零敏感信息诊断快照与本地日志即时清理。
-- **双 UI 引擎、动态取色与预测性返回**：支持 **Miuix**（含液态玻璃与实时高斯模糊）与 **Material 3 Expressive** 双界面引擎实时切换，内置莫奈 HCT 动态取色（Spec 2021 / Spec 2025）、10 种调色板样式及多种预测性返回动画。
+- **双 UI 引擎、动态取色与预测性返回**：支持 **Opuix**（极简扁平与流畅动效）与 **Miuix**（含液态玻璃与实时高斯模糊）双界面引擎实时切换，内置莫奈 HCT 动态取色（Spec 2021 / Spec 2025）、9 种调色板样式及多种预测性返回动画。
 
 ---
 
@@ -42,7 +42,7 @@
 
 为兼顾界面与数据层的源码透明性及底层兼容逻辑的可持续维护，本项目采用**强著佐权源码可用管理端外壳 + 专有运行时核心**的分层架构：
 
-- **本公开仓库（SCNC-1.0 / `LicenseRef-SCNC-1.0`，附 Appendix A）**：完整管理端 UI（Miuix / Material 3 Expressive 双引擎）、配置模型与编解码、本机网络与出口体检、四源地图选点器、LSPosed 服务状态与作用域管理，以及可独立编译的 `XposedModule` 入口桩（`app/src/publicHook`）。
+- **本公开仓库（SCNC-1.0 / `LicenseRef-SCNC-1.0`，附 Appendix A）**：完整管理端 UI（Opuix / Miuix 双引擎）、配置模型与编解码、本机网络与出口体检、四源地图选点器、LSPosed 服务状态与作用域管理，以及可独立编译的 `XposedModule` 入口桩（`app/src/publicHook`）。
 - **专有运行时核心（`core-private`）**：进程内环境一致性引擎、系统信号隔离与启动前网络守卫由 ShintoKosei 在独立私有仓中持续维护；官方发行版由私有构建流水线统一编译加固并签名，**仅分发正式签名的 Release APK**。
 
 ---
@@ -110,9 +110,9 @@ Opusetta 界面文案基于标准 Android XML 资源托管于自建 Weblate 平�
 
 - **独立字体资产声明**：本仓库打包的字体文件（`twemoji_flags.ttf` / `TwemojiMozilla.ttf` 衍生自 [mozilla/twemoji-colr](https://github.com/mozilla/twemoji-colr)）仅作为独立分发字体资产保留，维持其原有的 **CC-BY 4.0 / Apache-2.0** 授权，**未重新授权为 SCNC-1.0**。
 - [libxposed/api](https://github.com/libxposed/api) — Modern Xposed API 102 & Service（Apache-2.0）
+- [ShintoKosei/Opuix](https://github.com/ShintoKosei/Opuix) — Opuix Compose 极简 UI 组件库
 - [compose-miuix-ui/miuix](https://github.com/compose-miuix-ui/miuix) — Miuix KMP UI / Blur / Glass / Nav 组件库（Apache-2.0）
-- [AndroidX Jetpack Compose & Material 3](https://developer.android.com/jetpack/compose) — 声明式 UI 框架（Apache-2.0）
-- [jordond/MaterialKolor](https://github.com/jordond/MaterialKolor) — HCT 动态调色板算法（MIT）
+- [AndroidX Jetpack Compose](https://developer.android.com/jetpack/compose) — 声明式 UI 框架（Apache-2.0）
 
 ---
 

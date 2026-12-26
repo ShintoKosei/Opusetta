@@ -273,6 +273,39 @@ class AppController(
             lastAutoUpdateCheckAtMs = now
             checkForUpdates(force = true, openDialogOnAvailable = false, autoPrompt = true)
         }
+        if (installedApps.isNotEmpty()) {
+            refreshAdaptedAppVersions()
+        }
+    }
+
+    private fun refreshAdaptedAppVersions() {
+        val current = installedApps
+        if (current.isEmpty()) return
+        scope.launch {
+            val freshMap = withContext(Dispatchers.IO) {
+                val pm = context.packageManager
+                buildMap {
+                    for (pkg in ModuleConfig.ADAPTED_TARGET_VERSIONS.keys) {
+                        val ver = runCatching { pm.getPackageInfo(pkg, 0).versionName.orEmpty().trim() }
+                            .getOrDefault("")
+                        put(pkg, ver)
+                    }
+                }
+            }
+            var changed = false
+            val updated = current.map { item ->
+                val fresh = freshMap[item.packageName]
+                if (fresh != null && fresh != item.versionName) {
+                    changed = true
+                    item.copy(versionName = fresh)
+                } else {
+                    item
+                }
+            }
+            if (changed) {
+                installedApps = updated
+            }
+        }
     }
 
     fun checkForUpdates(
@@ -409,13 +442,15 @@ class AppController(
 
     fun applyPickedLocation(wgsLat: Double, wgsLon: Double, cityLabel: String? = null) {
         val cfg = ConfigRepository.config.value
-        val cur = cfg.findRegion(cfg.activeRegionId)
-        val updated = cur.copy(
-            lat = wgsLat,
-            lon = wgsLon,
-            city = cityLabel?.takeIf { it.isNotBlank() } ?: cur.city,
-        )
-        saveRegionPreset(updated)
+        val base = cfg.baseRegion(cfg.activeRegionId)
+        val cleanCity = cityLabel?.takeIf { it.isNotBlank() } ?: base.city
+        if (base.custom || cleanCity != base.city) {
+            val updated = base.copy(lat = wgsLat, lon = wgsLon, city = cleanCity)
+            saveRegionPreset(updated)
+            updateConfig { cur -> cur.copy(spotCoords = cur.spotCoords + (base.id to (wgsLat to wgsLon))) }
+        } else {
+            updateConfig { cur -> cur.copy(spotCoords = cur.spotCoords + (base.id to (wgsLat to wgsLon))) }
+        }
         val safeId = if (cfg.isBuiltInRegion(cfg.activeRegionId)) cfg.activeRegionId else "custom"
         AppLogger.append(
             context,
@@ -477,7 +512,18 @@ class AppController(
     }
 
     fun selectRegion(regionId: String) {
-        updateConfig { it.copy(activeRegionId = regionId) }
+        updateConfig { cfg ->
+            val base = cfg.baseRegion(regionId)
+            val spot = io.github.shintokosei.opusetta.model.RegionSpotRandomizer.rollSpot(
+                basePreset = base,
+                previous = cfg.spotCoords[base.id],
+                useSafeZone = !base.custom && !cfg.hasCustomCoordOverride(base.id),
+            )
+            cfg.copy(
+                activeRegionId = base.id,
+                spotCoords = cfg.spotCoords + (base.id to spot),
+            )
+        }
         val cfg = ConfigRepository.config.value
         val region = cfg.findRegion(regionId)
         val safeId = if (cfg.isBuiltInRegion(region.id)) region.id else "custom"
@@ -515,8 +561,15 @@ class AppController(
 
     fun restoreBuiltInRegion(id: String) {
         updateConfig { cfg ->
-            if (id !in cfg.regionOverrides) cfg
-            else cfg.copy(regionOverrides = cfg.regionOverrides - id)
+            val nextOverrides = cfg.regionOverrides - id
+            val temp = cfg.copy(regionOverrides = nextOverrides)
+            val base = temp.baseRegion(id)
+            val spot = io.github.shintokosei.opusetta.model.RegionSpotRandomizer.rollSpot(
+                basePreset = base,
+                previous = cfg.spotCoords[base.id],
+                useSafeZone = !base.custom,
+            )
+            temp.copy(spotCoords = cfg.spotCoords + (base.id to spot))
         }
         val s = strings()
         onToast(s.restoredPresetMsg)
@@ -566,8 +619,20 @@ class AppController(
         if (pkg.isBlank()) return
         updateConfig { cfg ->
             val map = cfg.appOverrides.toMutableMap()
+            val prevRegionId = cfg.appOverrides[pkg]?.regionId
             if (override == null) map.remove(pkg) else map[pkg] = override
-            cfg.copy(appOverrides = map)
+            var nextSpots = cfg.spotCoords
+            val targetRegionId = override?.takeIf { !it.inheritGlobal }?.regionId?.takeIf { it.isNotBlank() }
+            if (targetRegionId != null && (targetRegionId != prevRegionId || targetRegionId !in nextSpots)) {
+                val base = cfg.baseRegion(targetRegionId)
+                val spot = io.github.shintokosei.opusetta.model.RegionSpotRandomizer.rollSpot(
+                    basePreset = base,
+                    previous = nextSpots[base.id],
+                    useSafeZone = !base.custom && !cfg.hasCustomCoordOverride(base.id),
+                )
+                nextSpots = nextSpots + (base.id to spot)
+            }
+            cfg.copy(appOverrides = map, spotCoords = nextSpots)
         }
         if (notify) {
             val s = strings()
@@ -604,7 +669,13 @@ class AppController(
 
     fun setActiveDevice(deviceId: String) = updateConfig { it.copy(activeDeviceId = deviceId) }
     fun setCustomAndroidIdSeed(seed: String) = updateConfig { it.copy(customAndroidIdSeed = seed.trim()) }
-    fun setUiEngine(engine: UiEngine) = updateConfig { it.copy(uiEngine = engine) }
+    fun setUiEngine(engine: UiEngine) = updateConfig { cur ->
+        if (engine == UiEngine.OPUIX) {
+            cur.copy(uiEngine = engine, monetEnabled = false)
+        } else {
+            cur.copy(uiEngine = engine)
+        }
+    }
     fun setLiquidGlassEnabled(enabled: Boolean) = updateConfig { it.copy(liquidGlassEnabled = enabled) }
     fun setGlassBlurEnabled(enabled: Boolean) = updateConfig { it.copy(glassBlurEnabled = enabled) }
     fun setShowNavBadge(enabled: Boolean) = updateConfig { it.copy(showNavBadge = enabled) }

@@ -11,9 +11,9 @@
 
 package io.github.shintokosei.opusetta.ui
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.horizontalScroll
@@ -36,21 +36,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.rememberTextFieldState
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Add
-import androidx.compose.material.icons.rounded.Check
-import androidx.compose.material.icons.rounded.Search
-import androidx.compose.material.icons.rounded.Star
-import androidx.compose.material.icons.rounded.StarOutline
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Icon as M3Icon
-import androidx.compose.material3.IconButton as M3IconButton
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Surface as M3Surface
-import androidx.compose.material3.Text as M3Text
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -62,6 +47,14 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.nl8526.opuix.components.AnimatedCheckmark
+import com.nl8526.opuix.components.CircularIconButton
+import com.nl8526.opuix.components.Icon as OpuixIcon
+import com.nl8526.opuix.components.OpuixSearchCapsuleField
+import com.nl8526.opuix.components.SuperBottomSheet
+import com.nl8526.opuix.components.Text as OpuixText
+import com.nl8526.opuix.icons.OpuixIcons
+import com.nl8526.opuix.theme.OpuixTheme
 import io.github.shintokosei.opusetta.model.BuiltInPresets
 import io.github.shintokosei.opusetta.model.Identifiers
 import io.github.shintokosei.opusetta.model.ModuleConfig
@@ -90,7 +83,6 @@ private data class CountryRegionGroup(
     val regions: List<RegionPreset>,
 )
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun RegionPickerSheet(
     config: ModuleConfig,
@@ -167,12 +159,12 @@ fun RegionPickerSheet(
                     val bg = if (engine == UiEngine.MIUIX) {
                         if (active) MiuixTheme.colorScheme.primary else MiuixTheme.colorScheme.secondaryContainer.copy(alpha = 0.7f)
                     } else {
-                        if (active) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceContainerHigh
+                        if (active) OpuixTheme.colors.accent else OpuixTheme.colors.surfaceControl
                     }
                     val fg = if (engine == UiEngine.MIUIX) {
                         if (active) MiuixTheme.colorScheme.onPrimary else MiuixTheme.colorScheme.onBackground
                     } else {
-                        if (active) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface
+                        if (active) OpuixTheme.colors.textOnAccent else OpuixTheme.colors.textPrimary
                     }
                     Box(
                         modifier = Modifier
@@ -190,9 +182,9 @@ fun RegionPickerSheet(
                                 color = fg,
                             )
                         } else {
-                            M3Text(
+                            OpuixText(
                                 text = label,
-                                style = MaterialTheme.typography.labelMedium,
+                                style = OpuixTheme.typography.caption,
                                 fontWeight = if (active) FontWeight.SemiBold else FontWeight.Medium,
                                 color = fg,
                             )
@@ -312,49 +304,46 @@ fun RegionPickerSheet(
                 renderPickerBody()
             }
         }
-    } else if (controller.showRegionPickerSheet) {
-        val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-        ModalBottomSheet(
+    } else {
+        SuperBottomSheet(
+            visible = controller.showRegionPickerSheet,
             onDismissRequest = { controller.showRegionPickerSheet = false },
-            sheetState = sheetState,
-            containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-            shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
+            title = null,
+            maxHeightFraction = 0.90f,
+            scrollableContent = false,
         ) {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp),
-            ) {
+            Column(modifier = Modifier.fillMaxWidth()) {
                 Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(bottom = 10.dp),
                     verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween,
                 ) {
-                    M3Text(
+                    OpuixText(
                         text = s.regionPickerTitle,
-                        style = MaterialTheme.typography.titleLarge,
-                        fontWeight = FontWeight.SemiBold,
+                        style = OpuixTheme.typography.headline,
+                        color = OpuixTheme.colors.textPrimary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f),
                     )
-                    M3IconButton(
+                    Spacer(Modifier.width(12.dp))
+                    CircularIconButton(
+                        icon = OpuixIcons.Add,
                         onClick = {
                             controller.editingRegion = null
                             controller.showRegionDialog = true
                         },
-                    ) {
-                        M3Icon(Icons.Rounded.Add, contentDescription = s.addCustomRegion)
-                    }
+                        contentDescription = s.addCustomRegion,
+                    )
                 }
-
-                OutlinedTextField(
-                    value = query,
+                OpuixSearchCapsuleField(
+                    value = searchState.text.toString(),
                     onValueChange = { searchState.edit { replace(0, length, it) } },
-                    placeholder = { M3Text(s.regionSearchHint) },
-                    leadingIcon = { M3Icon(Icons.Rounded.Search, contentDescription = null) },
-                    singleLine = true,
-                    shape = RoundedCornerShape(20.dp),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(top = 6.dp),
+                    placeholder = s.regionSearchHint,
+                    onClear = { searchState.edit { replace(0, length, "") } },
+                    modifier = Modifier.fillMaxWidth(),
                 )
                 Spacer(Modifier.height(6.dp))
                 DualBodyText(engine = engine, text = s.regionPickerHint, secondary = true)
@@ -364,7 +353,7 @@ fun RegionPickerSheet(
                     modifier = Modifier
                         .fillMaxWidth()
                         .heightIn(max = 520.dp),
-                    contentPadding = PaddingValues(bottom = 28.dp),
+                    contentPadding = PaddingValues(bottom = 16.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     renderPickerBody()
@@ -452,7 +441,7 @@ private fun RegionPickerRow(
                     Icon(
                         painter = rememberSymbolPainter(MiuixIcons.Symbol.Ok),
                         contentDescription = null,
-                        tint = MiuixTheme.colorScheme.primary,
+                        tint = fg,
                         modifier = Modifier.size(18.dp),
                     )
                     Spacer(Modifier.width(4.dp))
@@ -463,83 +452,83 @@ private fun RegionPickerRow(
                             if (pinned) MiuixIcons.Symbol.FavoritesFill else MiuixIcons.Symbol.Favorites,
                         ),
                         contentDescription = if (pinned) s.unpinRegionAction else s.pinRegionAction,
-                        tint = if (pinned) MiuixTheme.colorScheme.primary else subFg,
+                        tint = if (selected && pinned) fg else if (pinned) MiuixTheme.colorScheme.primary else subFg,
                         modifier = Modifier.size(20.dp),
                     )
                 }
             }
         }
     } else {
-        val bg = if (selected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainer
-        val fg = if (selected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface
-        val subFg = if (selected) {
-            MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.8f)
-        } else {
-            MaterialTheme.colorScheme.onSurfaceVariant
-        }
+        val bg = if (selected) OpuixTheme.colors.accentContainer else OpuixTheme.colors.surfaceAlt
+        val fg = OpuixTheme.colors.textPrimary
+        val subFg = OpuixTheme.colors.textSecondary
+        val rowShape = RoundedCornerShape(16.dp)
+        val borderColor = if (selected) OpuixTheme.colors.accent else OpuixTheme.colors.border
+        val borderWidth = if (selected) 1.5.dp else 1.dp
 
-        M3Surface(
+        Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .clip(RoundedCornerShape(20.dp))
-                .combinedClickable(onClick = onSelect, onLongClick = onLongPress),
-            shape = RoundedCornerShape(20.dp),
-            color = bg,
-            border = if (selected) BorderStroke(1.5.dp, MaterialTheme.colorScheme.primary) else null,
+                .clip(rowShape)
+                .background(bg, rowShape)
+                .border(borderWidth, borderColor, rowShape)
+                .combinedClickable(onClick = onSelect, onLongClick = onLongPress)
+                .padding(horizontal = 14.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
         ) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 14.dp, vertical = 10.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                DualFlagBadge(engine = engine, iso = preset.iso)
-                Spacer(Modifier.width(12.dp))
-                Column(modifier = Modifier.weight(1f)) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    ) {
-                        M3Text(
-                            text = preset.displayLabel(s.isEn),
-                            style = MaterialTheme.typography.titleSmall,
-                            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
-                            color = fg,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                        if (claudeGuarded) {
-                            DualBadge(engine, s.claudeGuardedBadge, statusColors.warnContainer, statusColors.warn)
-                        } else if (preset.custom) {
-                            DualBadge(engine, s.customTag, statusColors.okContainer, statusColors.ok)
-                        } else if (modified) {
-                            DualBadge(engine, s.modifiedTag, statusColors.warnContainer, statusColors.warn)
-                        }
-                    }
-                    Spacer(Modifier.height(2.dp))
-                    M3Text(
-                        text = metaLine,
-                        style = MaterialTheme.typography.labelSmall,
-                        color = subFg,
+            DualFlagBadge(engine = engine, iso = preset.iso)
+            Spacer(Modifier.width(12.dp))
+            Column(modifier = Modifier.weight(1f)) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    OpuixText(
+                        text = preset.displayLabel(s.isEn),
+                        style = OpuixTheme.typography.bodyLargeEmphasized,
+                        fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+                        color = fg,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
+                    if (claudeGuarded) {
+                        DualBadge(engine, s.claudeGuardedBadge, statusColors.warnContainer, statusColors.warn)
+                    } else if (preset.custom) {
+                        DualBadge(engine, s.customTag, statusColors.okContainer, statusColors.ok)
+                    } else if (modified) {
+                        DualBadge(engine, s.modifiedTag, statusColors.warnContainer, statusColors.warn)
+                    }
                 }
-                if (selected) {
-                    M3Icon(
-                        imageVector = Icons.Rounded.Check,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.size(18.dp),
-                    )
-                }
-                M3IconButton(onClick = onTogglePin) {
-                    M3Icon(
-                        imageVector = if (pinned) Icons.Rounded.Star else Icons.Rounded.StarOutline,
-                        contentDescription = if (pinned) s.unpinRegionAction else s.pinRegionAction,
-                        tint = if (pinned) MaterialTheme.colorScheme.primary else subFg,
-                    )
-                }
+                Spacer(Modifier.height(2.dp))
+                OpuixText(
+                    text = metaLine,
+                    style = OpuixTheme.typography.caption,
+                    color = subFg,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            if (selected) {
+                AnimatedCheckmark(
+                    checked = true,
+                    size = 18.dp,
+                    color = OpuixTheme.colors.accent,
+                )
+                Spacer(Modifier.width(6.dp))
+            }
+            Box(
+                modifier = Modifier
+                    .size(36.dp)
+                    .clip(RoundedCornerShape(999.dp))
+                    .clickable(onClick = onTogglePin),
+                contentAlignment = Alignment.Center,
+            ) {
+                OpuixIcon(
+                    imageVector = if (pinned) OpuixIcons.StarFilled else OpuixIcons.Star,
+                    contentDescription = if (pinned) s.unpinRegionAction else s.pinRegionAction,
+                    tint = if (pinned) OpuixTheme.colors.accent else subFg,
+                    size = 19.dp,
+                )
             }
         }
     }

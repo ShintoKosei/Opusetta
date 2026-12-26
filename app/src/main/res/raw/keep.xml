@@ -1,0 +1,3 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources xmlns:tools="http://schemas.android.com/tools"
+    tools:discard="@font/opuix_sans_var,@font/opuix_sans_italic_var,@font/opuix_serif_var,@font/opuix_serif_italic_var,@font/opuix_cjk_serif_display,@font/opuix_mono_var" />

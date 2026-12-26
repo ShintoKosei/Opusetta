@@ -174,7 +174,7 @@
     <string name="guard_system_title">拦截中国/受限系统信息泄漏</string>
     <string name="guard_system_summary">当伪装关闭或部分信号未覆盖时，检测到 CN/HK/MO SIM、MCC 460、时区或语言立即熔断</string>
     <string name="guard_strict_raw_title">严格检测底层真实系统信息</string>
-    <string name="guard_strict_raw_summary">即使已开启伪装，只要本机真实 SIM/时区/语言/ROM 区域命中拦截列表也直接阻止启动</string>
+    <string name="guard_strict_raw_summary">绕过伪装直接校验物理机原始基线：除 SIM/时区/语言/ROM 区域外，boot_count &gt; 1、原厂指纹/Build ID 与 getprop 基线不符也会硬拦截，国行及日常主力真机请勿开启</string>
     <string name="guard_exit_ip_title">启动前强制校验出口 IP</string>
     <string name="guard_exit_ip_summary">校验完成前暂停目标应用联网；命中拦截地区或无法验证出口 IP 时自动断网熔断</string>
     <string name="guard_risky_ip_title">同时拦截高风险 IP</string>
@@ -399,4 +399,11 @@
     <string name="env_passthrough">透传</string>
     <string name="update_later">稍后</string>
     <string name="update_now">立即更新</string>
+    <string name="scope_version_too_new_badge">未适配</string>
+    <string name="scope_local_version_line">本地 v%1$s</string>
+    <string name="scope_adapted_version_line">本地 v%1$s · 适配 v%2$s</string>
+    <string name="scope_unadapted_card_title">检测到未适配版本</string>
+    <string name="scope_unadapted_card_note">本地版本尚未完成适配验证，部分伪装或守卫策略可能存在兼容风险。</string>
+    <string name="scope_version_too_new_banner_single">检测到 %1$s 本地版本（v%2$s）尚未适配（当前适配 v%3$s），部分拦截或伪装可能存在兼容风险，请谨慎使用或等待 Opusetta 适配更新。</string>
+    <string name="scope_version_too_new_banner_multi">检测到未适配的目标应用版本：%1$s。部分拦截或伪装可能存在兼容风险，请谨慎使用或等待适配更新。</string>
 </resources>

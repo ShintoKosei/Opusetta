@@ -46,6 +46,16 @@ object ConfigCodec {
             put("regionOverrides", JSONObject().apply {
                 config.regionOverrides.forEach { (id, preset) -> put(id, encodeRegion(preset)) }
             })
+            if (config.spotCoords.isNotEmpty()) {
+                put("spotCoords", JSONObject().apply {
+                    config.spotCoords.forEach { (id, coord) ->
+                        put(id, JSONArray().apply {
+                            put(coord.first)
+                            put(coord.second)
+                        })
+                    }
+                })
+            }
             put("pinnedRegionIds", JSONArray().apply {
                 config.pinnedRegionIds.forEach { put(it) }
             })
@@ -138,6 +148,22 @@ object ConfigCodec {
                 }
             }
 
+            val spotCoords = linkedMapOf<String, Pair<Double, Double>>()
+            root.optJSONObject("spotCoords")?.let { obj ->
+                val keys = obj.keys()
+                while (keys.hasNext()) {
+                    val id = keys.next().trim()
+                    val arr = obj.optJSONArray(id)
+                    if (id.isNotEmpty() && arr != null && arr.length() >= 2) {
+                        val lat = arr.optDouble(0, Double.NaN)
+                        val lon = arr.optDouble(1, Double.NaN)
+                        if (!lat.isNaN() && !lon.isNaN() && lat in -90.0..90.0 && lon in -180.0..180.0) {
+                            spotCoords[id] = lat to lon
+                        }
+                    }
+                }
+            }
+
             val pinnedRegionIds = mutableListOf<String>()
             root.optJSONArray("pinnedRegionIds")?.let { arr ->
                 for (i in 0 until arr.length()) {
@@ -164,6 +190,11 @@ object ConfigCodec {
                 }
             }
 
+            val parsedUiEngine = when (root.optString("uiEngine", "OPUIX").trim().uppercase()) {
+                "MIUIX" -> UiEngine.MIUIX
+                "OPUIX", "M3E", "MATERIAL3" -> UiEngine.OPUIX
+                else -> UiEngine.OPUIX
+            }
             ModuleConfig(
                 schemaVersion = ModuleConfig.CURRENT_SCHEMA_VERSION,
                 masterEnabled = root.optBoolean("masterEnabled", true),
@@ -177,15 +208,19 @@ object ConfigCodec {
                 guard = root.optJSONObject("guard")?.let(::decodeGuard) ?: PreLaunchGuardConfig(),
                 customRegions = customRegions,
                 regionOverrides = regionOverrides,
+                spotCoords = spotCoords,
                 pinnedRegionIds = pinnedRegionIds,
                 customDevices = customDevices,
                 appOverrides = overrides,
-                uiEngine = runCatching { UiEngine.valueOf(root.optString("uiEngine", "MIUIX")) }
-                    .getOrDefault(UiEngine.MIUIX),
+                uiEngine = parsedUiEngine,
                 liquidGlassEnabled = root.optBoolean("liquidGlassEnabled", true),
                 glassBlurEnabled = root.optBoolean("glassBlurEnabled", true),
                 showNavBadge = root.optBoolean("showNavBadge", true),
-                monetEnabled = root.optBoolean("monetEnabled", true),
+                monetEnabled = if (root.has("monetEnabled")) {
+                    root.optBoolean("monetEnabled", false)
+                } else {
+                    parsedUiEngine != UiEngine.OPUIX
+                },
                 seedColorIndex = root.optInt("seedColorIndex", 0).coerceIn(0, 6),
                 paletteStyleIndex = root.optInt("paletteStyleIndex", 0).coerceIn(0, 9),
                 colorSpecIndex = root.optInt("colorSpecIndex", 1).coerceIn(0, 1),

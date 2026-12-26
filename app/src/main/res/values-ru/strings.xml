@@ -172,7 +172,7 @@
     <string name="guard_system_title">Блокировать утечки системных сигналов</string>
     <string name="guard_system_summary">Блокировка при обнаружении SIM CN/HK/MO, MCC 460/454/455, часового пояса или языка</string>
     <string name="guard_strict_raw_title">Строгая проверка реального устройства</string>
-    <string name="guard_strict_raw_summary">Блокировать, если реальные параметры SIM/пояса/языка/ROM входят в список запрета, даже при подмене</string>
+    <string name="guard_strict_raw_summary">В обход подмены проверяет исходную базу устройства: кроме SIM/пояса/языка/ROM, жёстко блокируются boot_count &gt; 1, несовпадение fingerprint/Build ID и getprop. Не включайте на CN-ROM и основных смартфонах</string>
     <string name="guard_exit_ip_title">Проверять выходной IP до запуска</string>
     <string name="guard_exit_ip_summary">Приостанавливает сеть приложения до проверки; блокирует при запрещённом или недоступном IP</string>
     <string name="guard_risky_ip_title">Блокировать рискованные IP</string>
@@ -396,4 +396,11 @@
     <string name="env_passthrough">Без изменений</string>
     <string name="update_later">Позже</string>
     <string name="update_now">Обновить сейчас</string>
+    <string name="scope_version_too_new_badge">Не адапт.</string>
+    <string name="scope_local_version_line">Лок. v%1$s</string>
+    <string name="scope_adapted_version_line">Лок. v%1$s · Адапт. v%2$s</string>
+    <string name="scope_unadapted_card_title">Обнаружена неадаптированная версия</string>
+    <string name="scope_unadapted_card_note">Эта локальная версия ещё не проверена; возможны риски совместимости отдельных правил.</string>
+    <string name="scope_version_too_new_banner_single">Локальная версия %1$s (v%2$s) ещё не адаптирована (проверена v%3$s). Некоторые перехваты или проверки могут работать некорректно — используйте с осторожностью или дождитесь обновления совместимости Opusetta.</string>
+    <string name="scope_version_too_new_banner_multi">Обнаружены неадаптированные версии целевых приложений: %1$s. Возможны проблемы совместимости — используйте с осторожностью или дождитесь обновления.</string>
 </resources>

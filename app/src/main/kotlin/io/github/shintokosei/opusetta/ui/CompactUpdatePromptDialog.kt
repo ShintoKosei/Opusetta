@@ -25,10 +25,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.LinearProgressIndicator
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text as M3Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -37,12 +33,17 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import com.nl8526.opuix.components.OpuixLinearProgress
+import com.nl8526.opuix.components.SuperDialog
+import com.nl8526.opuix.components.Text as OpuixText
+import com.nl8526.opuix.theme.OpuixTheme
 import io.github.shintokosei.opusetta.data.MirrorPingState
 import io.github.shintokosei.opusetta.data.UpdateCheckResult
 import io.github.shintokosei.opusetta.data.UpdateChecker
 import io.github.shintokosei.opusetta.data.UpdateDownloadState
 import io.github.shintokosei.opusetta.data.UpdateMirror
 import io.github.shintokosei.opusetta.model.UiEngine
+import top.yukonga.miuix.kmp.basic.LinearProgressIndicator as MiuixLinearProgressIndicator
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.overlay.OverlayDialog
 import top.yukonga.miuix.kmp.theme.MiuixTheme
@@ -78,8 +79,8 @@ fun CompactUpdatePromptDialog(
     onDownloadOrInstall: () -> Unit,
     onOpenFullSheet: () -> Unit,
 ) {
-    val avail = result as? UpdateCheckResult.Available
-    if (!show || avail == null) return
+    val avail = result as? UpdateCheckResult.Available ?: return
+    if (engine == UiEngine.MIUIX && !show) return
 
     val statusColors = LocalStatusColors.current
     val cleanedNotes = remember(avail.notes) { cleanReleaseNotesForCompactPrompt(avail.notes) }
@@ -101,7 +102,7 @@ fun CompactUpdatePromptDialog(
     }
 
     @Composable
-    fun PromptContent() {
+    fun PromptContent(includeActionButtons: Boolean) {
         Column(
             modifier = Modifier.fillMaxWidth(),
             verticalArrangement = Arrangement.spacedBy(10.dp),
@@ -122,10 +123,11 @@ fun CompactUpdatePromptDialog(
                         color = statusColors.ok,
                     )
                 } else {
-                    M3Text(
+                    OpuixText(
                         text = versionPill,
-                        style = MaterialTheme.typography.labelMedium,
+                        style = OpuixTheme.typography.caption,
                         fontWeight = FontWeight.Medium,
+                        tabularNums = true,
                         color = statusColors.ok,
                     )
                 }
@@ -158,13 +160,23 @@ fun CompactUpdatePromptDialog(
                                 secondary = true,
                             )
                             val frac = downloadState.progress
-                            if (frac != null) {
-                                LinearProgressIndicator(
-                                    progress = { frac },
+                            if (engine == UiEngine.MIUIX) {
+                                if (frac != null) {
+                                    MiuixLinearProgressIndicator(
+                                        progress = { frac },
+                                        modifier = Modifier.fillMaxWidth(),
+                                    )
+                                } else {
+                                    MiuixLinearProgressIndicator(
+                                        progress = null,
+                                        modifier = Modifier.fillMaxWidth(),
+                                    )
+                                }
+                            } else {
+                                OpuixLinearProgress(
+                                    progress = frac,
                                     modifier = Modifier.fillMaxWidth(),
                                 )
-                            } else {
-                                LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
                             }
                         }
                         is UpdateDownloadState.Verifying -> {
@@ -173,7 +185,17 @@ fun CompactUpdatePromptDialog(
                                 text = "${s.updateVerifyingSha} (${downloadState.mirror.displayHost})",
                                 secondary = true,
                             )
-                            LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+                            if (engine == UiEngine.MIUIX) {
+                                MiuixLinearProgressIndicator(
+                                    progress = null,
+                                    modifier = Modifier.fillMaxWidth(),
+                                )
+                            } else {
+                                OpuixLinearProgress(
+                                    progress = null,
+                                    modifier = Modifier.fillMaxWidth(),
+                                )
+                            }
                         }
                         is UpdateDownloadState.Failed -> {
                             DualBodyText(
@@ -194,30 +216,32 @@ fun CompactUpdatePromptDialog(
                 }
             }
 
-            Spacer(Modifier.height(2.dp))
+            if (includeActionButtons) {
+                Spacer(Modifier.height(2.dp))
 
-            // Side-by-side action buttons
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                DualActionButton(
-                    engine = engine,
-                    text = s.updateLater,
-                    primary = false,
-                    enabled = !isBusy,
-                    modifier = Modifier.weight(1f),
-                    onClick = { onDismissLater(avail.latestTag) },
-                )
-                DualActionButton(
-                    engine = engine,
-                    text = primaryLabel,
-                    primary = true,
-                    enabled = !isBusy,
-                    modifier = Modifier.weight(1f),
-                    onClick = onDownloadOrInstall,
-                )
+                // Side-by-side action buttons
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    DualActionButton(
+                        engine = engine,
+                        text = s.updateLater,
+                        primary = false,
+                        enabled = !isBusy,
+                        modifier = Modifier.weight(1f),
+                        onClick = { onDismissLater(avail.latestTag) },
+                    )
+                    DualActionButton(
+                        engine = engine,
+                        text = primaryLabel,
+                        primary = true,
+                        enabled = !isBusy,
+                        modifier = Modifier.weight(1f),
+                        onClick = onDownloadOrInstall,
+                    )
+                }
             }
 
             // Subtle mirror switcher link to open full AboutUpdateDialog
@@ -235,10 +259,10 @@ fun CompactUpdatePromptDialog(
                         .padding(vertical = 4.dp),
                 )
             } else {
-                M3Text(
+                OpuixText(
                     text = mirrorHint,
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    style = OpuixTheme.typography.caption,
+                    color = OpuixTheme.colors.textSecondary,
                     textAlign = TextAlign.Center,
                     modifier = Modifier
                         .fillMaxWidth()
@@ -258,16 +282,24 @@ fun CompactUpdatePromptDialog(
                 if (!isBusy) onDismissLater(avail.latestTag)
             },
         ) {
-            PromptContent()
+            PromptContent(includeActionButtons = true)
         }
     } else {
-        AlertDialog(
+        SuperDialog(
+            visible = show,
             onDismissRequest = {
                 if (!isBusy) onDismissLater(avail.latestTag)
             },
-            title = { M3Text(s.updateAvailableSummary(avail.latestTag)) },
-            text = { PromptContent() },
-            confirmButton = {},
-        )
+            title = s.updateAvailableSummary(avail.latestTag),
+            confirmText = primaryLabel,
+            dismissText = s.updateLater,
+            onConfirm = onDownloadOrInstall,
+            dismissOnBackPress = !isBusy,
+            dismissOnClickOutside = !isBusy,
+            confirmEnabled = !isBusy,
+            equalWidthActions = true,
+        ) {
+            PromptContent(includeActionButtons = false)
+        }
     }
 }

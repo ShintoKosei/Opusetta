@@ -271,7 +271,7 @@ class Strings private constructor(
     val sectionAppearance get() = str(R.string.section_appearance)
     val uiEngineTitle get() = str(R.string.ui_engine_title)
     val uiEngineMiuix get() = "Miuix"
-    val uiEngineM3e get() = "Material 3 Expressive"
+    val uiEngineOpuix get() = "Opuix"
     val liquidGlassTitle get() = str(R.string.liquid_glass_title)
     val liquidGlassSummary get() = str(R.string.liquid_glass_summary)
     val glassBlurTitle get() = str(R.string.glass_blur_title)
@@ -439,6 +439,13 @@ class Strings private constructor(
     // GMS Risk Guard & Companion Domain Routing
     val gmsNotRecommendedBadge get() = str(R.string.gms_not_recommended_badge)
     val gmsRiskWarningBanner get() = str(R.string.gms_risk_warning_banner)
+    val scopeVersionTooNewBadge get() = str(R.string.scope_version_too_new_badge)
+    fun scopeLocalVersionLine(localVer: String): String = str(R.string.scope_local_version_line, localVer)
+    fun scopeAdaptedVersionLine(installed: String, adapted: String): String = str(R.string.scope_adapted_version_line, installed, adapted)
+    val scopeUnadaptedCardTitle get() = str(R.string.scope_unadapted_card_title)
+    val scopeUnadaptedCardNote get() = str(R.string.scope_unadapted_card_note)
+    fun scopeVersionTooNewBannerSingle(appName: String, installed: String, adapted: String): String = str(R.string.scope_version_too_new_banner_single, appName, installed, adapted)
+    fun scopeVersionTooNewBannerMulti(details: String): String = str(R.string.scope_version_too_new_banner_multi, details)
     val companionRoutingSection get() = str(R.string.companion_routing_section)
     val companionRoutingDesc get() = str(R.string.companion_routing_desc)
     val companionRoutingCopy get() = str(R.string.companion_routing_copy)

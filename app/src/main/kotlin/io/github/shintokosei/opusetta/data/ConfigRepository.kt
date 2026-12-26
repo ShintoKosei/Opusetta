@@ -21,6 +21,9 @@ import io.github.shintokosei.opusetta.SCNC_BYTECODE_NOTICE
 import io.github.shintokosei.opusetta.ScncLicenseGuard
 import io.github.shintokosei.opusetta.hook.ConfigSyncBridge
 import io.github.shintokosei.opusetta.model.ModuleConfig
+import io.github.shintokosei.opusetta.model.RegionSpotRandomizer
+import java.util.concurrent.Executors
+import java.util.concurrent.atomic.AtomicBoolean
 
 @ScncLicenseGuard(SCNC_BYTECODE_NOTICE)
 object ConfigRepository {
@@ -30,6 +33,11 @@ object ConfigRepository {
     val config: StateFlow<ModuleConfig> = _config.asStateFlow()
 
     @Volatile private var initialized = false
+    private val syncExecutor = Executors.newSingleThreadExecutor { r ->
+        Thread(r, "Opusetta-cfg-sync").apply { isDaemon = true }
+    }
+    @Volatile private var pendingSyncContext: Context? = null
+    private val syncPending = AtomicBoolean(false)
 
     fun dePrefs(context: Context): SharedPreferences =
         context.createDeviceProtectedStorageContext()
@@ -42,7 +50,7 @@ object ConfigRepository {
         val raw = dePrefs(context).getString(ModuleConfig.CONFIG_KEY, null)
         val decoded = ConfigCodec.decode(raw)
         if (decoded != null) {
-            val migrated = if (decoded.customAndroidIdSeed.isBlank() || decoded.wifiSeed.isBlank()) {
+            val withSeeds = if (decoded.customAndroidIdSeed.isBlank() || decoded.wifiSeed.isBlank()) {
                 decoded.copy(
                     customAndroidIdSeed = decoded.customAndroidIdSeed.ifBlank { io.github.shintokosei.opusetta.model.Identifiers.randomHex(16) },
                     wifiSeed = decoded.wifiSeed.ifBlank { io.github.shintokosei.opusetta.model.Identifiers.randomHex(12) },
@@ -50,12 +58,18 @@ object ConfigRepository {
             } else {
                 decoded
             }
+            val migrated = RegionSpotRandomizer.ensureActiveSpots(withSeeds)
             _config.value = migrated
-            if (migrated != decoded) persistLocal(context, migrated)
+            if (migrated != decoded) {
+                persistLocal(context, migrated)
+                syncToXposedAsync(context, migrated)
+            }
         } else {
-            val initial = ModuleConfig(
-                customAndroidIdSeed = io.github.shintokosei.opusetta.model.Identifiers.randomHex(16),
-                wifiSeed = io.github.shintokosei.opusetta.model.Identifiers.randomHex(12),
+            val initial = RegionSpotRandomizer.ensureActiveSpots(
+                ModuleConfig(
+                    customAndroidIdSeed = io.github.shintokosei.opusetta.model.Identifiers.randomHex(16),
+                    wifiSeed = io.github.shintokosei.opusetta.model.Identifiers.randomHex(12),
+                ),
             )
             _config.value = initial
             persistLocal(context, initial)
@@ -88,15 +102,17 @@ object ConfigRepository {
 
     fun reset(context: Context): ModuleConfig {
         val cur = _config.value
-        val fresh = ModuleConfig(
-            customAndroidIdSeed = io.github.shintokosei.opusetta.model.Identifiers.randomHex(16),
-            wifiSeed = io.github.shintokosei.opusetta.model.Identifiers.randomHex(12),
-            uiEngine = cur.uiEngine,
-            glassBlurEnabled = cur.glassBlurEnabled,
-            monetEnabled = cur.monetEnabled,
-            seedColorIndex = cur.seedColorIndex,
-            themeMode = cur.themeMode,
-            language = cur.language,
+        val fresh = RegionSpotRandomizer.ensureActiveSpots(
+            ModuleConfig(
+                customAndroidIdSeed = io.github.shintokosei.opusetta.model.Identifiers.randomHex(16),
+                wifiSeed = io.github.shintokosei.opusetta.model.Identifiers.randomHex(12),
+                uiEngine = cur.uiEngine,
+                glassBlurEnabled = cur.glassBlurEnabled,
+                monetEnabled = cur.monetEnabled,
+                seedColorIndex = cur.seedColorIndex,
+                themeMode = cur.themeMode,
+                language = cur.language,
+            ),
         )
         _config.value = fresh
         persistLocal(context, fresh)
@@ -110,10 +126,14 @@ object ConfigRepository {
     }
 
     private fun syncToXposedAsync(context: Context, cfg: ModuleConfig) {
-        val appCtx = context.applicationContext
-        Thread { syncToXposed(appCtx, cfg) }.apply {
-            isDaemon = true
-            start()
+        pendingSyncContext = context.applicationContext ?: context
+        if (syncPending.compareAndSet(false, true)) {
+            syncExecutor.execute {
+                while (syncPending.getAndSet(false)) {
+                    val ctx = pendingSyncContext ?: continue
+                    runCatching { syncToXposed(ctx, _config.value) }
+                }
+            }
         }
     }
 

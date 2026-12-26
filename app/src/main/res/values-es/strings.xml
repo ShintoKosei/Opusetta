@@ -172,7 +172,7 @@
     <string name="guard_system_title">Bloquear fugas de señales del sistema</string>
     <string name="guard_system_summary">Bloquea si se filtran SIM CN/HK/MO, MCC 460/454/455, zona horaria, idioma o región ROM</string>
     <string name="guard_strict_raw_title">Comprobación estricta del hardware real</string>
-    <string name="guard_strict_raw_summary">Bloquea siempre que el SIM, zona horaria, idioma o ROM reales coincidan con países restringidos</string>
+    <string name="guard_strict_raw_summary">Omite la suplantación y verifica la base física real: además de SIM/zona horaria/idioma/ROM, boot_count &gt; 1 y discrepancias de huella/Build ID o getprop también bloquean. No activar en dispositivos CN-ROM o de uso diario</string>
     <string name="guard_exit_ip_title">Verificar IP de salida antes de iniciar</string>
     <string name="guard_exit_ip_summary">Pausa la red de la app hasta verificar; bloquea si la IP está restringida o inaccesible</string>
     <string name="guard_risky_ip_title">Bloquear también IPs de riesgo</string>
@@ -396,4 +396,11 @@
     <string name="env_passthrough">Directo</string>
     <string name="update_later">Más tarde</string>
     <string name="update_now">Actualizar ahora</string>
+    <string name="scope_version_too_new_badge">No adaptada</string>
+    <string name="scope_local_version_line">Local v%1$s</string>
+    <string name="scope_adapted_version_line">Local v%1$s · Adaptada v%2$s</string>
+    <string name="scope_unadapted_card_title">Versión no adaptada detectada</string>
+    <string name="scope_unadapted_card_note">Esta versión local aún no ha sido verificada; algunas reglas podrían presentar riesgos de compatibilidad.</string>
+    <string name="scope_version_too_new_banner_single">La versión local de %1$s (v%2$s) aún no está adaptada (probada hasta v%3$s). Algunos hooks o guardas podrían no funcionar correctamente; úsalo con precaución o espera una actualización de compatibilidad de Opusetta.</string>
+    <string name="scope_version_too_new_banner_multi">Versiones de apps objetivo no adaptadas detectadas: %1$s. Algunos hooks o guardas podrían presentar problemas de compatibilidad; úsalo con precaución o espera una actualización.</string>
 </resources>

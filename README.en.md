@@ -6,7 +6,7 @@
 
 [简体中文](README.md) · **English**
 
-A modern Android device-environment spoofing and guard module built on `libxposed` API 102. Designed for region-sensitive Android applications such as Claude, it provides fine-grained overrides for Telephony/SIM, TimeZone, Locale & Configuration, GPS/Fused Location (with micro-drift), Device Model (`Build.*`), deterministic `ANDROID_ID`, Wi-Fi sanitization & synthetic nearby APs, and unmetered/VPN masking — paired with a fail-closed Pre-Launch Guard, local IP & environment audit, and a dual Miuix / Material 3 Expressive UI.
+A modern Android device-environment spoofing and guard module built on `libxposed` API 102. Designed for region-sensitive Android applications such as Claude, it provides fine-grained overrides for Telephony/SIM, TimeZone, Locale & Configuration, GPS/Fused Location (with micro-drift), Device Model (`Build.*`), deterministic `ANDROID_ID`, Wi-Fi sanitization & synthetic nearby APs, and unmetered/VPN masking — paired with a fail-closed Pre-Launch Guard, local IP & environment audit, and a dual Opuix / Miuix UI.
 
 > Blending *Opus* (Latin for a musical work) with the Italian diminutive suffix *-etta* (as in *operetta*, echoing small-form pieces like a *sonatina*), **Opusetta** means *"a little opus"*—reflected in its two-tone `Opus` + `etta` wordmark and nimble, under 4 MB footprint.
 
@@ -34,7 +34,7 @@ A modern Android device-environment spoofing and guard module built on `libxpose
 - **Lock-Free Live Config & Dual-Framework Adaptation**: Built on `libxposed` API 102 services, runtime configuration takes effect live inside target processes via a lock-free memory snapshot (zero main-thread I/O stalls; restarting the target app is only required after changing static `Build.*` model fields). The Home screen supports bidirectional sub-second activation detection, automatic framework branding, and one-click scope management for both **LSPosed** and **Vector**.
 - **Local IP & Environment Audit + 4-Source Map Picker**: Runs parallel checks against target service edges, IPv4/IPv6 dual-stack, IPPure/IPInfo risk databases, and system DNS with optional exit-IP auto-region matching, plus **one-tap companion domain routing rule export (Clash · Mihomo / Sing-box / v2rayNG)**; includes a zero-API-key AMap / Baidu / Google / OpenStreetMap tile picker with automatic WGS-84 / GCJ-02 / BD-09 coordinate conversion.
 - **Multi-Region Presets, Secure Updates & Privacy Diagnostics**: Ships with multi-region carrier & device presets, full JSON export/import, in-app updates (**compact update prompt, concurrent multi-mirror selection & strict official signing certificate verification**), and zero-PII diagnostic snapshot / local log export.
-- **Dual UI Engines, Dynamic HCT Color & Predictive Back**: Live switching between **Miuix** (with Liquid Glass and real-time Gaussian blur) and **Material 3 Expressive**, powered by Monet HCT palettes (Spec 2021 / Spec 2025), 10 palette styles, and customizable predictive back transitions.
+- **Dual UI Engines, Dynamic HCT Color & Predictive Back**: Live switching between **Opuix** (minimalist flat design with fluid motion) and **Miuix** (with Liquid Glass and real-time Gaussian blur), powered by Monet HCT palettes (Spec 2021 / Spec 2025), 9 palette styles, and customizable predictive back transitions.
 
 ---
 
@@ -42,7 +42,7 @@ A modern Android device-environment spoofing and guard module built on `libxpose
 
 To balance community transparency in the UI/data layers with sustainable maintenance of low-level runtime compatibility, Opusetta adopts a layered **Source-Available Manager Shell + Proprietary Runtime Core** architecture:
 
-- **Public Repository (`SCNC-1.0` / `LicenseRef-SCNC-1.0` with Appendix A)**: Full manager UI (dual Miuix / Material 3 Expressive engines), configuration schema & codec, local network & exit-IP audit, 4-source map picker, LSPosed service & scope management, and a standalone compilable `XposedModule` stub (`app/src/publicHook`).
+- **Public Repository (`SCNC-1.0` / `LicenseRef-SCNC-1.0` with Appendix A)**: Full manager UI (dual Opuix / Miuix engines), configuration schema & codec, local network & exit-IP audit, 4-source map picker, LSPosed service & scope management, and a standalone compilable `XposedModule` stub (`app/src/publicHook`).
 - **Proprietary Runtime Core (`core-private`)**: In-process environment consistency hooks, signal isolation, and pre-launch network guard are maintained privately by ShintoKosei; official releases are built, hardened, and signed in a private pipeline, distributing **signed Release APKs only**.
 
 ---
@@ -110,9 +110,9 @@ See [LICENSE](LICENSE) and [ShintoKosei/scnc](https://github.com/ShintoKosei/scn
 
 - **Independent Font Asset Notice**: The bundled emoji flag font (`twemoji_flags.ttf` / `TwemojiMozilla.ttf` derived from [mozilla/twemoji-colr](https://github.com/mozilla/twemoji-colr)) is retained as an independent asset under its original **CC-BY 4.0 / Apache-2.0** licenses and is **NOT relicensed under SCNC-1.0**.
 - [libxposed/api](https://github.com/libxposed/api) — Modern Xposed API 102 & Service (Apache-2.0)
+- [ShintoKosei/Opuix](https://github.com/ShintoKosei/Opuix) — Opuix minimalist Compose UI toolkit
 - [compose-miuix-ui/miuix](https://github.com/compose-miuix-ui/miuix) — Miuix KMP UI / Blur / Glass / Nav library (Apache-2.0)
-- [AndroidX Jetpack Compose & Material 3](https://developer.android.com/jetpack/compose) — Declarative Android UI toolkit (Apache-2.0)
-- [jordond/MaterialKolor](https://github.com/jordond/MaterialKolor) — HCT dynamic palette engine (MIT)
+- [AndroidX Jetpack Compose](https://developer.android.com/jetpack/compose) — Declarative Android UI toolkit (Apache-2.0)
 
 ---
 

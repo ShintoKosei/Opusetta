@@ -113,7 +113,7 @@ class ConfigCodecTest {
                     inheritGlobal = true,
                 ),
             ),
-            uiEngine = UiEngine.M3E,
+            uiEngine = UiEngine.OPUIX,
             glassBlurEnabled = false,
             monetEnabled = false,
             seedColorIndex = 1,
@@ -176,6 +176,22 @@ class ConfigCodecTest {
         val decodedExplicitFalse = ConfigCodec.decode(explicitFalseJson)
         assertNotNull(decodedExplicitFalse)
         assertFalse(decodedExplicitFalse!!.guard.blockMismatchIp)
+
+        val legacyM3eJson = """{"schemaVersion":1,"uiEngine":"M3E"}"""
+        val decodedM3e = ConfigCodec.decode(legacyM3eJson)
+        assertNotNull(decodedM3e)
+        assertEquals(UiEngine.OPUIX, decodedM3e!!.uiEngine)
+        assertFalse(decodedM3e.monetEnabled)
+
+        val defaultCfg = ModuleConfig()
+        assertEquals(UiEngine.OPUIX, defaultCfg.uiEngine)
+        assertFalse(defaultCfg.monetEnabled)
+
+        val manualOpuixMonet = ModuleConfig(uiEngine = UiEngine.OPUIX, monetEnabled = true)
+        val decodedManualOpuixMonet = ConfigCodec.decode(ConfigCodec.encode(manualOpuixMonet))
+        assertNotNull(decodedManualOpuixMonet)
+        assertEquals(UiEngine.OPUIX, decodedManualOpuixMonet!!.uiEngine)
+        assertTrue(decodedManualOpuixMonet.monetEnabled)
     }
 
     @Test

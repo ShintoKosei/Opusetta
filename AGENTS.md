@@ -39,6 +39,10 @@ This repository is licensed under the **Strong Copyleft + No Claude License, Ver
 - **Cloudflare Bot Fight Mode `403` pitfall**: Cloudflare-fronted endpoints reject default scripting/minimal `User-Agent` headers (e.g., `Python-urllib`). All Kotlin HTTP clients (`UpdateChecker`, `MapTileLoader`, etc.) and verification scripts must explicitly set a descriptive `User-Agent: Opusetta/<version>`.
 - **GitHub API reachability in CN**: `api.github.com` may be rate-limited or unreachable on some networks. `UpdateChecker` must retain fallback HTML/redirect release discovery (`releases/latest`) through configured acceleration mirrors (`ghfast.top`, `gh-proxy.com`, `ghproxy.net`) and verify APK downloads against `SHA256SUMS.txt` when present before invoking `FileProvider` (`${applicationId}.fileprovider`) with `REQUEST_INSTALL_PACKAGES`.
 
+## Pre-Release Gate Verification
+
+- Before publishing any GitHub Release APK, verify the signed release gate ledger (`gate_ledger.json` + detached Ed25519 `.sig.json`) against the exact candidate APK (`SHA-256`, byte length, and `overall_pass: true`) with zero regressions relative to the prior signed baseline. Never publish an unsigned, tampered, or failed-ledger build.
+
 ## Pre-Compact Context Handoff
 
 - **When**: Before running `/compact`, when context approaches ~150k tokens / ~15+ turns, or before pausing a multi-step task.

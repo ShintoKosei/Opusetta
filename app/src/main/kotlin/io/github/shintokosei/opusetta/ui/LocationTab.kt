@@ -28,6 +28,7 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -61,17 +62,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.rememberTextFieldState
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Add
-import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material.icons.rounded.MyLocation
-import androidx.compose.material.icons.rounded.Refresh
-import androidx.compose.material.icons.rounded.Remove
-import androidx.compose.material.icons.rounded.Search
-import androidx.compose.material3.Icon as M3Icon
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Text as M3Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -93,6 +83,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -110,6 +101,11 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
+import com.nl8526.opuix.components.Icon as OpuixIcon
+import com.nl8526.opuix.components.Text as OpuixText
+import com.nl8526.opuix.components.TextField as OpuixTextField
+import com.nl8526.opuix.icons.OpuixIcons
+import com.nl8526.opuix.theme.OpuixTheme
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -123,16 +119,11 @@ import io.github.shintokosei.opusetta.data.MapTileLoader
 import io.github.shintokosei.opusetta.data.PlaceSearchResult
 import io.github.shintokosei.opusetta.model.Identifiers
 import io.github.shintokosei.opusetta.model.ModuleConfig
+import io.github.shintokosei.opusetta.model.RegionSpotRandomizer
 import io.github.shintokosei.opusetta.model.UiEngine
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.Text
-import top.yukonga.miuix.kmp.glass.GlassIconButton
 import top.yukonga.miuix.kmp.glass.GlassTextField
-import top.yukonga.miuix.kmp.icon.symbol.Search as MiuixSearch
-import androidx.compose.material3.IconButton as M3IconButton
-import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.icon.symbol.Close1
-import top.yukonga.miuix.kmp.symbol.rememberSymbolPainter
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import java.util.Locale
 import kotlin.math.abs
@@ -223,11 +214,17 @@ fun LocationTab(
         }
         .take(4)
         .map { r ->
+            val base = config.baseRegion(r.id)
+            val (rLat, rLon) = RegionSpotRandomizer.rollSpot(
+                basePreset = base,
+                previous = centerLat to centerLon,
+                useSafeZone = !base.custom && !config.hasCustomCoordOverride(base.id),
+            )
             PlaceSearchResult(
                 displayName = "${r.displayLabel(s.isEn)} (${r.city})",
                 shortName = r.city.ifBlank { r.displayLabel(s.isEn) },
-                lat = r.lat,
-                lon = r.lon,
+                lat = rLat,
+                lon = rLon,
                 badge = Identifiers.flagEmoji(r.iso),
             )
         }
@@ -336,14 +333,14 @@ fun LocationTab(
     val hPad = if (engine == UiEngine.MIUIX) 12.dp else 16.dp
     // 160.dp ≈ 480-560 physical px on 3x-3.5x displays -> ~1:1 native pixel sharpness for 512px HD tiles!
     val baseTilePx = with(density) { 160.dp.toPx() }
-    val surfaceBg = if (engine == UiEngine.MIUIX) MiuixTheme.colorScheme.surfaceContainer else MaterialTheme.colorScheme.surfaceContainer
-    val skeletonBase = if (engine == UiEngine.MIUIX) MiuixTheme.colorScheme.surfaceContainerHigh else MaterialTheme.colorScheme.surfaceContainerHighest
-    val skeletonHighlight = if (engine == UiEngine.MIUIX) MiuixTheme.colorScheme.surface.copy(alpha = 0.72f) else MaterialTheme.colorScheme.surface.copy(alpha = 0.78f)
-    val skeletonDetail = if (engine == UiEngine.MIUIX) MiuixTheme.colorScheme.outline.copy(alpha = 0.14f) else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.28f)
-    val gridLineColor = if (engine == UiEngine.MIUIX) MiuixTheme.colorScheme.outline.copy(alpha = 0.16f) else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.30f)
-    val pinColor = if (engine == UiEngine.MIUIX) MiuixTheme.colorScheme.primary else MaterialTheme.colorScheme.primary
-    val overlayBg = if (engine == UiEngine.MIUIX) MiuixTheme.colorScheme.surface.copy(alpha = 0.90f) else MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.94f)
-    val overlayFg = if (engine == UiEngine.MIUIX) MiuixTheme.colorScheme.onBackground else MaterialTheme.colorScheme.onSurface
+    val surfaceBg = if (engine == UiEngine.MIUIX) MiuixTheme.colorScheme.surfaceContainer else OpuixTheme.colors.surfaceAlt
+    val skeletonBase = if (engine == UiEngine.MIUIX) MiuixTheme.colorScheme.surfaceContainerHigh else OpuixTheme.colors.surfaceControl
+    val skeletonHighlight = if (engine == UiEngine.MIUIX) MiuixTheme.colorScheme.surface.copy(alpha = 0.72f) else OpuixTheme.colors.surfaceSheet.copy(alpha = 0.78f)
+    val skeletonDetail = if (engine == UiEngine.MIUIX) MiuixTheme.colorScheme.outline.copy(alpha = 0.14f) else OpuixTheme.colors.border.copy(alpha = 0.45f)
+    val gridLineColor = if (engine == UiEngine.MIUIX) MiuixTheme.colorScheme.outline.copy(alpha = 0.16f) else OpuixTheme.colors.borderSubtle.copy(alpha = 0.45f)
+    val pinColor = if (engine == UiEngine.MIUIX) MiuixTheme.colorScheme.primary else OpuixTheme.colors.accent
+    val overlayBg = if (engine == UiEngine.MIUIX) MiuixTheme.colorScheme.surface.copy(alpha = 0.90f) else OpuixTheme.colors.surfaceSheet.copy(alpha = 0.94f)
+    val overlayFg = if (engine == UiEngine.MIUIX) MiuixTheme.colorScheme.onBackground else OpuixTheme.colors.textPrimary
 
     val curZoom = zoomAnim.value
     val fetchZoom = floor(curZoom).toInt().coerceIn(provider.minZoom, provider.maxZoom)
@@ -624,19 +621,19 @@ fun LocationTab(
             }
 
             // Font Awesome Solid location-dot vector pin anchored with tip dead-center on (cx, cy)
-            M3Icon(
+            Image(
                 painter = painterResource(R.drawable.ic_map_pin),
                 contentDescription = null,
-                tint = Color.White,
+                colorFilter = ColorFilter.tint(Color.White),
                 modifier = Modifier
                     .align(Alignment.Center)
                     .offset(y = (-14.5).dp)
                     .size(40.dp),
             )
-            M3Icon(
+            Image(
                 painter = painterResource(R.drawable.ic_map_pin),
                 contentDescription = null,
-                tint = pinColor,
+                colorFilter = ColorFilter.tint(pinColor),
                 modifier = Modifier
                     .align(Alignment.Center)
                     .offset(y = (-14.5).dp)
@@ -667,10 +664,11 @@ fun LocationTab(
                         color = overlayFg,
                     )
                 } else {
-                    M3Text(
+                    OpuixText(
                         text = badgeTxt,
-                        style = MaterialTheme.typography.labelMedium,
+                        style = OpuixTheme.typography.caption,
                         fontWeight = FontWeight.Medium,
+                        tabularNums = true,
                         color = overlayFg,
                     )
                 }
@@ -690,23 +688,26 @@ fun LocationTab(
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 MapOverlayCircleButton(
+                    engine = engine,
                     bg = overlayBg,
                     fg = overlayFg,
-                    icon = Icons.Rounded.Add,
-                    contentDescription = "Zoom In",
+                    icon = if (engine == UiEngine.MIUIX) MiuixCompatIcons.Add else OpuixIcons.Add,
+                    contentDescription = if (s.isEn) "Zoom In" else "放大地图",
                     onClick = { animateZoomBy(1f) },
                 )
                 MapOverlayCircleButton(
+                    engine = engine,
                     bg = overlayBg,
                     fg = overlayFg,
-                    icon = Icons.Rounded.Remove,
-                    contentDescription = "Zoom Out",
+                    icon = if (engine == UiEngine.MIUIX) MiuixCompatIcons.Remove else OpuixMinusIcon,
+                    contentDescription = if (s.isEn) "Zoom Out" else "缩小地图",
                     onClick = { animateZoomBy(-1f) },
                 )
                 MapOverlayCircleButton(
+                    engine = engine,
                     bg = overlayBg,
                     fg = overlayFg,
-                    icon = Icons.Rounded.MyLocation,
+                    icon = if (engine == UiEngine.MIUIX) MiuixCompatIcons.MyLocation else OpuixIcons.PinFilled,
                     contentDescription = if (s.isEn) "Current Location" else "当前位置",
                     onClick = {
                         val fine = androidx.core.content.ContextCompat.checkSelfPermission(
@@ -730,48 +731,55 @@ fun LocationTab(
                     },
                 )
                 MapOverlayCircleButton(
+                    engine = engine,
                     bg = overlayBg,
                     fg = overlayFg,
-                    icon = Icons.Rounded.Refresh,
+                    icon = if (engine == UiEngine.MIUIX) MiuixCompatIcons.Refresh else OpuixIcons.RefreshCw,
                     contentDescription = s.mapJumpActiveAction,
                     onClick = {
-                        centerLat = activeRegion.lat
-                        centerLon = activeRegion.lon
-                        pickedCity = activeRegion.city
+                        val base = config.baseRegion(activeRegion.id)
+                        val (rLat, rLon) = RegionSpotRandomizer.rollSpot(
+                            basePreset = base,
+                            previous = centerLat to centerLon,
+                            useSafeZone = !base.custom && !config.hasCustomCoordOverride(base.id),
+                        )
+                        centerLat = rLat
+                        centerLon = rLon
+                        pickedCity = base.city
                         scope.launch {
                             zoomAnim.animateTo(13f.coerceIn(provider.minZoom.toFloat(), provider.maxZoom.toFloat()))
                         }
-                        controller.onToast("${s.mapJumpActiveAction}: ${activeRegion.city.ifBlank { activeRegion.displayLabel(s.isEn) }}")
+                        controller.onToast("${s.mapJumpActiveAction}: ${base.city.ifBlank { base.displayLabel(s.isEn) }}")
                     },
                 )
             }
 
-            // Floating MIUI-styled Multi-Candidate Search Overlay (smooth vertical slide+fade, visible capsule scrollbar)
+            // Floating Multi-Candidate Search Overlay (smooth vertical slide+fade, visible capsule scrollbar)
             val showCandidates = candidatesExpanded && queryText.isNotBlank() && searchResults.isNotEmpty()
             val candidateCardBg = if (engine == UiEngine.MIUIX) {
                 MiuixTheme.colorScheme.surface.copy(alpha = 0.96f)
             } else {
-                MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.96f)
+                OpuixTheme.colors.surfaceSheet.copy(alpha = 0.96f)
             }
             val candidateCardBorder = if (engine == UiEngine.MIUIX) {
                 MiuixTheme.colorScheme.outline.copy(alpha = 0.12f)
             } else {
-                MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.24f)
+                OpuixTheme.colors.border
             }
             val candidateBadgeBg = if (engine == UiEngine.MIUIX) {
                 MiuixTheme.colorScheme.surfaceContainerHigh
             } else {
-                MaterialTheme.colorScheme.surfaceContainerHighest
+                OpuixTheme.colors.surfaceControl
             }
             val candidatePrimaryInk = if (engine == UiEngine.MIUIX) {
                 MiuixTheme.colorScheme.onSurface
             } else {
-                MaterialTheme.colorScheme.onSurface
+                OpuixTheme.colors.textPrimary
             }
             val candidateSecondaryInk = if (engine == UiEngine.MIUIX) {
                 MiuixTheme.colorScheme.onSurfaceVariantSummary
             } else {
-                MaterialTheme.colorScheme.onSurfaceVariant
+                OpuixTheme.colors.textSecondary
             }
             androidx.compose.animation.AnimatedVisibility(
                 visible = showCandidates,
@@ -856,18 +864,18 @@ fun LocationTab(
                                             )
                                         }
                                     } else {
-                                        M3Text(
+                                        OpuixText(
                                             text = res.shortName,
-                                            style = MaterialTheme.typography.bodyMedium,
+                                            style = OpuixTheme.typography.bodyMediumEmphasized,
                                             fontWeight = FontWeight.SemiBold,
                                             color = candidatePrimaryInk,
                                             maxLines = 1,
                                             overflow = TextOverflow.Ellipsis,
                                         )
                                         if (res.displayName.isNotBlank() && res.displayName != res.shortName) {
-                                            M3Text(
+                                            OpuixText(
                                                 text = res.displayName,
-                                                style = MaterialTheme.typography.bodySmall,
+                                                style = OpuixTheme.typography.bodySmall,
                                                 color = candidateSecondaryInk,
                                                 maxLines = 1,
                                                 overflow = TextOverflow.Ellipsis,
@@ -882,7 +890,13 @@ fun LocationTab(
                                             .background(candidateBadgeBg)
                                             .padding(horizontal = 7.dp, vertical = 3.dp),
                                     ) {
-                                        if (engine == UiEngine.MIUIX) {
+                                        if (containsTwemojiFlag(res.badge)) {
+                                            DualInlineFlag(
+                                                engine = engine,
+                                                flagEmoji = res.badge,
+                                                fontSizeSp = 13f,
+                                            )
+                                        } else if (engine == UiEngine.MIUIX) {
                                             Text(
                                                 text = res.badge,
                                                 style = MiuixTheme.textStyles.footnote2,
@@ -890,9 +904,9 @@ fun LocationTab(
                                                 maxLines = 1,
                                             )
                                         } else {
-                                            M3Text(
+                                            OpuixText(
                                                 text = res.badge,
-                                                style = MaterialTheme.typography.labelSmall,
+                                                style = OpuixTheme.typography.caption,
                                                 color = candidateSecondaryInk,
                                                 maxLines = 1,
                                             )
@@ -918,14 +932,15 @@ fun LocationTab(
             },
         ) {
             val wgsStr = String.format(Locale.ROOT, "%.5f, %.5f", centerLat, centerLon)
-            val gcjStr = String.format(Locale.ROOT, "%.5f, %.5f", gcjCoord.lat, gcjCoord.lon)
-            val bdStr = String.format(Locale.ROOT, "%.5f, %.5f", bdCoord.lat, bdCoord.lon)
+            val gcjStr = String.format(Locale.ROOT, "%.4f, %.4f", gcjCoord.lat, gcjCoord.lon)
+            val bdStr = String.format(Locale.ROOT, "%.4f, %.4f", bdCoord.lat, bdCoord.lon)
 
             DualMetricTile(
                 engine = engine,
                 label = s.mapCoordsReadout(gcjStr, bdStr),
                 value = if (pickedCity.isNotBlank()) "$pickedCity · $wgsStr" else wgsStr,
                 highlight = true,
+                labelMaxLines = 2,
                 modifier = Modifier.fillMaxWidth(),
             )
 
@@ -963,26 +978,42 @@ fun LocationTab(
                         val chipBg = if (engine == UiEngine.MIUIX) {
                             MiuixTheme.colorScheme.surfaceContainerHigh
                         } else {
-                            MaterialTheme.colorScheme.surfaceContainerHigh
+                            OpuixTheme.colors.surfaceControl
                         }
                         Box(
                             modifier = Modifier
                                 .clip(RoundedCornerShape(999.dp))
                                 .background(chipBg)
                                 .clickable {
-                                    centerLat = preset.lat
-                                    centerLon = preset.lon
-                                    pickedCity = preset.city
+                                    val base = config.baseRegion(preset.id)
+                                    val (rLat, rLon) = RegionSpotRandomizer.rollSpot(
+                                        basePreset = base,
+                                        previous = centerLat to centerLon,
+                                        useSafeZone = !base.custom && !config.hasCustomCoordOverride(base.id),
+                                    )
+                                    centerLat = rLat
+                                    centerLon = rLon
+                                    pickedCity = base.city
                                     scope.launch {
                                         zoomAnim.animateTo(13f.coerceIn(provider.minZoom.toFloat(), provider.maxZoom.toFloat()))
                                     }
                                 }
                                 .padding(horizontal = 10.dp, vertical = 5.dp),
                         ) {
-                            DualBodyText(
-                                engine = engine,
-                                text = "${Identifiers.flagEmoji(preset.iso)} ${preset.displayLabel(s.isEn)}",
-                            )
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(5.dp),
+                            ) {
+                                DualInlineFlag(
+                                    engine = engine,
+                                    flagEmoji = Identifiers.flagEmoji(preset.iso),
+                                    fontSizeSp = 14f,
+                                )
+                                DualBodyText(
+                                    engine = engine,
+                                    text = preset.displayLabel(s.isEn),
+                                )
+                            }
                         }
                     }
                 }
@@ -1069,6 +1100,7 @@ private data class VisibleTileSlot(
 
 @Composable
 private fun MapOverlayCircleButton(
+    engine: UiEngine,
     bg: Color,
     fg: Color,
     icon: androidx.compose.ui.graphics.vector.ImageVector,
@@ -1083,12 +1115,21 @@ private fun MapOverlayCircleButton(
             .clickable(onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
-        M3Icon(
-            imageVector = icon,
-            contentDescription = contentDescription,
-            tint = fg,
-            modifier = Modifier.size(20.dp),
-        )
+        if (engine == UiEngine.MIUIX) {
+            Icon(
+                imageVector = icon,
+                contentDescription = contentDescription,
+                tint = fg,
+                modifier = Modifier.size(20.dp),
+            )
+        } else {
+            OpuixIcon(
+                imageVector = icon,
+                contentDescription = contentDescription,
+                tint = fg,
+                size = 20.dp,
+            )
+        }
     }
 }
 
@@ -1157,12 +1198,11 @@ private fun ManualCoordDialog(
                     modifier = Modifier.fillMaxWidth(),
                 )
             } else {
-                OutlinedTextField(
+                OpuixTextField(
                     value = rawText,
                     onValueChange = { rawText = it },
-                    label = { M3Text(s.mapManualInputFieldShort) },
+                    label = s.mapManualInputFieldShort,
                     singleLine = true,
-                    shape = RoundedCornerShape(14.dp),
                     modifier = Modifier.fillMaxWidth(),
                 )
             }

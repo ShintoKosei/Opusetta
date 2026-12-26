@@ -17,8 +17,7 @@ import android.content.Context
 import android.widget.Toast
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
-import top.yukonga.miuix.kmp.blur.layerBackdrop
-import top.yukonga.miuix.kmp.blur.rememberLayerBackdrop
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -46,17 +45,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.OpenInNew
-import androidx.compose.material.icons.rounded.Refresh
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Icon as M3Icon
-import androidx.compose.material3.IconButton as M3IconButton
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.Surface as M3Surface
-import androidx.compose.material3.Text as M3Text
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Alignment
@@ -66,6 +54,12 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.nl8526.opuix.components.CircularIconButton
+import com.nl8526.opuix.components.Icon as OpuixIcon
+import com.nl8526.opuix.components.SuperBottomSheet
+import com.nl8526.opuix.components.Text as OpuixText
+import com.nl8526.opuix.icons.OpuixIcons
+import com.nl8526.opuix.theme.OpuixTheme
 import io.github.shintokosei.opusetta.data.AuditCheckItem
 import io.github.shintokosei.opusetta.data.AuditLevel
 import io.github.shintokosei.opusetta.data.ExternalCheckerLink
@@ -85,7 +79,6 @@ import top.yukonga.miuix.kmp.icon.symbol.Refresh
 import top.yukonga.miuix.kmp.symbol.rememberSymbolPainter
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun IpAuditSheet(
     config: ModuleConfig,
@@ -120,8 +113,8 @@ fun IpAuditSheet(
                     DualBannerNote(
                         engine = engine,
                         text = s.ipAuditRunning,
-                        accentColor = if (engine == UiEngine.MIUIX) MiuixTheme.colorScheme.primary else MaterialTheme.colorScheme.primary,
-                        containerColor = if (engine == UiEngine.MIUIX) MiuixTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.primaryContainer,
+                        accentColor = if (engine == UiEngine.MIUIX) MiuixTheme.colorScheme.primary else OpuixTheme.colors.accent,
+                        containerColor = if (engine == UiEngine.MIUIX) MiuixTheme.colorScheme.primaryContainer else OpuixTheme.colors.accentContainer,
                     )
                 } else if (report != null) {
                     val (bannerText, accent, bg) = when (report.overall) {
@@ -189,35 +182,37 @@ fun IpAuditSheet(
         ) { innerPadding ->
             AuditContentList(innerPadding)
         }
-    } else if (controller.showIpAuditSheet) {
-        val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-        ModalBottomSheet(
+    } else {
+        SuperBottomSheet(
+            visible = controller.showIpAuditSheet,
             onDismissRequest = { controller.showIpAuditSheet = false },
-            sheetState = sheetState,
-            containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-            shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
+            title = null,
+            maxHeightFraction = 0.90f,
+            scrollableContent = false,
         ) {
-            Column(
+            Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 16.dp),
+                    .padding(bottom = 10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
             ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    M3Text(
-                        text = s.ipAuditTitle,
-                        style = MaterialTheme.typography.titleLarge,
-                        fontWeight = FontWeight.SemiBold,
-                    )
-                    M3IconButton(onClick = { controller.runIpAudit(config, hookState) }) {
-                        M3Icon(Icons.Rounded.Refresh, contentDescription = s.ipAuditReRun)
-                    }
-                }
-                AuditContentList(PaddingValues(0.dp))
+                OpuixText(
+                    text = s.ipAuditTitle,
+                    style = OpuixTheme.typography.headline,
+                    color = OpuixTheme.colors.textPrimary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f),
+                )
+                Spacer(Modifier.width(12.dp))
+                CircularIconButton(
+                    icon = OpuixIcons.RefreshCw,
+                    onClick = { controller.runIpAudit(config, hookState) },
+                    contentDescription = s.ipAuditReRun,
+                )
             }
+            AuditContentList(PaddingValues(0.dp))
         }
     }
 }
@@ -273,14 +268,16 @@ private fun AuditCheckCard(
             Inner()
         }
     } else {
-        M3Surface(
-            modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(20.dp),
-            color = MaterialTheme.colorScheme.surfaceContainer,
+        val shape = RoundedCornerShape(16.dp)
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(shape)
+                .background(OpuixTheme.colors.surfaceAlt, shape)
+                .border(1.dp, OpuixTheme.colors.border, shape)
+                .padding(14.dp),
         ) {
-            Column(modifier = Modifier.padding(14.dp)) {
-                Inner()
-            }
+            Inner()
         }
     }
 }
@@ -340,51 +337,48 @@ private fun ExternalCheckerCard(
             }
         }
     } else {
-        M3Surface(
+        val shape = RoundedCornerShape(16.dp)
+        Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .clip(RoundedCornerShape(20.dp))
-                .clickable(onClick = onOpen),
-            shape = RoundedCornerShape(20.dp),
-            color = MaterialTheme.colorScheme.surfaceContainer,
+                .clip(shape)
+                .background(OpuixTheme.colors.surfaceAlt, shape)
+                .border(1.dp, OpuixTheme.colors.border, shape)
+                .clickable(onClick = onOpen)
+                .padding(horizontal = 14.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
         ) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 14.dp, vertical = 12.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    M3Text(
-                        text = link.title(isEn),
-                        style = MaterialTheme.typography.titleSmall,
-                        fontWeight = FontWeight.Medium,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                    M3Text(
-                        text = link.desc(isEn),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                    M3Text(
-                        text = link.url.removePrefix("https://"),
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.primary,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
-                Spacer(Modifier.width(8.dp))
-                M3Icon(
-                    imageVector = Icons.Rounded.OpenInNew,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.size(18.dp),
+            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                OpuixText(
+                    text = link.title(isEn),
+                    style = OpuixTheme.typography.bodyLargeEmphasized,
+                    fontWeight = FontWeight.Medium,
+                    color = OpuixTheme.colors.textPrimary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                OpuixText(
+                    text = link.desc(isEn),
+                    style = OpuixTheme.typography.bodySmall,
+                    color = OpuixTheme.colors.textSecondary,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                OpuixText(
+                    text = link.url.removePrefix("https://"),
+                    style = OpuixTheme.typography.caption,
+                    color = OpuixTheme.colors.accent,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                 )
             }
+            Spacer(Modifier.width(8.dp))
+            OpuixIcon(
+                imageVector = OpuixIcons.ExternalLink,
+                contentDescription = null,
+                tint = OpuixTheme.colors.accent,
+                size = 18.dp,
+            )
         }
     }
 }
@@ -429,12 +423,12 @@ private fun CompanionRoutingCard(
     val trackBg = if (engine == UiEngine.MIUIX) {
         MiuixTheme.colorScheme.secondaryContainer
     } else {
-        MaterialTheme.colorScheme.surfaceContainerHighest
+        OpuixTheme.colors.surfaceControl
     }
     val codeBg = if (engine == UiEngine.MIUIX) {
         MiuixTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f)
     } else {
-        MaterialTheme.colorScheme.surfaceContainerHighest
+        OpuixTheme.colors.surfaceControl
     }
 
     val cardContent: @Composable () -> Unit = {
@@ -458,14 +452,14 @@ private fun CompanionRoutingCard(
                     val active = fmt == selectedFormat
                     val bg = when {
                         active && engine == UiEngine.MIUIX -> MiuixTheme.colorScheme.primary
-                        active -> MaterialTheme.colorScheme.primary
+                        active -> OpuixTheme.colors.accent
                         else -> Color.Transparent
                     }
                     val fg = when {
                         active && engine == UiEngine.MIUIX -> MiuixTheme.colorScheme.onPrimary
-                        active -> MaterialTheme.colorScheme.onPrimary
+                        active -> OpuixTheme.colors.textOnAccent
                         engine == UiEngine.MIUIX -> MiuixTheme.colorScheme.onSecondaryContainer
-                        else -> MaterialTheme.colorScheme.onSurfaceVariant
+                        else -> OpuixTheme.colors.textSecondary
                     }
                     Box(
                         modifier = Modifier
@@ -486,13 +480,12 @@ private fun CompanionRoutingCard(
                                 softWrap = false,
                             )
                         } else {
-                            M3Text(
+                            OpuixText(
                                 text = label,
-                                style = MaterialTheme.typography.labelSmall,
+                                style = OpuixTheme.typography.caption,
                                 fontWeight = if (active) FontWeight.SemiBold else FontWeight.Normal,
                                 color = fg,
                                 maxLines = 1,
-                                softWrap = false,
                             )
                         }
                     }
@@ -531,15 +524,15 @@ private fun CompanionRoutingCard(
                             color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                         )
                     } else {
-                        M3Text(
+                        OpuixText(
                             text = headerText,
-                            style = MaterialTheme.typography.labelMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            style = OpuixTheme.typography.caption,
+                            color = OpuixTheme.colors.textSecondary,
                         )
-                        M3Text(
+                        OpuixText(
                             text = if (previewExpanded) "▲" else "▼",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            style = OpuixTheme.typography.caption,
+                            color = OpuixTheme.colors.textSecondary,
                         )
                     }
                 }
@@ -558,10 +551,10 @@ private fun CompanionRoutingCard(
                                 color = MiuixTheme.colorScheme.onSurface,
                             )
                         } else {
-                            M3Text(
+                            OpuixText(
                                 text = snippet,
-                                style = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace),
-                                color = MaterialTheme.colorScheme.onSurface,
+                                style = OpuixTheme.typography.code,
+                                color = OpuixTheme.colors.textPrimary,
                             )
                         }
                     }
@@ -614,12 +607,14 @@ private fun CompanionRoutingCard(
             cardContent()
         }
     } else {
-        M3Surface(
+        val shape = RoundedCornerShape(16.dp)
+        Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 4.dp),
-            shape = RoundedCornerShape(16.dp),
-            color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                .padding(vertical = 4.dp)
+                .clip(shape)
+                .background(OpuixTheme.colors.surfaceAlt, shape)
+                .border(1.dp, OpuixTheme.colors.border, shape),
         ) {
             cardContent()
         }

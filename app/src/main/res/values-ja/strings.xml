@@ -172,7 +172,7 @@
     <string name="guard_system_title">制限地域のシステム情報リークを遮断</string>
     <string name="guard_system_summary">偽装無効または未カバー時に CN/HK/MO の SIM、MCC 460、タイムゾーン、言語を検出すると即座に遮断</string>
     <string name="guard_strict_raw_title">端末本来の情報を厳格チェック</string>
-    <string name="guard_strict_raw_summary">偽装が有効でも、端末本来の SIM/タイムゾーン/言語/ROM 地域が制限リストに一致すれば起動を阻止</string>
+    <string name="guard_strict_raw_summary">偽装をバイパスして実機の生ベースラインを直接検証します。SIM/タイムゾーン/言語/ROM 地域に加え、boot_count &gt; 1、純正フィンガープリント/Build ID、getprop 不一致でも強制遮断されるため、中国版・メイン端末では有効にしないでください</string>
     <string name="guard_exit_ip_title">起動前に出口 IP を必須検証</string>
     <string name="guard_exit_ip_summary">検証完了までアプリの通信を一時停止し、制限地域または検証不能時は通信を遮断</string>
     <string name="guard_risky_ip_title">高リスク IP も遮断</string>
@@ -396,4 +396,11 @@
     <string name="env_passthrough">パススルー</string>
     <string name="update_later">あとで</string>
     <string name="update_now">今すぐ更新</string>
+    <string name="scope_version_too_new_badge">未対応</string>
+    <string name="scope_local_version_line">ローカル v%1$s</string>
+    <string name="scope_adapted_version_line">ローカル v%1$s · 対応 v%2$s</string>
+    <string name="scope_unadapted_card_title">未対応バージョンを検出</string>
+    <string name="scope_unadapted_card_note">このローカル版は未検証のため、一部の偽装やガードに互換性リスクがある場合があります。</string>
+    <string name="scope_version_too_new_banner_single">%1$s のローカル版（v%2$s）は未対応です（検証済み v%3$s）。一部のフックやガードが正常に動作しない可能性があります。注意して使用するか、Opusetta の互換性アップデートをお待ちください。</string>
+    <string name="scope_version_too_new_banner_multi">未対応の対象アプリバージョンが検出されました: %1$s。一部のフックやガードに互換性の問題が生じる可能性があります。注意して使用するかアップデートをお待ちください。</string>
 </resources>

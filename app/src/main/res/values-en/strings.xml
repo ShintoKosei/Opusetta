@@ -172,7 +172,7 @@
     <string name="guard_system_title">Block Restricted System Signal Leaks</string>
     <string name="guard_system_summary">Block if unmasked SIM ISO, MCC 460/454/455, timezone, locale, or ROM region leaks</string>
     <string name="guard_strict_raw_title">Strict Raw Device Check</string>
-    <string name="guard_strict_raw_summary">Block whenever underlying real hardware/OS signals match restricted countries even if spoofed</string>
+    <string name="guard_strict_raw_summary">Bypasses spoofing to verify the raw physical device baseline: beyond SIM/timezone/locale/ROM region, boot_count &gt; 1, stock fingerprint/Build ID, and getprop mismatches also hard-block. Do not enable on CN-ROM or daily-driver devices</string>
     <string name="guard_exit_ip_title">Verify Exit IP Before Launch</string>
     <string name="guard_exit_ip_summary">Pause app network until verified; fail-closed if exit IP is restricted or unreachable</string>
     <string name="guard_risky_ip_title">Also Block Risky IPs</string>
@@ -396,4 +396,11 @@
     <string name="env_passthrough">Passthrough</string>
     <string name="update_later">Later</string>
     <string name="update_now">Update now</string>
+    <string name="scope_version_too_new_badge">Unadapted</string>
+    <string name="scope_local_version_line">Local v%1$s</string>
+    <string name="scope_adapted_version_line">Local v%1$s · Adapted v%2$s</string>
+    <string name="scope_unadapted_card_title">Unadapted App Version</string>
+    <string name="scope_unadapted_card_note">This local build has not been verified yet; some spoofing or guard rules may have compatibility risks.</string>
+    <string name="scope_version_too_new_banner_single">%1$s local version (v%2$s) is not yet adapted (tested up to v%3$s). Some hooks or guards may behave unexpectedly; proceed with caution or wait for an Opusetta compatibility update.</string>
+    <string name="scope_version_too_new_banner_multi">Unadapted target app versions detected: %1$s. Some hooks or guards may behave unexpectedly; proceed with caution or wait for a compatibility update.</string>
 </resources>

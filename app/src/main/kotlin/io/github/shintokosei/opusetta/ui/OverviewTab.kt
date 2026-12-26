@@ -23,6 +23,7 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -45,20 +46,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Add
-import androidx.compose.material.icons.rounded.Check
-import androidx.compose.material.icons.rounded.ChevronRight
-import androidx.compose.material.icons.rounded.Refresh
-import androidx.compose.material.icons.rounded.Star
-import androidx.compose.material.icons.rounded.StarOutline
-import androidx.compose.material.icons.rounded.Visibility
-import androidx.compose.material.icons.rounded.VisibilityOff
-import androidx.compose.material3.Icon as M3Icon
-import androidx.compose.material3.IconButton as M3IconButton
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface as M3Surface
-import androidx.compose.material3.Text as M3Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -77,11 +64,17 @@ import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.nl8526.opuix.components.AnimatedCheckmark
+import com.nl8526.opuix.components.Icon as OpuixIcon
+import com.nl8526.opuix.components.StatusDot
+import com.nl8526.opuix.components.StatusTone
+import com.nl8526.opuix.components.Text as OpuixText
+import com.nl8526.opuix.icons.OpuixIcons
+import com.nl8526.opuix.theme.OpuixTheme
 import io.github.shintokosei.opusetta.BuildConfig
 import io.github.shintokosei.opusetta.data.HookState
 import io.github.shintokosei.opusetta.data.IpGeo
@@ -147,42 +140,85 @@ fun OverviewTab(
             )
         }
 
-        // 1B. Exit IP Card (marquee IP, newline Region + ID, refresh top-right, Local IP Check bottom-right)
+        // 1B. Exit IP Card (top-right risk badge + refresh, bottom-right single row actions)
         item(key = "exit_ip_card") {
             DualGroupCard(
                 engine = engine,
                 insideMargin = PaddingValues(16.dp),
             ) {
-                // Header row: label left, Refresh button top-right
+                val riskBadgeData = ip?.let { curIp ->
+                    val homeScore = curIp.effectiveRiskScore()
+                    val reportMatchesIp = controller.ipAuditReport != null &&
+                        (io.github.shintokosei.opusetta.data.IpAudit.lastAuditIp.isBlank() ||
+                            io.github.shintokosei.opusetta.data.IpAudit.lastAuditIp == curIp.ip)
+                    val manualScore = if (reportMatchesIp) {
+                        controller.ipAuditReport?.riskScore ?: homeScore
+                    } else {
+                        homeScore
+                    }
+                    val kindText = curIp.kindLabel(s.isEn)
+                    val badgeText = "$kindText · ${s.ipRiskScoreLabel(manualScore)}"
+                    val isDanger = curIp.risky || manualScore >= 50
+                    val dangerFg = if (engine == UiEngine.MIUIX) Color(0xFFD93025) else OpuixTheme.colors.errorText
+                    val dangerBg = if (engine == UiEngine.MIUIX) Color(0x26D93025) else OpuixTheme.colors.errorContainer
+                    Triple(
+                        badgeText,
+                        if (isDanger) dangerBg else statusColors.okContainer,
+                        if (isDanger) dangerFg else statusColors.ok,
+                    )
+                }
+
+                // Header row: label left, risk score badge + Refresh button top-right
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    DualBodyText(engine = engine, text = s.exitIp, secondary = true)
-                    if (engine == UiEngine.MIUIX) {
-                        IconButton(
-                            onClick = { controller.refreshIp() },
-                            modifier = Modifier.size(34.dp),
-                        ) {
-                            Icon(
-                                painter = rememberSymbolPainter(MiuixIcons.Symbol.Refresh),
-                                contentDescription = s.refresh,
-                                tint = MiuixTheme.colorScheme.primary,
-                                modifier = Modifier.size(19.dp),
+                    DualBodyText(
+                        engine = engine,
+                        text = s.exitIp,
+                        secondary = true,
+                        modifier = Modifier.weight(1f, fill = false),
+                    )
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        if (riskBadgeData != null) {
+                            DualBadge(
+                                engine = engine,
+                                text = riskBadgeData.first,
+                                containerColor = riskBadgeData.second,
+                                contentColor = riskBadgeData.third,
                             )
                         }
-                    } else {
-                        M3IconButton(
-                            onClick = { controller.refreshIp() },
-                            modifier = Modifier.size(34.dp),
-                        ) {
-                            M3Icon(
-                                imageVector = Icons.Rounded.Refresh,
-                                contentDescription = s.refresh,
-                                tint = MaterialTheme.colorScheme.primary,
-                                modifier = Modifier.size(20.dp),
-                            )
+                        if (engine == UiEngine.MIUIX) {
+                            IconButton(
+                                onClick = { controller.refreshIp() },
+                                modifier = Modifier.size(34.dp),
+                            ) {
+                                Icon(
+                                    painter = rememberSymbolPainter(MiuixIcons.Symbol.Refresh),
+                                    contentDescription = s.refresh,
+                                    tint = MiuixTheme.colorScheme.primary,
+                                    modifier = Modifier.size(19.dp),
+                                )
+                            }
+                        } else {
+                            Box(
+                                modifier = Modifier
+                                    .size(34.dp)
+                                    .clip(RoundedCornerShape(999.dp))
+                                    .clickable { controller.refreshIp() },
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                OpuixIcon(
+                                    imageVector = OpuixIcons.RefreshCw,
+                                    contentDescription = s.refresh,
+                                    tint = OpuixTheme.colors.accent,
+                                    size = 18.dp,
+                                )
+                            }
                         }
                     }
                 }
@@ -238,13 +274,13 @@ fun OverviewTab(
                             )
                         }
                     } else {
-                        M3Text(
+                        OpuixText(
                             text = ipLineText,
-                            style = MaterialTheme.typography.titleMedium.copy(fontSize = ipFontSizeSp.sp),
+                            style = OpuixTheme.typography.code.copy(fontSize = ipFontSizeSp.sp),
                             fontWeight = FontWeight.SemiBold,
-                            color = MaterialTheme.colorScheme.onSurface,
+                            tabularNums = true,
+                            color = OpuixTheme.colors.textPrimary,
                             maxLines = 1,
-                            softWrap = false,
                             overflow = TextOverflow.Clip,
                             onTextLayout = { res ->
                                 if (res.didOverflowWidth && ipFontSizeSp > 10f) {
@@ -254,11 +290,11 @@ fun OverviewTab(
                             modifier = Modifier.weight(1f, fill = false),
                         )
                         if (ip != null) {
-                            M3Icon(
-                                imageVector = if (revealExitIp) Icons.Rounded.Visibility else Icons.Rounded.VisibilityOff,
+                            OpuixIcon(
+                                imageVector = if (revealExitIp) OpuixIcons.Eye else OpuixIcons.EyeSlash,
                                 contentDescription = s.exitIpMaskToggleDesc,
-                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.size(18.dp),
+                                tint = OpuixTheme.colors.textSecondary,
+                                size = 18.dp,
                             )
                         }
                     }
@@ -293,10 +329,10 @@ fun OverviewTab(
                                 modifier = Modifier.weight(1f),
                             )
                         } else {
-                            M3Text(
+                            OpuixText(
                                 text = regionAndId.ifBlank { "-" },
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                style = OpuixTheme.typography.bodySmall,
+                                color = OpuixTheme.colors.textSecondary,
                                 maxLines = 2,
                                 overflow = TextOverflow.Ellipsis,
                                 modifier = Modifier.weight(1f),
@@ -305,43 +341,22 @@ fun OverviewTab(
                     }
                 }
 
-                // Bottom row: Left = IP type badge, Right = 本机IP体检
+                // Bottom-right single action row: [同步地区] + [本机IP体检] (or [本机IP体检] alone when matched)
                 Spacer(Modifier.height(12.dp))
+                val matched = ip?.let { config.findRegionByIso(it.country) }
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Row(
-                        modifier = Modifier.weight(1f),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        if (ip != null) {
-                            val homeScore = ip.effectiveRiskScore()
-                            val reportMatchesIp = controller.ipAuditReport != null &&
-                                (io.github.shintokosei.opusetta.data.IpAudit.lastAuditIp.isBlank() ||
-                                    io.github.shintokosei.opusetta.data.IpAudit.lastAuditIp == ip.ip)
-                            val manualScore = if (reportMatchesIp) {
-                                controller.ipAuditReport?.riskScore ?: homeScore
-                            } else {
-                                homeScore
-                            }
-                            val kindText = ip.kindLabel(s.isEn)
-                            val badgeText = "$kindText · ${s.ipRiskScoreLabel(manualScore)}"
-                            val isDanger = ip.risky || manualScore >= 50
-                            val dangerFg = if (engine == UiEngine.MIUIX) Color(0xFFD93025) else MaterialTheme.colorScheme.error
-                            val dangerBg = if (engine == UiEngine.MIUIX) Color(0x26D93025) else MaterialTheme.colorScheme.errorContainer
-                            DualBadge(
-                                engine = engine,
-                                text = badgeText,
-                                containerColor = if (isDanger) dangerBg else statusColors.okContainer,
-                                contentColor = if (isDanger) dangerFg else statusColors.ok,
-                            )
-                        }
+                    if (matched != null && !matched.iso.equals(activeRegion.iso, ignoreCase = true)) {
+                        DualActionButton(
+                            engine = engine,
+                            text = s.applyMatchedRegion,
+                            primary = false,
+                            onClick = { controller.selectRegion(matched.id) },
+                        )
                     }
-
-                    Spacer(Modifier.width(8.dp))
                     DualActionButton(
                         engine = engine,
                         text = s.ipAuditAction,
@@ -351,24 +366,6 @@ fun OverviewTab(
                             controller.runIpAudit(config, hookState)
                         },
                     )
-                }
-
-                // Optional sync action on its own row so it never gets squeezed by the badge / audit button
-                val matched = ip?.let { config.findRegionByIso(it.country) }
-                if (matched != null && !matched.iso.equals(activeRegion.iso, ignoreCase = true)) {
-                    Spacer(Modifier.height(8.dp))
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.End,
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        DualActionButton(
-                            engine = engine,
-                            text = s.applyMatchedRegion,
-                            primary = false,
-                            onClick = { controller.selectRegion(matched.id) },
-                        )
-                    }
                 }
 
                 if (ip != null && ip.isHostingEffective()) {
@@ -429,17 +426,17 @@ fun OverviewTab(
                             color = MiuixTheme.colorScheme.primary,
                         )
                     } else {
-                        M3Icon(
-                            imageVector = Icons.Rounded.Add,
+                        OpuixIcon(
+                            imageVector = OpuixIcons.Add,
                             contentDescription = s.addCustomRegion,
-                            tint = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.size(18.dp),
+                            tint = OpuixTheme.colors.accent,
+                            size = 16.dp,
                         )
                         Spacer(Modifier.width(4.dp))
-                        M3Text(
+                        OpuixText(
                             text = s.addCustomRegion,
-                            style = MaterialTheme.typography.labelLarge,
-                            color = MaterialTheme.colorScheme.primary,
+                            style = OpuixTheme.typography.bodyMediumEmphasized,
+                            color = OpuixTheme.colors.accent,
                         )
                     }
                 }
@@ -467,15 +464,23 @@ fun OverviewTab(
                 val hintBg = if (engine == UiEngine.MIUIX) {
                     MiuixTheme.colorScheme.surfaceContainer
                 } else {
-                    MaterialTheme.colorScheme.surfaceContainerLow
+                    opuixCardSurfaceColor()
                 }
+                val hintShape = RoundedCornerShape(if (engine == UiEngine.MIUIX) 18.dp else 16.dp)
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(horizontal = if (engine == UiEngine.MIUIX) 12.dp else 16.dp)
                         .padding(bottom = 12.dp)
-                        .clip(RoundedCornerShape(18.dp))
+                        .clip(hintShape)
                         .background(hintBg)
+                        .then(
+                            if (engine == UiEngine.OPUIX) {
+                                Modifier.border(1.dp, OpuixTheme.colors.border, hintShape)
+                            } else {
+                                Modifier
+                            },
+                        )
                         .clickable { controller.showRegionPickerSheet = true }
                         .padding(horizontal = 16.dp, vertical = 14.dp),
                     horizontalArrangement = Arrangement.SpaceBetween,
@@ -494,11 +499,11 @@ fun OverviewTab(
                             modifier = Modifier.size(18.dp),
                         )
                     } else {
-                        M3Icon(
-                            imageVector = Icons.Rounded.StarOutline,
+                        OpuixIcon(
+                            imageVector = OpuixIcons.Star,
                             contentDescription = null,
-                            tint = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.size(20.dp),
+                            tint = OpuixTheme.colors.accent,
+                            size = 18.dp,
                         )
                     }
                 }
@@ -866,31 +871,32 @@ private fun OverviewQuickStatsRow(
                     )
                 }
             } else {
-                M3Surface(
+                val statShape = RoundedCornerShape(16.dp)
+                Column(
                     modifier = cardModifier
-                        .clip(RoundedCornerShape(24.dp))
+                        .clip(statShape)
+                        .background(opuixCardSurfaceColor(), statShape)
+                        .border(1.dp, OpuixTheme.colors.border, statShape)
                         .clickable(
                             interactionSource = interaction,
-                            indication = androidx.compose.material3.ripple(),
+                            indication = null,
                             onClick = onClick,
-                        ),
-                    shape = RoundedCornerShape(24.dp),
-                    color = MaterialTheme.colorScheme.surfaceContainerLow,
+                        )
+                        .padding(horizontal = 16.dp, vertical = 14.dp),
                 ) {
-                    Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp)) {
-                        M3Text(
-                            text = title,
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                        Spacer(Modifier.height(4.dp))
-                        M3Text(
-                            text = count.toString(),
-                            style = MaterialTheme.typography.headlineSmall,
-                            fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.onSurface,
-                        )
-                    }
+                    OpuixText(
+                        text = title,
+                        style = OpuixTheme.typography.bodySmall,
+                        color = OpuixTheme.colors.textSecondary,
+                    )
+                    Spacer(Modifier.height(4.dp))
+                    OpuixText(
+                        text = count.toString(),
+                        style = OpuixTheme.typography.titleLarge,
+                        fontWeight = FontWeight.Bold,
+                        tabularNums = true,
+                        color = OpuixTheme.colors.textPrimary,
+                    )
                 }
             }
         }
@@ -951,7 +957,7 @@ internal fun maskIpAddress(raw: String): String {
 internal fun activeHeroSurfaceColor(engine: UiEngine): Color = if (engine == UiEngine.MIUIX) {
     lerp(MiuixTheme.colorScheme.surfaceContainer, MiuixTheme.colorScheme.primaryContainer, 0.42f)
 } else {
-    lerp(MaterialTheme.colorScheme.surfaceContainerLow, MaterialTheme.colorScheme.primaryContainer, 0.42f)
+    lerp(opuixCardSurfaceColor(), OpuixTheme.colors.accentContainer, 0.45f)
 }
 
 @Composable
@@ -985,37 +991,44 @@ private fun ModuleStatusHeroCard(
         useSemanticStatusColors -> if (isDark) Color(0xFF3B1518) else Color(0xFFFDE8E8)
         running -> activeHeroSurfaceColor(engine)
         engine == UiEngine.MIUIX -> statusColors.warnContainer
-        else -> MaterialTheme.colorScheme.errorContainer
+        else -> OpuixTheme.colors.errorContainer
     }
     val titleFg = when {
         useSemanticStatusColors && running -> if (isDark) Color(0xFFDDF9E5) else Color(0xFF0E1D14)
         useSemanticStatusColors -> if (isDark) Color(0xFFFECACA) else Color(0xFF7F1D1D)
-        running -> if (engine == UiEngine.MIUIX) MiuixTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurface
+        running -> if (engine == UiEngine.MIUIX) MiuixTheme.colorScheme.onSurface else OpuixTheme.colors.textPrimary
         engine == UiEngine.MIUIX -> statusColors.warn
-        else -> MaterialTheme.colorScheme.onErrorContainer
+        else -> OpuixTheme.colors.errorText
     }
     val subFg = when {
         useSemanticStatusColors && running -> if (isDark) Color(0xFFA7E3B8) else Color(0xFF1F3B2A)
         useSemanticStatusColors -> if (isDark) Color(0xFFFCA5A5) else Color(0xFF991B1B)
-        running -> if (engine == UiEngine.MIUIX) MiuixTheme.colorScheme.onSurfaceVariantSummary else MaterialTheme.colorScheme.onSurfaceVariant
+        running -> if (engine == UiEngine.MIUIX) MiuixTheme.colorScheme.onSurfaceVariantSummary else OpuixTheme.colors.textSecondary
         else -> titleFg.copy(alpha = 0.84f)
     }
     val watermarkTint = when {
         useSemanticStatusColors && running -> if (isDark) Color(0xFF34D369) else Color(0xFF28C75A)
         useSemanticStatusColors -> if (isDark) Color(0xFFEF4444) else Color(0xFFDC2626)
-        running -> if (engine == UiEngine.MIUIX) MiuixTheme.colorScheme.primary.copy(alpha = 0.44f) else MaterialTheme.colorScheme.primary.copy(alpha = 0.44f)
+        running -> if (engine == UiEngine.MIUIX) MiuixTheme.colorScheme.primary.copy(alpha = 0.44f) else OpuixTheme.colors.accent.copy(alpha = 0.44f)
         engine == UiEngine.MIUIX -> statusColors.warn.copy(alpha = 0.36f)
-        else -> MaterialTheme.colorScheme.error.copy(alpha = 0.36f)
+        else -> OpuixTheme.colors.error.copy(alpha = 0.36f)
     }
 
-    val shape = RoundedCornerShape(if (engine == UiEngine.MIUIX) 20.dp else 24.dp)
+    val shape = RoundedCornerShape(if (engine == UiEngine.MIUIX) 20.dp else 18.dp)
     Box(
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = if (engine == UiEngine.MIUIX) 12.dp else 16.dp)
             .padding(bottom = 12.dp)
             .clip(shape)
-            .background(cardBg),
+            .background(cardBg)
+            .then(
+                if (engine == UiEngine.OPUIX) {
+                    Modifier.border(1.dp, OpuixTheme.colors.borderSubtle, shape)
+                } else {
+                    Modifier
+                },
+            ),
     ) {
         // Large LSPosed / KernelSU style bottom-right cropped circle checkmark watermark
         Canvas(
@@ -1091,24 +1104,35 @@ private fun ModuleStatusHeroCard(
                     )
                 }
             } else {
-                M3Text(
-                    text = titleText,
-                    style = MaterialTheme.typography.headlineSmall,
-                    fontWeight = FontWeight.Bold,
-                    color = titleFg,
-                )
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    StatusDot(
+                        tone = when {
+                            running -> StatusTone.Success
+                            hookState.isActive -> StatusTone.Warning
+                            else -> StatusTone.Error
+                        },
+                        size = 8.dp,
+                    )
+                    OpuixText(
+                        text = titleText,
+                        style = OpuixTheme.typography.displaySerif.copy(fontSize = 23.sp, lineHeight = 29.sp),
+                        color = titleFg,
+                    )
+                }
                 Spacer(Modifier.height(6.dp))
-                M3Text(
+                OpuixText(
                     text = apiLine,
-                    style = MaterialTheme.typography.bodyMedium,
-                    fontWeight = FontWeight.Medium,
+                    style = OpuixTheme.typography.bodyMediumEmphasized,
                     color = subFg,
                 )
                 if (scopedLine != null) {
                     Spacer(Modifier.height(2.dp))
-                    M3Text(
+                    OpuixText(
                         text = scopedLine,
-                        style = MaterialTheme.typography.bodySmall,
+                        style = OpuixTheme.typography.bodySmall,
                         color = subFg,
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis,
@@ -1196,62 +1220,59 @@ private fun ActiveRegionEntryCard(
             }
         }
     } else {
-        M3Surface(
+        val entryShape = RoundedCornerShape(16.dp)
+        Row(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = 16.dp)
                 .padding(bottom = 10.dp)
-                .clip(RoundedCornerShape(24.dp))
-                .combinedClickable(onClick = onOpenPicker, onLongClick = onLongPressInspect),
-            shape = RoundedCornerShape(24.dp),
-            color = cardBg,
+                .clip(entryShape)
+                .background(cardBg, entryShape)
+                .border(1.dp, OpuixTheme.colors.border, entryShape)
+                .combinedClickable(onClick = onOpenPicker, onLongClick = onLongPressInspect)
+                .padding(16.dp),
+            verticalAlignment = Alignment.CenterVertically,
         ) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(16.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                DualFlagBadge(engine = engine, iso = preset.iso, large = true)
-                Spacer(Modifier.width(12.dp))
-                Column(modifier = Modifier.weight(1f)) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    ) {
-                        M3Text(
-                            text = preset.displayLabel(s.isEn),
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.SemiBold,
-                            color = MaterialTheme.colorScheme.onSurface,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                        if (modified) {
-                            DualBadge(engine, s.modifiedTag, statusColors.warnContainer, statusColors.warn)
-                        }
-                    }
-                    Spacer(Modifier.height(2.dp))
-                    M3Text(
-                        text = subLine,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+            DualFlagBadge(engine = engine, iso = preset.iso, large = true)
+            Spacer(Modifier.width(12.dp))
+            Column(modifier = Modifier.weight(1f)) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    OpuixText(
+                        text = preset.displayLabel(s.isEn),
+                        style = OpuixTheme.typography.titleMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        color = OpuixTheme.colors.textPrimary,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
-                    Spacer(Modifier.height(4.dp))
-                    M3Text(
-                        text = "${s.browseAllRegions} ($totalCount) · ${s.longPressToEdit}",
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.primary,
-                    )
+                    if (modified) {
+                        DualBadge(engine, s.modifiedTag, statusColors.warnContainer, statusColors.warn)
+                    }
                 }
-                M3Icon(
-                    imageVector = Icons.Rounded.ChevronRight,
-                    contentDescription = s.browseAllRegions,
-                    tint = MaterialTheme.colorScheme.primary,
+                Spacer(Modifier.height(2.dp))
+                OpuixText(
+                    text = subLine,
+                    style = OpuixTheme.typography.bodySmall,
+                    color = OpuixTheme.colors.textSecondary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Spacer(Modifier.height(4.dp))
+                OpuixText(
+                    text = "${s.browseAllRegions} ($totalCount) · ${s.longPressToEdit}",
+                    style = OpuixTheme.typography.label,
+                    color = OpuixTheme.colors.accent,
                 )
             }
+            OpuixIcon(
+                imageVector = OpuixIcons.ChevronRight,
+                contentDescription = s.browseAllRegions,
+                tint = OpuixTheme.colors.accent,
+                size = 18.dp,
+            )
         }
     }
 }
@@ -1297,7 +1318,7 @@ private fun RegionQuickTile(
                         Icon(
                             painter = rememberSymbolPainter(MiuixIcons.Symbol.Ok),
                             contentDescription = null,
-                            tint = MiuixTheme.colorScheme.primary,
+                            tint = fg,
                             modifier = Modifier.size(16.dp),
                         )
                     }
@@ -1306,7 +1327,7 @@ private fun RegionQuickTile(
                             if (pinned) MiuixIcons.Symbol.FavoritesFill else MiuixIcons.Symbol.Favorites,
                         ),
                         contentDescription = if (pinned) s.unpinRegionAction else s.pinRegionAction,
-                        tint = if (pinned) MiuixTheme.colorScheme.primary else subFg,
+                        tint = if (selected && pinned) fg else if (pinned) MiuixTheme.colorScheme.primary else subFg,
                         modifier = Modifier
                             .size(18.dp)
                             .clickable(onClick = onTogglePin),
@@ -1332,62 +1353,61 @@ private fun RegionQuickTile(
             )
         }
     } else {
-        val bg = if (selected) activeHeroSurfaceColor(engine) else MaterialTheme.colorScheme.surfaceContainerLow
-        val fg = MaterialTheme.colorScheme.onSurface
-        val subFg = MaterialTheme.colorScheme.onSurfaceVariant
+        val bg = if (selected) activeHeroSurfaceColor(engine) else opuixCardSurfaceColor()
+        val fg = OpuixTheme.colors.textPrimary
+        val subFg = OpuixTheme.colors.textSecondary
+        val tileShape = RoundedCornerShape(16.dp)
+        val borderColor = if (selected) OpuixTheme.colors.accent else OpuixTheme.colors.border
+        val borderWidth = if (selected) 1.5.dp else 1.dp
 
-        M3Surface(
+        Column(
             modifier = modifier
-                .clip(RoundedCornerShape(20.dp))
-                .combinedClickable(onClick = onSelect, onLongClick = onLongPress),
-            shape = RoundedCornerShape(20.dp),
-            color = bg,
-            border = if (selected) BorderStroke(1.5.dp, MaterialTheme.colorScheme.primary) else null,
+                .clip(tileShape)
+                .background(bg, tileShape)
+                .border(borderWidth, borderColor, tileShape)
+                .combinedClickable(onClick = onSelect, onLongClick = onLongPress)
+                .padding(14.dp),
         ) {
-            Column(modifier = Modifier.padding(14.dp)) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.Top,
-                ) {
-                    DualFlagBadge(engine = engine, iso = preset.iso)
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        if (selected) {
-                            M3Icon(
-                                imageVector = Icons.Rounded.Check,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.primary,
-                                modifier = Modifier.size(16.dp),
-                            )
-                        }
-                        M3Icon(
-                            imageVector = if (pinned) Icons.Rounded.Star else Icons.Rounded.StarOutline,
-                            contentDescription = if (pinned) s.unpinRegionAction else s.pinRegionAction,
-                            tint = if (pinned) MaterialTheme.colorScheme.primary else subFg,
-                            modifier = Modifier
-                                .size(18.dp)
-                                .clickable(onClick = onTogglePin),
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.Top,
+            ) {
+                DualFlagBadge(engine = engine, iso = preset.iso)
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    if (selected) {
+                        AnimatedCheckmark(
+                            checked = true,
+                            size = 16.dp,
+                            color = OpuixTheme.colors.accent,
                         )
                     }
+                    OpuixIcon(
+                        imageVector = if (pinned) OpuixIcons.StarFilled else OpuixIcons.Star,
+                        contentDescription = if (pinned) s.unpinRegionAction else s.pinRegionAction,
+                        tint = if (pinned) OpuixTheme.colors.accent else subFg,
+                        size = 17.dp,
+                        modifier = Modifier.clickable(onClick = onTogglePin),
+                    )
                 }
-                Spacer(Modifier.height(6.dp))
-                M3Text(
-                    text = preset.displayLabel(s.isEn),
-                    style = MaterialTheme.typography.titleSmall,
-                    fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
-                    color = fg,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                Spacer(Modifier.height(2.dp))
-                M3Text(
-                    text = subText,
-                    style = MaterialTheme.typography.labelSmall,
-                    color = subFg,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
             }
+            Spacer(Modifier.height(6.dp))
+            OpuixText(
+                text = preset.displayLabel(s.isEn),
+                style = OpuixTheme.typography.bodyLargeEmphasized,
+                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+                color = fg,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Spacer(Modifier.height(2.dp))
+            OpuixText(
+                text = subText,
+                style = OpuixTheme.typography.caption,
+                color = subFg,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
         }
     }
 }

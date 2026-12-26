@@ -38,51 +38,22 @@ import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.calculateEndPadding
 import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.defaultMinSize
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.PagerDefaults
 import androidx.compose.foundation.pager.rememberPagerState
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Bolt
-import androidx.compose.material.icons.rounded.Check
-import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material.icons.rounded.GridView
-import androidx.compose.material.icons.rounded.Home
-import androidx.compose.material.icons.rounded.LocationOn
-import androidx.compose.material.icons.rounded.MoreVert
-import androidx.compose.material.icons.rounded.Refresh
-import androidx.compose.material.icons.rounded.Search
-import androidx.compose.material.icons.rounded.Settings
-import androidx.compose.material3.Badge as M3Badge
-import androidx.compose.material3.BadgedBox as M3BadgedBox
-import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.HorizontalDivider as M3Divider
-import androidx.compose.material3.Icon as M3Icon
-import androidx.compose.material3.IconButton as M3IconButton
-import androidx.compose.material3.LargeTopAppBar
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.NavigationBar as M3NavigationBar
-import androidx.compose.material3.NavigationBarItem as M3NavigationBarItem
-import androidx.compose.material3.NavigationRail as M3NavigationRail
-import androidx.compose.material3.NavigationRailItem as M3NavigationRailItem
-import androidx.compose.material3.Scaffold as M3Scaffold
-import androidx.compose.material3.SnackbarHost as M3SnackbarHost
-import androidx.compose.material3.SnackbarHostState as M3SnackbarHostState
-import androidx.compose.material3.Text as M3Text
-import androidx.compose.material3.TopAppBar as M3TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -98,8 +69,10 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.input.pointer.pointerInput
@@ -107,12 +80,36 @@ import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.nl8526.opuix.components.ChromeTopBar
+import com.nl8526.opuix.components.ConnectedIconButtonAction
+import com.nl8526.opuix.components.DropdownMenu as OpuixDropdownMenu
+import com.nl8526.opuix.components.DropdownOption
+import com.nl8526.opuix.components.NavigationBar as OpuixNavigationBar
+import com.nl8526.opuix.components.NavigationBarItem as OpuixNavigationBarItem
+import com.nl8526.opuix.components.NavigationBarStyle
+import com.nl8526.opuix.components.OpuixAospNavHost
+import com.nl8526.opuix.components.OpuixAospTransitionStyle
+import com.nl8526.opuix.components.OpuixCircularProgress
+import com.nl8526.opuix.components.OpuixNavigationRail
+import com.nl8526.opuix.components.RaisedSheetScaffold
+import com.nl8526.opuix.components.SnackbarHost as OpuixSnackbarHost
+import com.nl8526.opuix.components.rememberCollapsingHeaderState
+import com.nl8526.opuix.components.rememberSnackbarController
+import com.nl8526.opuix.icons.OpuixIcons
+import com.nl8526.opuix.theme.OpuixTheme
 import kotlinx.coroutines.launch
 import io.github.shintokosei.opusetta.data.HookState
 import io.github.shintokosei.opusetta.data.HookStatus
@@ -121,6 +118,7 @@ import io.github.shintokosei.opusetta.data.MapProvider
 import io.github.shintokosei.opusetta.data.MapTileLoader
 import io.github.shintokosei.opusetta.model.ModuleConfig
 import io.github.shintokosei.opusetta.model.PredictiveBackStyle
+import io.github.shintokosei.opusetta.model.ThemeMode
 import io.github.shintokosei.opusetta.model.UiEngine
 import top.yukonga.miuix.kmp.basic.Badge
 import top.yukonga.miuix.kmp.basic.BadgedBox
@@ -170,7 +168,6 @@ import top.yukonga.miuix.kmp.utils.overScrollVertical
 import top.yukonga.miuix.kmp.utils.scrollEndHaptic
 import top.yukonga.miuix.kmp.utils.springAnimateToPage
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun MainShell(
     config: ModuleConfig,
@@ -190,6 +187,7 @@ fun MainShell(
         Strings.of(context, config)
     }
     val backStack = remember { mutableStateListOf<NavKey>(AppRoute.Home) }
+    var selectedTab by rememberSaveable { mutableIntStateOf(0) }
     val pushRoute: (AppRoute) -> Unit = { r -> if (backStack.lastOrNull() != r) backStack.add(r) }
     val popRoute: () -> Unit = { if (backStack.size > 1) backStack.removeAt(backStack.lastIndex) }
 
@@ -200,14 +198,14 @@ fun MainShell(
     val navBackdropColor = if (config.uiEngine == UiEngine.MIUIX) {
         MiuixTheme.colorScheme.surface
     } else {
-        MaterialTheme.colorScheme.surfaceContainer
+        OpuixTheme.colors.bg
     }
     val navEffects = remember(navCornerRadius, roundAllCorners, navBackdropColor) {
         NavDisplayEffects(
             enableCornerClip = true,
             cornerClipRadius = if (roundAllCorners && navCornerRadius <= 0.dp) 32.dp else navCornerRadius,
             cornerClipMode = if (roundAllCorners) NavCornerClipMode.All else NavCornerClipMode.Leading,
-            dimAmount = 0.5f,
+            dimAmount = 0f,
             backdropColor = navBackdropColor,
             blockInputDuringTransition = false,
         )
@@ -221,7 +219,11 @@ fun MainShell(
         NavSwipeDirection.LeftToRight
     }
 
-    BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+    BoxWithConstraints(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(navBackdropColor),
+    ) {
         val isWide = maxWidth >= 840.dp || (maxWidth >= 600.dp && (maxHeight / maxWidth) < 1.2f)
 
         val rootChrome = GlassChromeConfig(
@@ -236,65 +238,131 @@ fun MainShell(
                 if (forceUpdateLocked) {
                     Box(modifier = Modifier.fillMaxSize())
                 } else {
-                    NavDisplay(
-                        backStack = backStack,
-                        modifier = Modifier.fillMaxSize(),
-                        transition = activeTransition,
-                        effects = navEffects,
-                        onBack = popRoute,
-                    ) {
-                        entry<AppRoute.Home> {
-                            HomeTabsStage(
-                                config = config,
-                                hookState = hookState,
-                                controller = controller,
-                                isDark = isDark,
-                                isWide = isWide,
-                                s = s,
-                                snackMessage = snackMessage,
-                                onClearSnack = onClearSnack,
-                                onExportClick = onExportClick,
-                                onImportClick = onImportClick,
-                                onPushRoute = pushRoute,
-                            )
+                    if (config.uiEngine == UiEngine.MIUIX) {
+                        NavDisplay(
+                            backStack = backStack,
+                            modifier = Modifier.fillMaxSize(),
+                            transition = activeTransition,
+                            effects = navEffects,
+                            onBack = popRoute,
+                        ) {
+                            entry<AppRoute.Home> {
+                                HomeTabsStage(
+                                    config = config,
+                                    hookState = hookState,
+                                    controller = controller,
+                                    isDark = isDark,
+                                    isWide = isWide,
+                                    selectedTab = selectedTab,
+                                    onSelectTab = { selectedTab = it },
+                                    s = s,
+                                    snackMessage = snackMessage,
+                                    onClearSnack = onClearSnack,
+                                    onExportClick = onExportClick,
+                                    onImportClick = onImportClick,
+                                    onPushRoute = pushRoute,
+                                )
+                            }
+                            entry<AppRoute.AppConfig>(swipeDismiss = swipeDir) { route ->
+                                AppConfigPage(
+                                    packageName = route.packageName,
+                                    config = config,
+                                    hookState = hookState,
+                                    controller = controller,
+                                    isDark = isDark,
+                                    s = s,
+                                    onBack = popRoute,
+                                )
+                            }
+                            entry<AppRoute.Guard>(swipeDismiss = swipeDir) {
+                                SettingsGuardPage(config, controller, isDark, s, popRoute)
+                            }
+                            entry<AppRoute.Hooks>(swipeDismiss = swipeDir) {
+                                SettingsHooksPage(config, controller, isDark, s, popRoute)
+                            }
+                            entry<AppRoute.Identity>(swipeDismiss = swipeDir) {
+                                SettingsIdentityPage(config, controller, isDark, s, popRoute)
+                            }
+                            entry<AppRoute.Theme>(swipeDismiss = swipeDir) {
+                                SettingsThemePage(config, controller, isDark, s, popRoute)
+                            }
+                            entry<AppRoute.About>(swipeDismiss = swipeDir) {
+                                SettingsAboutPage(
+                                    config = config,
+                                    controller = controller,
+                                    isDark = isDark,
+                                    isWide = isWide,
+                                    s = s,
+                                    onBack = popRoute,
+                                    onOpenLicenses = { pushRoute(AppRoute.Licenses) },
+                                    onExportLogsClick = onExportLogsClick,
+                                )
+                            }
+                            entry<AppRoute.Licenses>(swipeDismiss = swipeDir) {
+                                OpenSourceLicensesPage(config, controller, isDark, s, popRoute)
+                            }
                         }
-                        entry<AppRoute.AppConfig>(swipeDismiss = swipeDir) { route ->
-                            AppConfigPage(
-                                packageName = route.packageName,
-                                config = config,
-                                hookState = hookState,
-                                controller = controller,
-                                isDark = isDark,
-                                s = s,
-                                onBack = popRoute,
-                            )
+                    } else {
+                        val opuixTransitionStyle = when (config.predictiveBackStyle) {
+                            PredictiveBackStyle.AOSP -> OpuixAospTransitionStyle.SharedAxisSlide
+                            PredictiveBackStyle.MIUIX -> OpuixAospTransitionStyle.SharedAxisSlide
+                            PredictiveBackStyle.SCALE -> OpuixAospTransitionStyle.SharedAxisZ
+                            PredictiveBackStyle.CLASSIC -> OpuixAospTransitionStyle.CrossActivity
+                            PredictiveBackStyle.NONE -> OpuixAospTransitionStyle.SharedAxisSlide
                         }
-                        entry<AppRoute.Guard>(swipeDismiss = swipeDir) {
-                            SettingsGuardPage(config, controller, isDark, s, popRoute)
-                        }
-                        entry<AppRoute.Hooks>(swipeDismiss = swipeDir) {
-                            SettingsHooksPage(config, controller, isDark, s, popRoute)
-                        }
-                        entry<AppRoute.Identity>(swipeDismiss = swipeDir) {
-                            SettingsIdentityPage(config, controller, isDark, s, popRoute)
-                        }
-                        entry<AppRoute.Theme>(swipeDismiss = swipeDir) {
-                            SettingsThemePage(config, controller, isDark, s, popRoute)
-                        }
-                        entry<AppRoute.About>(swipeDismiss = swipeDir) {
-                            SettingsAboutPage(
-                                config = config,
-                                controller = controller,
-                                isDark = isDark,
-                                isWide = isWide,
-                                s = s,
-                                onBack = popRoute,
-                                onOpenLicenses = { pushRoute(AppRoute.Licenses) },
-                                onExportLogsClick = onExportLogsClick,
-                            )
-                        }
-                        entry<AppRoute.Licenses>(swipeDismiss = swipeDir) {
-                            OpenSourceLicensesPage(config, controller, isDark, s, popRoute)
+                        OpuixAospNavHost(
+                            backStack = backStack.toList(),
+                            onPop = popRoute,
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .background(navBackdropColor),
+                            enabled = backStack.size > 1,
+                            aospEffectsEnabled = config.predictiveBackStyle != PredictiveBackStyle.NONE,
+                            transitionStyle = opuixTransitionStyle,
+                            enableCornerClip = true,
+                            enableBackdropDim = false,
+                        ) { route ->
+                            when (route) {
+                                is AppRoute.Home -> HomeTabsStage(
+                                    config = config,
+                                    hookState = hookState,
+                                    controller = controller,
+                                    isDark = isDark,
+                                    isWide = isWide,
+                                    selectedTab = selectedTab,
+                                    onSelectTab = { selectedTab = it },
+                                    s = s,
+                                    snackMessage = snackMessage,
+                                    onClearSnack = onClearSnack,
+                                    onExportClick = onExportClick,
+                                    onImportClick = onImportClick,
+                                    onPushRoute = pushRoute,
+                                )
+                                is AppRoute.AppConfig -> AppConfigPage(
+                                    packageName = route.packageName,
+                                    config = config,
+                                    hookState = hookState,
+                                    controller = controller,
+                                    isDark = isDark,
+                                    s = s,
+                                    onBack = popRoute,
+                                )
+                                is AppRoute.Guard -> SettingsGuardPage(config, controller, isDark, s, popRoute)
+                                is AppRoute.Hooks -> SettingsHooksPage(config, controller, isDark, s, popRoute)
+                                is AppRoute.Identity -> SettingsIdentityPage(config, controller, isDark, s, popRoute)
+                                is AppRoute.Theme -> SettingsThemePage(config, controller, isDark, s, popRoute)
+                                is AppRoute.About -> SettingsAboutPage(
+                                    config = config,
+                                    controller = controller,
+                                    isDark = isDark,
+                                    isWide = isWide,
+                                    s = s,
+                                    onBack = popRoute,
+                                    onOpenLicenses = { pushRoute(AppRoute.Licenses) },
+                                    onExportLogsClick = onExportLogsClick,
+                                )
+                                is AppRoute.Licenses -> OpenSourceLicensesPage(config, controller, isDark, s, popRoute)
+                            }
                         }
                     }
 
@@ -371,7 +439,7 @@ fun MainShell(
             if (config.uiEngine == UiEngine.MIUIX) {
                 Scaffold(
                     modifier = Modifier.fillMaxSize(),
-                    containerColor = Color.Transparent,
+                    containerColor = navBackdropColor,
                     contentWindowInsets = WindowInsets(0),
                 ) { _ ->
                     navAndModals()
@@ -383,7 +451,6 @@ fun MainShell(
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun HomeTabsStage(
     config: ModuleConfig,
@@ -391,6 +458,8 @@ private fun HomeTabsStage(
     controller: AppController,
     isDark: Boolean,
     isWide: Boolean,
+    selectedTab: Int,
+    onSelectTab: (Int) -> Unit,
     s: Strings,
     snackMessage: String?,
     onClearSnack: () -> Unit,
@@ -398,7 +467,6 @@ private fun HomeTabsStage(
     onImportClick: () -> Unit,
     onPushRoute: (AppRoute) -> Unit,
 ) {
-    var selectedTab by rememberSaveable { mutableIntStateOf(0) }
     var pendingTab by remember { mutableStateOf<Int?>(null) }
     val pagerState = rememberPagerState(initialPage = selectedTab, pageCount = { 4 })
     val scope = rememberCoroutineScope()
@@ -414,7 +482,7 @@ private fun HomeTabsStage(
 
     LaunchedEffect(pagerState.settledPage) {
         if (pendingTab == null || pagerState.settledPage == pendingTab) {
-            selectedTab = pagerState.settledPage
+            onSelectTab(pagerState.settledPage)
             pendingTab = null
         }
     }
@@ -423,7 +491,7 @@ private fun HomeTabsStage(
         showMapProviderMenu = false
         showScopeMoreMenu = false
         if (index == selectedTab && pagerState.currentPage == index) return
-        selectedTab = index
+        onSelectTab(index)
         pendingTab = index
         scope.launch {
             try {
@@ -452,7 +520,24 @@ private fun HomeTabsStage(
     val tabTitles = listOf(s.tabOverview, s.tabLocation, s.tabTargets, s.tabSettings)
     val pageTitles = listOf(s.appName, s.tabLocation, s.tabTargets, s.tabSettings)
     val currentTitle = pageTitles.getOrElse(selectedTab) { s.appName }
-    val navIcons = listOf(Icons.Rounded.Home, Icons.Rounded.LocationOn, Icons.Rounded.GridView, Icons.Rounded.Settings)
+    val miuixNavIcons = listOf(
+        MiuixCompatIcons.Home,
+        MiuixCompatIcons.LocationOn,
+        MiuixCompatIcons.GridView,
+        MiuixCompatIcons.Settings,
+    )
+    val opuixNavIcons = listOf(
+        OpuixIcons.Projects,
+        OpuixIcons.Pin,
+        OpuixIcons.Apps,
+        OpuixTabSettingsIcon,
+    )
+    val opuixNavSelectedIcons = listOf(
+        OpuixIcons.ProjectsFilled,
+        OpuixIcons.PinFilled,
+        OpuixIcons.AppsFilled,
+        OpuixTabSettingsFilledIcon,
+    )
     val scopeBadgeCount = if (config.showNavBadge) hookState.scope.size else 0
     val hasUpdateBadge = controller.updateResult is io.github.shintokosei.opusetta.data.UpdateCheckResult.Available
 
@@ -504,9 +589,16 @@ private fun HomeTabsStage(
 
         val mapMenuAnchor = rememberGlassPopupAnchor()
         val scopeMenuAnchor = rememberGlassPopupAnchor()
-        val scrollBehavior = MiuixScrollBehavior()
-        val isContentScrolled by remember(scrollBehavior) {
-            derivedStateOf { scrollBehavior.state.contentOffset < 0f }
+        val scrollBehaviorOverview = MiuixScrollBehavior()
+        val scrollBehaviorTargets = MiuixScrollBehavior()
+        val scrollBehaviorSettings = MiuixScrollBehavior()
+        val activeScrollBehavior = when (selectedTab) {
+            2 -> scrollBehaviorTargets
+            3 -> scrollBehaviorSettings
+            else -> scrollBehaviorOverview
+        }
+        val isContentScrolled by remember(activeScrollBehavior) {
+            derivedStateOf { activeScrollBehavior.state.contentOffset < 0f }
         }
         val layoutDirection = LocalLayoutDirection.current
         val pagerFling = PagerDefaults.flingBehavior(
@@ -545,7 +637,7 @@ private fun HomeTabsStage(
                                 NavigationRailItem(
                                     selected = selectedTab == idx,
                                     onClick = { selectTab(idx) },
-                                    icon = navIcons[idx],
+                                    icon = miuixNavIcons[idx],
                                     label = label,
                                     badge = when {
                                         idx == 2 && scopeBadgeCount > 0 -> {
@@ -583,7 +675,7 @@ private fun HomeTabsStage(
                                     style = glassStyle,
                                     backdrop = if (selectedTab == 1) null else effectiveContentBackdrop,
                                     backgroundAlpha = if (topBarButtonBackdrop != null) ({ 0f }) else ({ 1f }),
-                                    scrollBehavior = if (selectedTab == 1) null else scrollBehavior,
+                                    scrollBehavior = if (selectedTab == 1) null else activeScrollBehavior,
                                     actions = {
                                         AnimatedContent(
                                             targetState = selectedTab,
@@ -745,7 +837,7 @@ private fun HomeTabsStage(
                                             ) {
                                                 val iconContent: @Composable () -> Unit = {
                                                     Icon(
-                                                        imageVector = navIcons[idx],
+                                                        imageVector = miuixNavIcons[idx],
                                                         contentDescription = label,
                                                         modifier = Modifier.size(24.dp),
                                                     )
@@ -790,10 +882,10 @@ private fun HomeTabsStage(
                             bottom = innerPadding.calculateBottomPadding() + 20.dp,
                         )
 
-                        val listModifier = Modifier
+                        fun listModifierFor(sb: top.yukonga.miuix.kmp.basic.ScrollBehavior) = Modifier
                             .scrollEndHaptic()
-                            .overScrollVertical(onOffsetChanged = { scrollBehavior.state.overscrollOffset = it })
-                            .nestedScroll(scrollBehavior.nestedScrollConnection)
+                            .overScrollVertical(onOffsetChanged = { sb.state.overscrollOffset = it })
+                            .nestedScroll(sb.nestedScrollConnection)
 
                         Box(
                             modifier = Modifier
@@ -813,7 +905,7 @@ private fun HomeTabsStage(
                                         controller = controller,
                                         s = s,
                                         contentPadding = contentPadding,
-                                        modifier = listModifier,
+                                        modifier = listModifierFor(scrollBehaviorOverview),
                                     )
                                     1 -> LocationTab(
                                         config = config,
@@ -829,7 +921,7 @@ private fun HomeTabsStage(
                                         s = s,
                                         contentPadding = contentPadding,
                                         onOpenAppConfig = { pkg -> onPushRoute(AppRoute.AppConfig(pkg)) },
-                                        modifier = listModifier,
+                                        modifier = listModifierFor(scrollBehaviorTargets),
                                     )
                                     else -> SettingsTab(
                                         config = config,
@@ -839,7 +931,7 @@ private fun HomeTabsStage(
                                         onExportClick = onExportClick,
                                         onImportClick = onImportClick,
                                         onPushRoute = onPushRoute,
-                                        modifier = listModifier,
+                                        modifier = listModifierFor(scrollBehaviorSettings),
                                     )
                                 }
                             }
@@ -877,8 +969,8 @@ private fun HomeTabsStage(
                         horizontalArrangement = Arrangement.spacedBy(10.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        M3Icon(
-                            imageVector = Icons.Rounded.Bolt,
+                        Icon(
+                            imageVector = MiuixCompatIcons.Bolt,
                             contentDescription = null,
                             tint = if (controller.mapAutoPreferred) MiuixTheme.colorScheme.primary else MiuixTheme.colorScheme.onSurfaceVariantSummary,
                             modifier = Modifier.size(18.dp),
@@ -906,8 +998,8 @@ private fun HomeTabsStage(
                             )
                         }
                         if (controller.mapAutoPreferred) {
-                            M3Icon(
-                                imageVector = Icons.Rounded.Check,
+                            Icon(
+                                imageVector = MiuixCompatIcons.Check,
                                 contentDescription = null,
                                 tint = MiuixTheme.colorScheme.primary,
                                 modifier = Modifier.size(18.dp),
@@ -984,340 +1076,335 @@ private fun HomeTabsStage(
             }
         }
     } else {
-        val m3Snackbar = remember { M3SnackbarHostState() }
+        val (opuixSnackbarState, showOpuixSnack) = rememberSnackbarController()
         LaunchedEffect(snackMessage) {
             if (snackMessage != null) {
-                m3Snackbar.showSnackbar(snackMessage)
+                showOpuixSnack(snackMessage, null, null)
                 onClearSnack()
             }
         }
 
-        val scrollBehavior = if (isWide || selectedTab == 1) {
-            TopAppBarDefaults.pinnedScrollBehavior()
-        } else {
-            TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
-        }
+        val revealController = LocalThemeRevealController.current
+        val (rawCollapseProgress, headerNestedScroll) = rememberCollapsingHeaderState()
+        val useLargeHeader = !isWide && selectedTab != 1
+        val effectiveCollapse = if (useLargeHeader) rawCollapseProgress else 0f
         val layoutDirection = LocalLayoutDirection.current
 
-        val m3Actions: @Composable androidx.compose.foundation.layout.RowScope.() -> Unit = {
-            AnimatedContent(
-                targetState = selectedTab,
-                contentAlignment = Alignment.CenterEnd,
-                transitionSpec = {
-                    (fadeIn(tween(180)) + scaleIn(initialScale = 0.88f))
-                        .togetherWith(fadeOut(tween(120)) + scaleOut(targetScale = 0.88f))
-                        .using(SizeTransform(clip = false))
-                },
-                label = "m3TopBarActions",
-            ) { tab ->
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    when (tab) {
-                        0 -> {
-                            M3IconButton(
-                                onClick = {
-                                    refreshSpinTarget += 360f
-                                    HookStatus.refreshScopeAndTargets()
-                                    controller.refreshIp()
-                                },
-                            ) {
-                                M3Icon(
-                                    Icons.Rounded.Refresh,
-                                    contentDescription = s.refresh,
-                                    modifier = Modifier.graphicsLayer { rotationZ = refreshSpinDeg },
-                                )
-                            }
-                        }
-                        1 -> {
-                            Box {
-                                M3IconButton(onClick = { showMapProviderMenu = true }) {
-                                    M3Icon(Icons.Rounded.MoreVert, contentDescription = s.mapSwitchProvider)
-                                }
-                                DropdownMenu(
-                                    expanded = showMapProviderMenu,
-                                    onDismissRequest = { showMapProviderMenu = false },
-                                    shape = RoundedCornerShape(16.dp),
-                                ) {
-                                    val statusColors = LocalStatusColors.current
-                                    val fastestProvider = controller.fastestMapProvider()
-                                    val fastestMs = fastestProvider?.let { (controller.mapPings[it] as? MapPingState.Ready)?.latencyMs }
-                                    DropdownMenuItem(
-                                        leadingIcon = {
-                                            M3Icon(
-                                                Icons.Rounded.Bolt,
-                                                contentDescription = null,
-                                                tint = if (controller.mapAutoPreferred) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-                                                modifier = Modifier.size(18.dp),
-                                            )
-                                        },
-                                        text = {
-                                            Column {
-                                                M3Text(
-                                                    text = s.mapAutoPreferTitle,
-                                                    fontWeight = if (controller.mapAutoPreferred) FontWeight.SemiBold else FontWeight.Medium,
-                                                    color = if (controller.mapAutoPreferred) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
-                                                )
-                                                val sub = when {
-                                                    controller.mapPinging && fastestProvider == null -> s.mapPingTesting
-                                                    fastestProvider != null && fastestMs != null -> "${s.mapProviderLabel(fastestProvider)} · ${fastestMs}ms"
-                                                    else -> s.mapAutoPreferBadge
-                                                }
-                                                M3Text(
-                                                    text = sub,
-                                                    style = MaterialTheme.typography.labelSmall,
-                                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                                )
-                                            }
-                                        },
-                                        trailingIcon = if (controller.mapAutoPreferred) {
-                                            {
-                                                M3Icon(
-                                                    Icons.Rounded.Check,
-                                                    contentDescription = null,
-                                                    tint = MaterialTheme.colorScheme.primary,
-                                                    modifier = Modifier.size(18.dp),
-                                                )
-                                            }
-                                        } else null,
-                                        onClick = {
-                                            controller.enableAutoPreferredMap(showToast = true)
-                                            showMapProviderMenu = false
-                                        },
-                                    )
-                                    M3Divider(modifier = Modifier.padding(horizontal = 12.dp, vertical = 2.dp))
-                                    mapProviderEntries.forEach { (p, label) ->
-                                        val sel = controller.mapProvider == p
-                                        val ping = controller.mapPings[p] ?: MapPingState.Idle
-                                        DropdownMenuItem(
-                                            text = {
-                                                Column {
-                                                    M3Text(
-                                                        text = label,
-                                                        fontWeight = if (sel) FontWeight.SemiBold else FontWeight.Normal,
-                                                        color = if (sel) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
-                                                    )
-                                                    M3Text(
-                                                        text = p.crsTag(),
-                                                        style = MaterialTheme.typography.labelSmall,
-                                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                                    )
-                                                }
-                                            },
-                                            trailingIcon = {
-                                                MapPingTrailingIndicator(
-                                                    ping = ping,
-                                                    selected = sel,
-                                                    statusColors = statusColors,
-                                                    accentColor = MaterialTheme.colorScheme.primary,
-                                                    mutedColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                                                    s = s,
-                                                )
-                                            },
-                                            onClick = {
-                                                controller.selectMapProvider(p)
-                                                showMapProviderMenu = false
-                                            },
-                                        )
-                                    }
-                                }
-                            }
-                        }
-                        2 -> {
-                            M3IconButton(
-                                onClick = {
-                                    refreshSpinTarget += 360f
-                                    HookStatus.refreshScopeAndTargets()
-                                    controller.loadInstalledApps(force = true)
-                                },
-                            ) {
-                                M3Icon(
-                                    Icons.Rounded.Refresh,
-                                    contentDescription = s.refresh,
-                                    modifier = Modifier.graphicsLayer { rotationZ = refreshSpinDeg },
-                                )
-                            }
-                            Box {
-                                M3IconButton(onClick = { showScopeMoreMenu = true }) {
-                                    M3Icon(Icons.Rounded.MoreVert, contentDescription = s.moreOptions)
-                                }
-                                DropdownMenu(
-                                    expanded = showScopeMoreMenu,
-                                    onDismissRequest = { showScopeMoreMenu = false },
-                                    shape = RoundedCornerShape(16.dp),
-                                ) {
-                                    DropdownMenuItem(
-                                        text = {
-                                            M3Text(
-                                                text = s.showSystemApps,
-                                                fontWeight = if (controller.targetsShowSystem) FontWeight.SemiBold else FontWeight.Normal,
-                                                color = if (controller.targetsShowSystem) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
-                                            )
-                                        },
-                                        trailingIcon = if (controller.targetsShowSystem) {
-                                            {
-                                                M3Icon(
-                                                    Icons.Rounded.Check,
-                                                    contentDescription = null,
-                                                    tint = MaterialTheme.colorScheme.primary,
-                                                    modifier = Modifier.size(18.dp),
-                                                )
-                                            }
-                                        } else null,
-                                        onClick = {
-                                            controller.targetsShowSystem = !controller.targetsShowSystem
-                                            showScopeMoreMenu = false
-                                        },
-                                    )
-                                }
-                            }
-                        }
-                    }
-                }
+        val opuixNavItems = remember(tabTitles, opuixNavIcons, opuixNavSelectedIcons, scopeBadgeCount, hasUpdateBadge) {
+            tabTitles.mapIndexed { idx, label ->
+                OpuixNavigationBarItem(
+                    label = label,
+                    icon = opuixNavIcons[idx],
+                    selectedIcon = opuixNavSelectedIcons[idx],
+                    showDot = (idx == 2 && scopeBadgeCount > 0) || (idx == 3 && hasUpdateBadge),
+                )
             }
         }
+
+        // Persistent 4-slot action list with stable keys so Opuix's ConnectedIconButtonGroup runs its
+        // built-in horizontal expand/shrink & spring corner-radius morphing across 1/2/3-button tabs.
+        val topBarActions = listOf(
+            ConnectedIconButtonAction(
+                icon = OpuixIcons.Search,
+                contentDescription = if (selectedTab == 1) s.mapSearchHint else s.searchAppsHint,
+                key = "top_search",
+                visible = selectedTab == 1 || selectedTab == 2,
+                onClick = {
+                    if (selectedTab == 1) {
+                        controller.showLocationSearch = true
+                    } else if (selectedTab == 2) {
+                        controller.showScopeSearch = true
+                    }
+                },
+            ),
+            ConnectedIconButtonAction(
+                icon = OpuixIcons.RefreshCw,
+                contentDescription = s.refresh,
+                key = "top_refresh",
+                visible = selectedTab == 0 || selectedTab == 2,
+                iconRotationDeg = refreshSpinDeg,
+                onClick = {
+                    refreshSpinTarget += 360f
+                    HookStatus.refreshScopeAndTargets()
+                    if (selectedTab == 2) {
+                        controller.loadInstalledApps(force = true)
+                    } else {
+                        controller.refreshIp()
+                    }
+                },
+            ),
+            ConnectedIconButtonAction(
+                icon = OpuixIcons.MoreVertical,
+                contentDescription = if (selectedTab == 1) s.mapSwitchProvider else s.moreOptions,
+                key = "top_more",
+                visible = selectedTab == 1 || selectedTab == 2,
+                active = if (selectedTab == 1) showMapProviderMenu else showScopeMoreMenu,
+                onClick = {
+                    if (selectedTab == 1) {
+                        showMapProviderMenu = !showMapProviderMenu
+                    } else if (selectedTab == 2) {
+                        showScopeMoreMenu = !showScopeMoreMenu
+                    }
+                },
+            ),
+            ConnectedIconButtonAction(
+                icon = if (isDark) OpuixIcons.Sun else OpuixIcons.Moon,
+                contentDescription = s.themeModeTitle,
+                key = "top_theme",
+                visible = selectedTab == 0 || selectedTab == 3,
+                onClickWithOrigin = { origin ->
+                    revealController.requestOrigin(origin)
+                    controller.setThemeMode(if (isDark) ThemeMode.LIGHT else ThemeMode.DARK)
+                },
+                onClick = {
+                    revealController.requestOrigin(null)
+                    controller.setThemeMode(if (isDark) ThemeMode.LIGHT else ThemeMode.DARK)
+                },
+            ),
+        )
+
+        val fastestProvider = controller.fastestMapProvider()
+        val fastestMs = fastestProvider?.let { (controller.mapPings[it] as? MapPingState.Ready)?.latencyMs }
+        val autoSubtitle = when {
+            controller.mapPinging && fastestProvider == null -> s.mapPingTesting
+            fastestProvider != null && fastestMs != null -> "${s.mapProviderLabel(fastestProvider)} · ${fastestMs}ms"
+            else -> s.mapAutoPreferBadge
+        }
+        val mapDropdownOptions = buildList {
+            add(
+                DropdownOption(
+                    label = s.mapAutoPreferTitle,
+                    subtitle = autoSubtitle,
+                    icon = OpuixIcons.Sparkles,
+                    selected = controller.mapAutoPreferred,
+                ),
+            )
+            mapProviderEntries.forEachIndexed { idx, (provider, label) ->
+                val ping = controller.mapPings[provider] ?: MapPingState.Idle
+                val pingLabel = when (ping) {
+                    MapPingState.Testing -> s.mapPingTesting
+                    is MapPingState.Ready -> "${ping.latencyMs}ms"
+                    MapPingState.Failed -> s.mapPingTimeout
+                    MapPingState.Idle -> "--"
+                }
+                add(
+                    DropdownOption(
+                        label = label,
+                        subtitle = "${provider.crsTag()} · $pingLabel",
+                        dividerBefore = idx == 0,
+                        selected = !controller.mapAutoPreferred && controller.mapProvider == provider,
+                    ),
+                )
+            }
+        }
+        val mapSelectedIdx = if (controller.mapAutoPreferred) {
+            0
+        } else {
+            val idx = mapProviderEntries.indexOfFirst { it.first == controller.mapProvider }
+            if (idx >= 0) idx + 1 else -1
+        }
+
+        val scopeDropdownOptions = listOf(
+            DropdownOption(
+                label = s.showSystemApps,
+                selected = controller.targetsShowSystem,
+            ),
+        )
 
         Row(
             modifier = Modifier
                 .fillMaxSize()
-                .background(MaterialTheme.colorScheme.background),
+                .background(OpuixTheme.colors.bg),
         ) {
             if (isWide) {
-                M3NavigationRail(containerColor = MaterialTheme.colorScheme.surfaceContainerLow) {
-                    tabTitles.forEachIndexed { idx, label ->
-                        M3NavigationRailItem(
-                            selected = selectedTab == idx,
-                            onClick = { selectTab(idx) },
-                            icon = {
-                                if (idx == 2 && scopeBadgeCount > 0) {
-                                    M3BadgedBox(
-                                        badge = {
-                                            M3Badge(
-                                                containerColor = MaterialTheme.colorScheme.primaryContainer,
-                                                contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
-                                            ) {
-                                                M3Text(scopeBadgeCount.toString())
-                                            }
-                                        },
-                                    ) {
-                                        M3Icon(navIcons[idx], contentDescription = label)
-                                    }
-                                } else if (idx == 3 && hasUpdateBadge) {
-                                    M3BadgedBox(
-                                        badge = { M3Badge(containerColor = Color(0xFFE53935)) },
-                                    ) {
-                                        M3Icon(navIcons[idx], contentDescription = label)
-                                    }
-                                } else {
-                                    M3Icon(navIcons[idx], contentDescription = label)
-                                }
-                            },
-                            label = { M3Text(label) },
-                        )
-                    }
-                }
+                OpuixNavigationRail(
+                    items = opuixNavItems,
+                    selectedIndex = selectedTab,
+                    onSelect = ::selectTab,
+                    onPrimaryActionClick = {
+                        when (selectedTab) {
+                            1 -> controller.showLocationSearch = true
+                            2 -> {
+                                refreshSpinTarget += 360f
+                                HookStatus.refreshScopeAndTargets()
+                                controller.loadInstalledApps(force = true)
+                            }
+                            else -> {
+                                refreshSpinTarget += 360f
+                                HookStatus.refreshScopeAndTargets()
+                                controller.refreshIp()
+                            }
+                        }
+                    },
+                    primaryActionIcon = if (selectedTab == 1) OpuixIcons.Search else OpuixIcons.RefreshCw,
+                    primaryActionDescription = if (selectedTab == 1) s.mapSearchHint else s.refresh,
+                    showSearchAction = selectedTab == 2,
+                    onSearchClick = { controller.showScopeSearch = true },
+                    searchDescription = s.searchAppsHint,
+                    onSettingsClick = null,
+                )
             }
 
-            M3Scaffold(
-                modifier = Modifier
-                    .weight(1f)
-                    .then(if (selectedTab != 1) Modifier.nestedScroll(scrollBehavior.nestedScrollConnection) else Modifier),
-                containerColor = MaterialTheme.colorScheme.background,
+            RaisedSheetScaffold(
+                modifier = Modifier.weight(1f),
+                collapseProgress = effectiveCollapse,
+                allCornersRounded = isWide,
+                sheetEndMargin = if (isWide) 12.dp else 0.dp,
+                sheetVerticalMargin = if (isWide) 10.dp else 0.dp,
                 topBar = {
-                    if (isWide || selectedTab == 1) {
-                        M3TopAppBar(
-                            title = { M3Text(currentTitle) },
-                            scrollBehavior = scrollBehavior,
-                            actions = m3Actions,
+                    Box(modifier = Modifier.fillMaxWidth()) {
+                        ChromeTopBar(
+                            title = currentTitle,
+                            largeTitle = useLargeHeader,
+                            navigationIcon = null,
+                            onNavigationClick = null,
+                            actions = topBarActions,
+                            collapseProgress = effectiveCollapse,
                         )
-                    } else {
-                        LargeTopAppBar(
-                            title = { M3Text(currentTitle) },
-                            scrollBehavior = scrollBehavior,
-                            actions = m3Actions,
-                        )
+                        Box(
+                            modifier = Modifier
+                                .align(Alignment.TopEnd)
+                                .statusBarsPadding()
+                                .padding(top = 52.dp, end = 14.dp),
+                        ) {
+                            OpuixDropdownMenu(
+                                expanded = showMapProviderMenu,
+                                onDismissRequest = { showMapProviderMenu = false },
+                                options = mapDropdownOptions,
+                                selectedIndex = mapSelectedIdx,
+                                onOptionSelected = { idx ->
+                                    if (idx == 0) {
+                                        controller.enableAutoPreferredMap(showToast = true)
+                                    } else {
+                                        mapProviderEntries.getOrNull(idx - 1)?.first?.let {
+                                            controller.selectMapProvider(it)
+                                        }
+                                    }
+                                    showMapProviderMenu = false
+                                },
+                                anchorBelowEnd = true,
+                                offsetDp = DpOffset(0.dp, 0.dp),
+                                transformOrigin = TransformOrigin(1f, 0f),
+                                minWidth = 248.dp,
+                                maxWidth = 310.dp,
+                            )
+                            OpuixDropdownMenu(
+                                expanded = showScopeMoreMenu,
+                                onDismissRequest = { showScopeMoreMenu = false },
+                                options = scopeDropdownOptions,
+                                selectedIndex = if (controller.targetsShowSystem) 0 else -1,
+                                onOptionSelected = {
+                                    controller.targetsShowSystem = !controller.targetsShowSystem
+                                    showScopeMoreMenu = false
+                                },
+                                anchorBelowEnd = true,
+                                offsetDp = DpOffset(0.dp, 0.dp),
+                                transformOrigin = TransformOrigin(1f, 0f),
+                                minWidth = 196.dp,
+                                maxWidth = 260.dp,
+                            )
+                        }
                     }
                 },
                 bottomBar = {
                     if (!isWide) {
-                        M3NavigationBar(containerColor = MaterialTheme.colorScheme.surfaceContainer) {
-                            tabTitles.forEachIndexed { idx, label ->
-                                M3NavigationBarItem(
-                                    selected = selectedTab == idx,
-                                    onClick = { selectTab(idx) },
-                                    icon = {
-                                        if (idx == 2 && scopeBadgeCount > 0) {
-                                            M3BadgedBox(
-                                                badge = {
-                                                    M3Badge(
-                                                        containerColor = MaterialTheme.colorScheme.primaryContainer,
-                                                        contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
-                                                    ) {
-                                                        M3Text(scopeBadgeCount.toString())
-                                                    }
-                                                },
-                                            ) {
-                                                M3Icon(navIcons[idx], contentDescription = label)
-                                            }
-                                        } else if (idx == 3 && hasUpdateBadge) {
-                                            M3BadgedBox(
-                                                badge = { M3Badge(containerColor = Color(0xFFE53935)) },
-                                            ) {
-                                                M3Icon(navIcons[idx], contentDescription = label)
-                                            }
-                                        } else {
-                                            M3Icon(navIcons[idx], contentDescription = label)
-                                        }
-                                    },
-                                    label = { M3Text(label) },
-                                )
+                        Box(modifier = Modifier.fillMaxWidth()) {
+                            OpuixNavigationBar(
+                                items = opuixNavItems,
+                                selectedIndex = selectedTab,
+                                onSelect = ::selectTab,
+                                style = NavigationBarStyle.Minimal,
+                            )
+                            // Semantics-only accessibility overlay (no pointerInput/clickable so raw touch & scrub pass straight through)
+                            Row(
+                                modifier = Modifier
+                                    .align(Alignment.BottomCenter)
+                                    .navigationBarsPadding()
+                                    .padding(top = 12.dp, bottom = 18.dp)
+                                    .width(290.dp)
+                                    .height(48.dp),
+                            ) {
+                                tabTitles.forEachIndexed { idx, label ->
+                                    Box(
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .fillMaxHeight()
+                                            .semantics {
+                                                role = Role.Tab
+                                                selected = (selectedTab == idx)
+                                                contentDescription = label
+                                                onClick(label = label) {
+                                                    selectTab(idx)
+                                                    true
+                                                }
+                                            },
+                                    )
+                                }
                             }
                         }
                     }
                 },
-                snackbarHost = { M3SnackbarHost(m3Snackbar) },
+                snackbarHost = { OpuixSnackbarHost(opuixSnackbarState) },
             ) { innerPadding ->
-                val contentPadding = PaddingValues(
+                val listContentPadding = PaddingValues(
                     start = innerPadding.calculateStartPadding(layoutDirection),
-                    top = innerPadding.calculateTopPadding() + 8.dp,
+                    top = 12.dp,
                     end = innerPadding.calculateEndPadding(layoutDirection),
                     bottom = innerPadding.calculateBottomPadding() + 20.dp,
                 )
+                val mapContentPadding = PaddingValues(
+                    start = innerPadding.calculateStartPadding(layoutDirection),
+                    top = 0.dp,
+                    end = innerPadding.calculateEndPadding(layoutDirection),
+                    bottom = innerPadding.calculateBottomPadding(),
+                )
+                val listNestedModifier = if (useLargeHeader) {
+                    Modifier.nestedScroll(headerNestedScroll)
+                } else {
+                    Modifier
+                }
 
-                HorizontalPager(
-                    state = pagerState,
-                    overscrollEffect = null,
-                    modifier = Modifier.fillMaxSize(),
-                ) { page ->
-                    when (page) {
-                        0 -> OverviewTab(
-                            config = config,
-                            hookState = hookState,
-                            controller = controller,
-                            s = s,
-                            contentPadding = contentPadding,
-                        )
-                        1 -> LocationTab(
-                            config = config,
-                            controller = controller,
-                            s = s,
-                            contentPadding = contentPadding,
-                        )
-                        2 -> TargetsTab(
-                            config = config,
-                            hookState = hookState,
-                            controller = controller,
-                            s = s,
-                            contentPadding = contentPadding,
-                            onOpenAppConfig = { pkg -> onPushRoute(AppRoute.AppConfig(pkg)) },
-                        )
-                        else -> SettingsTab(
-                            config = config,
-                            controller = controller,
-                            s = s,
-                            contentPadding = contentPadding,
-                            onExportClick = onExportClick,
-                            onImportClick = onImportClick,
-                            onPushRoute = onPushRoute,
-                        )
+                CompositionLocalProvider(LocalOnRaisedSheet provides true) {
+                    HorizontalPager(
+                        state = pagerState,
+                        overscrollEffect = null,
+                        modifier = Modifier.fillMaxSize(),
+                    ) { page ->
+                        when (page) {
+                            0 -> OverviewTab(
+                                config = config,
+                                hookState = hookState,
+                                controller = controller,
+                                s = s,
+                                contentPadding = listContentPadding,
+                                modifier = listNestedModifier,
+                            )
+                            1 -> LocationTab(
+                                config = config,
+                                controller = controller,
+                                s = s,
+                                contentPadding = mapContentPadding,
+                            )
+                            2 -> TargetsTab(
+                                config = config,
+                                hookState = hookState,
+                                controller = controller,
+                                s = s,
+                                contentPadding = listContentPadding,
+                                onOpenAppConfig = { pkg -> onPushRoute(AppRoute.AppConfig(pkg)) },
+                                modifier = listNestedModifier,
+                            )
+                            else -> SettingsTab(
+                                config = config,
+                                controller = controller,
+                                s = s,
+                                contentPadding = listContentPadding,
+                                onExportClick = onExportClick,
+                                onImportClick = onImportClick,
+                                onPushRoute = onPushRoute,
+                                modifier = listNestedModifier,
+                            )
+                        }
                     }
                 }
             }
@@ -1343,8 +1430,8 @@ private fun MapPingTrailingIndicator(
     ) {
         when (ping) {
             MapPingState.Testing -> {
-                CircularProgressIndicator(
-                    modifier = Modifier.size(13.dp),
+                OpuixCircularProgress(
+                    size = 13.dp,
                     strokeWidth = 1.8.dp,
                     color = accentColor,
                 )
@@ -1355,7 +1442,7 @@ private fun MapPingTrailingIndicator(
                     ping.latencyMs < 400L -> Color(0xFFD98A1F)
                     else -> statusColors.warn
                 }
-                M3Text(
+                Text(
                     text = "${ping.latencyMs}ms",
                     fontSize = 12.sp,
                     fontWeight = FontWeight.Medium,
@@ -1364,7 +1451,7 @@ private fun MapPingTrailingIndicator(
                 )
             }
             MapPingState.Failed -> {
-                M3Text(
+                Text(
                     text = s.mapPingTimeout,
                     fontSize = 12.sp,
                     fontWeight = FontWeight.Medium,
@@ -1372,7 +1459,7 @@ private fun MapPingTrailingIndicator(
                 )
             }
             MapPingState.Idle -> {
-                M3Text(
+                Text(
                     text = "--",
                     fontSize = 12.sp,
                     fontFamily = FontFamily.Monospace,
@@ -1381,11 +1468,11 @@ private fun MapPingTrailingIndicator(
             }
         }
         if (selected) {
-            M3Icon(
-                imageVector = Icons.Rounded.Check,
+            Icon(
+                imageVector = MiuixCompatIcons.Check,
                 contentDescription = null,
                 tint = accentColor,
-                modifier = Modifier.size(17.dp),
+                modifier = Modifier.size(18.dp),
             )
         }
     }

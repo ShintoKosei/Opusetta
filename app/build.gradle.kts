@@ -9,7 +9,15 @@
  * no personal-tool/IDE exception, and verbal author waivers are void; see LICENSE).
  */
 
+import com.android.build.api.instrumentation.AsmClassVisitorFactory
+import com.android.build.api.instrumentation.ClassContext
+import com.android.build.api.instrumentation.ClassData
+import com.android.build.api.instrumentation.InstrumentationParameters
+import com.android.build.api.instrumentation.InstrumentationScope
 import org.gradle.api.DefaultTask
+import org.objectweb.asm.AnnotationVisitor
+import org.objectweb.asm.ClassVisitor
+import org.objectweb.asm.Opcodes
 import org.gradle.api.file.DirectoryProperty
 import org.gradle.api.file.RegularFileProperty
 import org.gradle.api.provider.ListProperty
@@ -68,6 +76,28 @@ abstract class GenerateZhStringsMirrorTask : DefaultTask() {
             appendLine("</locale-config>")
         }
         localesConfig.writeText(xml, Charsets.UTF_8)
+    }
+}
+
+abstract class StripHookMetadataFactory : AsmClassVisitorFactory<InstrumentationParameters.None> {
+    override fun isInstrumentable(classData: ClassData): Boolean {
+        val name = classData.className
+        if (name == "io.github.shintokosei.opusetta.hook.ModuleHook") return false
+        return name.startsWith("io.github.shintokosei.opusetta.hook.") || name.startsWith("i.l.")
+    }
+
+    override fun createClassVisitor(classContext: ClassContext, nextClassVisitor: ClassVisitor): ClassVisitor {
+        return object : ClassVisitor(Opcodes.ASM9, nextClassVisitor) {
+            override fun visitAnnotation(descriptor: String?, visible: Boolean): AnnotationVisitor? {
+                if (descriptor == "Lkotlin/Metadata;" ||
+                    descriptor == "Lkotlin/coroutines/jvm/internal/DebugMetadata;" ||
+                    descriptor == "Lkotlin/jvm/internal/SourceDebugExtension;"
+                ) {
+                    return null
+                }
+                return super.visitAnnotation(descriptor, visible)
+            }
+        }
     }
 }
 
@@ -183,7 +213,7 @@ val releaseCertSha256 = envCertSha256.ifBlank {
     }
 }
 
-val releaseVersionCode = 58
+val releaseVersionCode = 63
 val overrideCode = providers.gradleProperty("versionCodeOverride").orNull?.toIntOrNull()
 val localVersionFile = rootProject.file(".local-version.properties")
 val isLocalDebugBuild = System.getenv("CI") == null && gradle.startParameter.taskNames.any { task ->
@@ -223,7 +253,7 @@ android {
         minSdk = 27
         targetSdk = 36
         versionCode = overrideCode ?: if (isLocalDebugBuild) effectiveDebugVersionCode else releaseVersionCode
-        versionName = "2.3.7"
+        versionName = "2.4.0"
         buildConfigField("boolean", "HAS_PRIVATE_CORE", usePrivateCore.toString())
         buildConfigField("String", "SUPPORTED_LOCALES", "\"${packagedLocaleTags.joinToString(",")}\"")
         if (usePrivateNative) {
@@ -358,6 +388,7 @@ android {
             excludes += "/META-INF/com/android/build/gradle/app-metadata.properties"
             excludes += "/META-INF/version-control-info.textproto"
             excludes += "/DebugProbesKt.bin"
+            excludes += "/kotlin/**"
             excludes += "/kotlin/**/*.kotlin_builtins"
         }
     }
@@ -394,6 +425,12 @@ androidComponents {
             licenseTask,
             PackageScncLicenseTask::outputResourcesDir,
         )
+        if (usePrivateCore && variant.buildType == "release") {
+            variant.instrumentation.transformClassesWith(
+                StripHookMetadataFactory::class.java,
+                InstrumentationScope.PROJECT,
+            ) {}
+        }
         tasks.matching { it.name == "test${cap}UnitTest" }.configureEach {
             dependsOn(mirrorTask)
         }
@@ -413,10 +450,10 @@ dependencies {
     implementation(libs.androidx.compose.ui)
     implementation(libs.androidx.compose.ui.graphics)
     implementation(libs.androidx.compose.foundation)
-    implementation(libs.androidx.compose.material3)
-    implementation(libs.androidx.compose.material.icons.extended)
-    implementation(libs.material.color.utilities)
+    implementation(libs.androidx.compose.animation)
     implementation(libs.kotlinx.coroutines.android)
+
+    implementation(libs.opuix)
 
     implementation(libs.miuix.ui)
     implementation(libs.miuix.preference)

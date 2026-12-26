@@ -63,28 +63,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.ArrowBack
-import androidx.compose.material.icons.rounded.Check
-import androidx.compose.material.icons.rounded.ChevronRight
-import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material.icons.rounded.DeleteOutline
-import androidx.compose.material.icons.rounded.Download
-import androidx.compose.material.icons.rounded.Link
-import androidx.compose.material.icons.rounded.Refresh
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Card as M3Card
-import androidx.compose.material3.CardDefaults as M3CardDefaults
-import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Icon as M3Icon
-import androidx.compose.material3.IconButton as M3IconButton
-import androidx.compose.material3.LinearProgressIndicator
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Scaffold as M3Scaffold
-import androidx.compose.material3.Text as M3Text
-import androidx.compose.material3.TopAppBar as M3TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -97,13 +75,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.RectangleShape
-import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.input.pointer.pointerInput
@@ -113,23 +89,23 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.text.SpanStyle
-import androidx.compose.ui.text.buildAnnotatedString
-import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.text.withStyle
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
-import java.text.SimpleDateFormat
-import java.util.Date
-import java.util.Locale
+import com.nl8526.opuix.components.ChromeTopBar
+import com.nl8526.opuix.components.CircularIconButton
+import com.nl8526.opuix.components.ColorModeSelector
+import com.nl8526.opuix.components.Icon as OpuixIcon
+import com.nl8526.opuix.components.OpuixCircularProgress
+import com.nl8526.opuix.components.OpuixLinearProgress
+import com.nl8526.opuix.components.Scaffold as OpuixScaffold
+import com.nl8526.opuix.components.SuperBottomSheet
+import com.nl8526.opuix.components.Text as OpuixText
+import com.nl8526.opuix.icons.OpuixIcons
+import com.nl8526.opuix.theme.OpuixTheme
 import kotlinx.coroutines.delay
 import io.github.shintokosei.opusetta.BuildConfig
 import io.github.shintokosei.opusetta.R
@@ -305,7 +281,6 @@ fun SettingsTab(
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SubpageScaffold(
     title: String,
@@ -410,31 +385,31 @@ fun SubpageScaffold(
             }
         }
     } else {
-        val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior()
-        M3Scaffold(
-            modifier = Modifier
-                .fillMaxSize()
-                .nestedScroll(scrollBehavior.nestedScrollConnection),
-            containerColor = MaterialTheme.colorScheme.background,
-            topBar = {
-                M3TopAppBar(
-                    title = { M3Text(title) },
-                    navigationIcon = {
-                        M3IconButton(onClick = onBack) {
-                            M3Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = s.close)
-                        }
-                    },
-                    scrollBehavior = scrollBehavior,
+        val navBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+        CompositionLocalProvider(LocalOnRaisedSheet provides false) {
+            OpuixScaffold(
+                modifier = Modifier.fillMaxSize(),
+                backgroundColor = OpuixTheme.colors.bg,
+                contentHorizontalPadding = 0.dp,
+                clipContentTopCorners = false,
+                initialTopGap = 0.dp,
+                topBar = {
+                    ChromeTopBar(
+                        title = title,
+                        navigationIcon = OpuixIcons.ArrowBack,
+                        navigationDescription = s.close,
+                        onNavigationClick = onBack,
+                    )
+                },
+            ) { innerPadding ->
+                val cp = PaddingValues(
+                    start = innerPadding.calculateStartPadding(layoutDirection),
+                    top = 8.dp,
+                    end = innerPadding.calculateEndPadding(layoutDirection),
+                    bottom = innerPadding.calculateBottomPadding() + navBottom + 20.dp,
                 )
-            },
-        ) { innerPadding ->
-            val cp = PaddingValues(
-                start = innerPadding.calculateStartPadding(layoutDirection),
-                top = innerPadding.calculateTopPadding() + 8.dp,
-                end = innerPadding.calculateEndPadding(layoutDirection),
-                bottom = innerPadding.calculateBottomPadding() + 20.dp,
-            )
-            content(cp, Modifier.fillMaxSize())
+                content(cp, Modifier.fillMaxSize())
+            }
         }
     }
 }
@@ -787,32 +762,32 @@ private fun DeviceModelPreviewPanel(
     val containerBg = if (engine == UiEngine.MIUIX) {
         MiuixTheme.colorScheme.surfaceContainerHigh
     } else {
-        MaterialTheme.colorScheme.surfaceContainerHighest
+        OpuixTheme.colors.surfaceControl
     }
     val primaryColor = if (engine == UiEngine.MIUIX) {
         MiuixTheme.colorScheme.primary
     } else {
-        MaterialTheme.colorScheme.primary
+        OpuixTheme.colors.accent
     }
     val secondaryColor = if (engine == UiEngine.MIUIX) {
         MiuixTheme.colorScheme.onSurfaceVariantSummary
     } else {
-        MaterialTheme.colorScheme.onSurfaceVariant
+        OpuixTheme.colors.textSecondary
     }
     val primaryTextColor = if (engine == UiEngine.MIUIX) {
         MiuixTheme.colorScheme.onBackground
     } else {
-        MaterialTheme.colorScheme.onSurface
+        OpuixTheme.colors.textPrimary
     }
     val badgeBg = if (engine == UiEngine.MIUIX) {
         MiuixTheme.colorScheme.primaryContainer
     } else {
-        MaterialTheme.colorScheme.primaryContainer
+        OpuixTheme.colors.accentContainer
     }
     val badgeFg = if (engine == UiEngine.MIUIX) {
         MiuixTheme.colorScheme.onPrimaryContainer
     } else {
-        MaterialTheme.colorScheme.onPrimaryContainer
+        OpuixTheme.colors.accent
     }
 
     val modeTag = when {
@@ -842,9 +817,9 @@ private fun DeviceModelPreviewPanel(
                     color = primaryColor,
                 )
             } else {
-                M3Text(
+                OpuixText(
                     text = s.devicePreviewTitle,
-                    style = MaterialTheme.typography.labelMedium,
+                    style = OpuixTheme.typography.caption,
                     fontWeight = FontWeight.SemiBold,
                     color = primaryColor,
                 )
@@ -866,9 +841,9 @@ private fun DeviceModelPreviewPanel(
                     color = primaryTextColor,
                 )
             } else {
-                M3Text(
+                OpuixText(
                     text = device.displayName,
-                    style = MaterialTheme.typography.bodyMedium,
+                    style = OpuixTheme.typography.bodyMediumEmphasized,
                     fontWeight = FontWeight.SemiBold,
                     color = primaryTextColor,
                 )
@@ -897,18 +872,18 @@ private fun DeviceParamCell(
     modifier: Modifier = Modifier,
 ) {
     Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(1.dp)) {
-        M3Text(
+        OpuixText(
             text = label,
             fontSize = 11.sp,
             color = labelColor,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )
-        M3Text(
+        OpuixText(
             text = value,
             fontSize = 13.sp,
             fontWeight = FontWeight.Medium,
-            fontFamily = FontFamily.Monospace,
+            style = OpuixTheme.typography.code.copy(fontSize = 13.sp),
             color = valueColor,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
@@ -926,9 +901,9 @@ private fun ThemeModeCardSelector(
     onSelectLight: () -> Unit,
     onSelectDark: () -> Unit,
 ) {
-    val primary = if (engine == UiEngine.MIUIX) MiuixTheme.colorScheme.primary else MaterialTheme.colorScheme.primary
-    val primaryContainer = if (engine == UiEngine.MIUIX) MiuixTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.primaryContainer
-    val onSurface = if (engine == UiEngine.MIUIX) MiuixTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurface
+    val primary = if (engine == UiEngine.MIUIX) MiuixTheme.colorScheme.primary else OpuixTheme.colors.accent
+    val primaryContainer = if (engine == UiEngine.MIUIX) MiuixTheme.colorScheme.primaryContainer else OpuixTheme.colors.accentContainer
+    val onSurface = if (engine == UiEngine.MIUIX) MiuixTheme.colorScheme.onSurface else OpuixTheme.colors.textPrimary
 
     @Composable
     fun PreviewCard(
@@ -1017,12 +992,21 @@ private fun ThemeModeCardSelector(
                     }
                 }
             }
-            M3Text(
-                text = label,
-                fontSize = 13.sp,
-                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
-                color = if (selected) primary else onSurface,
-            )
+            if (engine == UiEngine.MIUIX) {
+                Text(
+                    text = label,
+                    fontSize = 13.sp,
+                    fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+                    color = if (selected) primary else onSurface,
+                )
+            } else {
+                OpuixText(
+                    text = label,
+                    fontSize = 13.sp,
+                    fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+                    color = if (selected) primary else onSurface,
+                )
+            }
         }
     }
 
@@ -1059,33 +1043,69 @@ fun SettingsThemePage(
     onBack: () -> Unit,
 ) {
     val engine = config.uiEngine
+    val revealController = LocalThemeRevealController.current
     SubpageScaffold(s.themeSettingsTitle, config, isDark, s, onBack) { cp, listModifier ->
         LazyColumn(modifier = listModifier, contentPadding = cp) {
-            item(key = "theme_mode_cards") {
-                ThemeModeCardSelector(
-                    engine = engine,
-                    isDark = isDark,
-                    monetEnabled = config.monetEnabled,
-                    lightLabel = s.themeLight,
-                    darkLabel = s.themeDark,
-                    onSelectLight = { controller.setThemeMode(ThemeMode.LIGHT) },
-                    onSelectDark = { controller.setThemeMode(ThemeMode.DARK) },
-                )
-                Spacer(Modifier.height(10.dp))
+            if (engine == UiEngine.MIUIX) {
+                item(key = "theme_mode_cards") {
+                    ThemeModeCardSelector(
+                        engine = engine,
+                        isDark = isDark,
+                        monetEnabled = config.monetEnabled,
+                        lightLabel = s.themeLight,
+                        darkLabel = s.themeDark,
+                        onSelectLight = { controller.setThemeMode(ThemeMode.LIGHT) },
+                        onSelectDark = { controller.setThemeMode(ThemeMode.DARK) },
+                    )
+                    Spacer(Modifier.height(10.dp))
+                }
             }
             item(key = "theme_list") {
                 DualGroupCard(engine = engine) {
-                    DualSwitchRow(
-                        engine = engine,
-                        title = s.themeSystem,
-                        checked = config.themeMode == ThemeMode.SYSTEM,
-                        onCheckedChange = { follow ->
-                            controller.setThemeMode(
-                                if (follow) ThemeMode.SYSTEM
-                                else if (isDark) ThemeMode.DARK else ThemeMode.LIGHT,
-                            )
-                        },
-                    )
+                    if (engine == UiEngine.MIUIX) {
+                        DualSwitchRow(
+                            engine = engine,
+                            title = s.themeSystem,
+                            checked = config.themeMode == ThemeMode.SYSTEM,
+                            onCheckedChange = { follow ->
+                                controller.setThemeMode(
+                                    if (follow) ThemeMode.SYSTEM
+                                    else if (isDark) ThemeMode.DARK else ThemeMode.LIGHT,
+                                )
+                            },
+                        )
+                    } else {
+                        val colorModeIdx = when (config.themeMode) {
+                            ThemeMode.LIGHT -> 0
+                            ThemeMode.DARK -> 1
+                            ThemeMode.SYSTEM -> 2
+                        }
+                        ColorModeSelector(
+                            selectedMode = colorModeIdx,
+                            onModeSelected = { idx ->
+                                revealController.requestOrigin(null)
+                                controller.setThemeMode(
+                                    when (idx) {
+                                        0 -> ThemeMode.LIGHT
+                                        1 -> ThemeMode.DARK
+                                        else -> ThemeMode.SYSTEM
+                                    },
+                                )
+                            },
+                            title = s.themeModeTitle,
+                            position = null,
+                            onModeSelectedWithOrigin = { idx, origin ->
+                                revealController.requestOrigin(origin)
+                                controller.setThemeMode(
+                                    when (idx) {
+                                        0 -> ThemeMode.LIGHT
+                                        1 -> ThemeMode.DARK
+                                        else -> ThemeMode.SYSTEM
+                                    },
+                                )
+                            },
+                        )
+                    }
                     // Dynamic Weblate language selector (Follow System + packaged locales)
                     val localeOptions = remember(s.languageFollowSystem) {
                         AppLocales.buildOptions(s.languageFollowSystem)
@@ -1106,10 +1126,10 @@ fun SettingsThemePage(
                     DualDropdownRow(
                         engine = engine,
                         title = s.uiEngineTitle,
-                        items = listOf(s.uiEngineMiuix, s.uiEngineM3e),
+                        items = listOf(s.uiEngineMiuix, s.uiEngineOpuix),
                         selectedIndex = if (config.uiEngine == UiEngine.MIUIX) 0 else 1,
                         onSelectedIndexChange = { idx ->
-                            controller.setUiEngine(if (idx == 0) UiEngine.MIUIX else UiEngine.M3E)
+                            controller.setUiEngine(if (idx == 0) UiEngine.MIUIX else UiEngine.OPUIX)
                         },
                     )
                     if (config.uiEngine == UiEngine.MIUIX) {
@@ -1197,7 +1217,7 @@ fun SettingsThemePage(
  * - About Card (Source Code, Open Source Licenses, Get Updates modal sheet with GitHub & Telegram t.me/NL8525)
  * - Debug Card (Save Log File toggle & animated Export Logs item)
  */
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalScrollBarApi::class)
+@OptIn(ExperimentalScrollBarApi::class)
 @Composable
 fun SettingsAboutPage(
     config: ModuleConfig,
@@ -1230,11 +1250,13 @@ fun SettingsAboutPage(
         }
     }
 
-    val blurSupported = config.glassBlurEnabled && isRuntimeShaderSupported()
+    val blurSupported = engine == UiEngine.MIUIX && config.glassBlurEnabled && isRuntimeShaderSupported()
     val backdrop = if (blurSupported) rememberLayerBackdrop() else null
     val topBarBackdrop = if (blurSupported) rememberLayerBackdrop() else null
-    val surface = MiuixTheme.colorScheme.surface
-    val primary = if (engine == UiEngine.MIUIX) MiuixTheme.colorScheme.primary else MaterialTheme.colorScheme.primary
+    val surface = if (engine == UiEngine.MIUIX) MiuixTheme.colorScheme.surface else OpuixTheme.colors.bg
+    val primary = if (engine == UiEngine.MIUIX) MiuixTheme.colorScheme.primary else OpuixTheme.colors.accent
+    val onSurface = if (engine == UiEngine.MIUIX) MiuixTheme.colorScheme.onSurface else OpuixTheme.colors.textPrimary
+    val onSurfaceSub = if (engine == UiEngine.MIUIX) MiuixTheme.colorScheme.onSurfaceVariantSummary else OpuixTheme.colors.textSecondary
     val logoBlend = remember(isDark) { AboutBlendTokens.logoBlend(isDark) }
     val cardBlend = remember(isDark) {
         if (isDark) AboutBlendTokens.OverlayExtraThinDark else AboutBlendTokens.PuredRegularLight
@@ -1251,46 +1273,81 @@ fun SettingsAboutPage(
     Scaffold(
         containerColor = surface,
         topBar = {
-            Box(
+            Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .windowInsetsPadding(WindowInsets.systemBars.only(WindowInsetsSides.Top))
-                    .height(MiuixTopAppBarDefaults.CollapsedHeight)
+                    .background(surface.copy(alpha = (scrollProgress * 1.25f).coerceIn(0f, 1f)))
                     .pointerInput(Unit) { detectTapGestures { } },
             ) {
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(MiuixTopAppBarDefaults.SmallTopAppBarCenterHeight),
+                        .windowInsetsPadding(WindowInsets.systemBars.only(WindowInsetsSides.Top))
+                        .height(MiuixTopAppBarDefaults.CollapsedHeight),
                 ) {
-                    GlassIconButton(
-                        onClick = onBack,
-                        backdrop = topBarBackdrop,
+                    Box(
                         modifier = Modifier
-                            .align(Alignment.CenterStart)
-                            .padding(start = MiuixTopAppBarDefaults.NavigationIconPadding),
+                            .fillMaxWidth()
+                            .height(MiuixTopAppBarDefaults.SmallTopAppBarCenterHeight),
                     ) {
-                        Icon(
-                            painter = rememberSymbolPainter(MiuixIcons.Symbol.Back),
-                            contentDescription = s.close,
-                            tint = MiuixTheme.colorScheme.onSurface,
-                            modifier = Modifier.size(22.dp),
-                        )
+                        if (engine == UiEngine.MIUIX) {
+                            GlassIconButton(
+                                onClick = onBack,
+                                backdrop = topBarBackdrop,
+                                modifier = Modifier
+                                    .align(Alignment.CenterStart)
+                                    .padding(start = MiuixTopAppBarDefaults.NavigationIconPadding),
+                            ) {
+                                Icon(
+                                    painter = rememberSymbolPainter(MiuixIcons.Symbol.Back),
+                                    contentDescription = s.close,
+                                    tint = onSurface,
+                                    modifier = Modifier.size(22.dp),
+                                )
+                            }
+                            Text(
+                                text = s.aboutShortTitle,
+                                modifier = Modifier
+                                    .align(Alignment.Center)
+                                    .padding(horizontal = MiuixTopAppBarDefaults.NavigationIconPadding * 2 + GlassTopAppBarDefaults.ButtonSize)
+                                    .graphicsLayer { alpha = scrollProgress },
+                                color = onSurface,
+                                fontSize = MiuixTheme.textStyles.title3.fontSize,
+                                fontWeight = FontWeight.Medium,
+                                maxLines = 1,
+                                softWrap = false,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        } else {
+                            CircularIconButton(
+                                icon = OpuixIcons.ArrowBack,
+                                onClick = onBack,
+                                contentDescription = s.close,
+                                modifier = Modifier
+                                    .align(Alignment.CenterStart)
+                                    .padding(start = 12.dp),
+                            )
+                            OpuixText(
+                                text = s.aboutShortTitle,
+                                modifier = Modifier
+                                    .align(Alignment.Center)
+                                    .padding(horizontal = 72.dp)
+                                    .graphicsLayer { alpha = scrollProgress },
+                                color = onSurface,
+                                style = OpuixTheme.typography.titleMedium,
+                                fontWeight = FontWeight.SemiBold,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
                     }
-                    Text(
-                        text = s.aboutShortTitle,
-                        modifier = Modifier
-                            .align(Alignment.Center)
-                            .padding(horizontal = MiuixTopAppBarDefaults.NavigationIconPadding * 2 + GlassTopAppBarDefaults.ButtonSize)
-                            .graphicsLayer { alpha = scrollProgress },
-                        color = MiuixTheme.colorScheme.onSurface,
-                        fontSize = MiuixTheme.textStyles.title3.fontSize,
-                        fontWeight = FontWeight.Medium,
-                        maxLines = 1,
-                        softWrap = false,
-                        overflow = TextOverflow.Ellipsis,
-                    )
                 }
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(0.5.dp)
+                        .background(onSurface.copy(alpha = 0.08f * scrollProgress)),
+                )
             }
         },
     ) { innerPadding ->
@@ -1363,50 +1420,81 @@ fun SettingsAboutPage(
                                 ),
                         )
                     }
-                    Text(
-                        modifier = Modifier
-                            .padding(top = 12.dp, bottom = 5.dp)
-                            .graphicsLayer {
-                                val p = ((scrollProgress - 0.20f) / 0.15f).coerceIn(0f, 1f)
-                                alpha = 1f - p
-                                scaleX = 1f - p * 0.05f
-                                scaleY = 1f - p * 0.05f
-                            }
-                            .then(
-                                if (backdrop != null) {
-                                    Modifier.textureBlur(
-                                        backdrop = backdrop,
-                                        shape = RoundedCornerShape(16.dp),
-                                        blurRadius = 150f,
-                                        noiseCoefficient = BlurDefaults.NoiseCoefficient,
-                                        colors = BlurColors(blendColors = logoBlend),
-                                        contentBlendMode = BlendMode.DstIn,
-                                        enabled = true,
-                                    )
-                                } else {
-                                    Modifier
+                    if (engine == UiEngine.MIUIX) {
+                        Text(
+                            modifier = Modifier
+                                .padding(top = 12.dp, bottom = 5.dp)
+                                .graphicsLayer {
+                                    val p = ((scrollProgress - 0.20f) / 0.15f).coerceIn(0f, 1f)
+                                    alpha = 1f - p
+                                    scaleX = 1f - p * 0.05f
+                                    scaleY = 1f - p * 0.05f
+                                }
+                                .then(
+                                    if (backdrop != null) {
+                                        Modifier.textureBlur(
+                                            backdrop = backdrop,
+                                            shape = RoundedCornerShape(16.dp),
+                                            blurRadius = 150f,
+                                            noiseCoefficient = BlurDefaults.NoiseCoefficient,
+                                            colors = BlurColors(blendColors = logoBlend),
+                                            contentBlendMode = BlendMode.DstIn,
+                                            enabled = true,
+                                        )
+                                    } else {
+                                        Modifier
+                                    },
+                                ),
+                            text = s.appName,
+                            color = primary,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 35.sp,
+                        )
+                        Text(
+                            modifier = Modifier
+                                .padding(horizontal = 24.dp)
+                                .onSizeChanged { size -> with(density) { versionHeightDp = size.height.toDp() } }
+                                .graphicsLayer {
+                                    val p = ((scrollProgress - 0.05f) / 0.15f).coerceIn(0f, 1f)
+                                    alpha = 1f - p
+                                    scaleX = 1f - p * 0.05f
+                                    scaleY = 1f - p * 0.05f
                                 },
-                            ),
-                        text = s.appName,
-                        color = primary,
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 35.sp,
-                    )
-                    Text(
-                        modifier = Modifier
-                            .padding(horizontal = 24.dp)
-                            .onSizeChanged { size -> with(density) { versionHeightDp = size.height.toDp() } }
-                            .graphicsLayer {
-                                val p = ((scrollProgress - 0.05f) / 0.15f).coerceIn(0f, 1f)
-                                alpha = 1f - p
-                                scaleX = 1f - p * 0.05f
-                                scaleY = 1f - p * 0.05f
-                            },
-                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                        text = "v${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})",
-                        fontSize = 14.sp,
-                        textAlign = TextAlign.Center,
-                    )
+                            color = onSurfaceSub,
+                            text = "v${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})",
+                            fontSize = 14.sp,
+                            textAlign = TextAlign.Center,
+                        )
+                    } else {
+                        OpuixText(
+                            modifier = Modifier
+                                .padding(top = 12.dp, bottom = 5.dp)
+                                .graphicsLayer {
+                                    val p = ((scrollProgress - 0.20f) / 0.15f).coerceIn(0f, 1f)
+                                    alpha = 1f - p
+                                    scaleX = 1f - p * 0.05f
+                                    scaleY = 1f - p * 0.05f
+                                },
+                            text = s.appName,
+                            style = OpuixTheme.typography.displaySerif.copy(fontSize = 36.sp, lineHeight = 42.sp),
+                            color = primary,
+                        )
+                        OpuixText(
+                            modifier = Modifier
+                                .padding(horizontal = 24.dp)
+                                .onSizeChanged { size -> with(density) { versionHeightDp = size.height.toDp() } }
+                                .graphicsLayer {
+                                    val p = ((scrollProgress - 0.05f) / 0.15f).coerceIn(0f, 1f)
+                                    alpha = 1f - p
+                                    scaleX = 1f - p * 0.05f
+                                    scaleY = 1f - p * 0.05f
+                                },
+                            color = onSurfaceSub,
+                            style = OpuixTheme.typography.code.copy(fontSize = 13.sp),
+                            text = "v${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})",
+                            textAlign = TextAlign.Center,
+                        )
+                    }
                 }
 
                 // Scrollable About + Debug cards (no unbound MiuixScrollBehavior consuming upward drags)
@@ -1460,104 +1548,178 @@ fun SettingsAboutPage(
                                 .heightIn(min = minCardsHeightDp)
                                 .padding(bottom = 20.dp),
                         ) {
-                            SmallTitle(s.aboutHeaderSection)
-                            val cardModifier = Modifier
-                                .padding(horizontal = 12.dp)
-                                .padding(bottom = 12.dp)
-                                .then(
-                                    if (backdrop != null) {
-                                        Modifier.textureBlur(
-                                            backdrop = backdrop,
-                                            shape = RoundedCornerShape(16.dp),
-                                            blurRadius = 60f,
-                                            noiseCoefficient = BlurDefaults.NoiseCoefficient,
-                                            colors = BlurColors(blendColors = cardBlend),
-                                            enabled = true,
-                                        )
-                                    } else {
-                                        Modifier
-                                    },
-                                )
-                            val cardColors = CardDefaults.defaultColors(
-                                if (backdrop != null) Color.Transparent else MiuixTheme.colorScheme.surfaceContainer,
-                                Color.Transparent,
-                            )
-                            Card(modifier = cardModifier, cornerRadius = 16.dp, colors = cardColors) {
-                                DualArrowRow(
-                                    engine = UiEngine.MIUIX,
-                                    title = s.aboutSourceTitle,
-                                    summary = s.aboutSourceSummary,
-                                    onClick = { controller.openUrl("https://github.com/ShintoKosei/Opusetta") },
-                                )
-                                DualArrowRow(
-                                    engine = UiEngine.MIUIX,
-                                    title = s.aboutTranslateTitle,
-                                    summary = s.aboutTranslateSummary,
-                                    onClick = { controller.openUrl(AppLocales.WEBLATE_ENGAGE_URL) },
-                                )
-                                DualArrowRow(
-                                    engine = UiEngine.MIUIX,
-                                    title = s.aboutLicensesTitle,
-                                    summary = s.aboutLicensesSummary,
-                                    onClick = onOpenLicenses,
-                                )
-                                val updateSummary = when {
-                                    controller.updateChecking -> s.updateChecking
-                                    controller.updateResult is UpdateCheckResult.Available ->
-                                        s.updateAvailableSummary((controller.updateResult as UpdateCheckResult.Available).latestTag)
-                                    controller.updateResult is UpdateCheckResult.UpToDate ->
-                                        s.updateUpToDate((controller.updateResult as UpdateCheckResult.UpToDate).latestTag)
-                                    controller.updateResult is UpdateCheckResult.Error ->
-                                        s.updateFailed((controller.updateResult as UpdateCheckResult.Error).message)
-                                    else -> s.aboutReleasesSummary
-                                }
-                                DualSwitchRow(
-                                    engine = UiEngine.MIUIX,
-                                    title = s.autoCheckUpdatesTitle,
-                                    summary = s.autoCheckUpdatesSummary,
-                                    checked = config.autoCheckUpdates,
-                                    onCheckedChange = controller::setAutoCheckUpdates,
-                                )
-                                DualArrowRow(
-                                    engine = UiEngine.MIUIX,
-                                    title = s.aboutReleasesTitle,
-                                    summary = updateSummary,
-                                    showDotBadge = controller.updateResult is UpdateCheckResult.Available,
-                                    onClick = {
-                                        controller.showUpdateSheet = true
-                                        controller.probeUpdateMirrors()
-                                        controller.checkForUpdates(force = true)
-                                    },
-                                )
+                            val updateSummary = when {
+                                controller.updateChecking -> s.updateChecking
+                                controller.updateResult is UpdateCheckResult.Available ->
+                                    s.updateAvailableSummary((controller.updateResult as UpdateCheckResult.Available).latestTag)
+                                controller.updateResult is UpdateCheckResult.UpToDate ->
+                                    s.updateUpToDate((controller.updateResult as UpdateCheckResult.UpToDate).latestTag)
+                                controller.updateResult is UpdateCheckResult.Error ->
+                                    s.updateFailed((controller.updateResult as UpdateCheckResult.Error).message)
+                                else -> s.aboutReleasesSummary
                             }
-
-                            SmallTitle(s.sectionDebug)
-                            Card(modifier = cardModifier, cornerRadius = 16.dp, colors = cardColors) {
-                                DualSwitchRow(
-                                    engine = UiEngine.MIUIX,
-                                    title = s.usageDiagnosticsTitle,
-                                    summary = s.usageDiagnosticsSummary,
-                                    checked = config.usageDiagnosticsEnabled,
-                                    onCheckedChange = controller::setUsageDiagnosticsEnabled,
+                            if (engine == UiEngine.MIUIX) {
+                                SmallTitle(s.aboutHeaderSection)
+                                val cardModifier = Modifier
+                                    .padding(horizontal = 12.dp)
+                                    .padding(bottom = 12.dp)
+                                    .then(
+                                        if (backdrop != null) {
+                                            Modifier.textureBlur(
+                                                backdrop = backdrop,
+                                                shape = RoundedCornerShape(16.dp),
+                                                blurRadius = 60f,
+                                                noiseCoefficient = BlurDefaults.NoiseCoefficient,
+                                                colors = BlurColors(blendColors = cardBlend),
+                                                enabled = true,
+                                            )
+                                        } else {
+                                            Modifier
+                                        },
+                                    )
+                                val cardColors = CardDefaults.defaultColors(
+                                    if (backdrop != null) Color.Transparent else MiuixTheme.colorScheme.surfaceContainer,
+                                    Color.Transparent,
                                 )
-                                DualSwitchRow(
-                                    engine = UiEngine.MIUIX,
-                                    title = s.saveLogsTitle,
-                                    summary = s.saveLogsSummary,
-                                    checked = config.enableFileLogging,
-                                    onCheckedChange = controller::setEnableFileLogging,
-                                )
-                                AnimatedVisibility(
-                                    visible = config.enableFileLogging,
-                                    enter = fadeIn() + expandVertically(),
-                                    exit = fadeOut() + shrinkVertically(),
-                                ) {
+                                Card(modifier = cardModifier, cornerRadius = 16.dp, colors = cardColors) {
                                     DualArrowRow(
                                         engine = UiEngine.MIUIX,
-                                        title = s.exportLogsTitle,
-                                        summary = s.exportLogsSummary,
-                                        onClick = onExportLogsClick,
+                                        title = s.aboutSourceTitle,
+                                        summary = s.aboutSourceSummary,
+                                        onClick = { controller.openUrl("https://github.com/ShintoKosei/Opusetta") },
                                     )
+                                    DualArrowRow(
+                                        engine = UiEngine.MIUIX,
+                                        title = s.aboutTranslateTitle,
+                                        summary = s.aboutTranslateSummary,
+                                        onClick = { controller.openUrl(AppLocales.WEBLATE_ENGAGE_URL) },
+                                    )
+                                    DualArrowRow(
+                                        engine = UiEngine.MIUIX,
+                                        title = s.aboutLicensesTitle,
+                                        summary = s.aboutLicensesSummary,
+                                        onClick = onOpenLicenses,
+                                    )
+                                    DualSwitchRow(
+                                        engine = UiEngine.MIUIX,
+                                        title = s.autoCheckUpdatesTitle,
+                                        summary = s.autoCheckUpdatesSummary,
+                                        checked = config.autoCheckUpdates,
+                                        onCheckedChange = controller::setAutoCheckUpdates,
+                                    )
+                                    DualArrowRow(
+                                        engine = UiEngine.MIUIX,
+                                        title = s.aboutReleasesTitle,
+                                        summary = updateSummary,
+                                        showDotBadge = controller.updateResult is UpdateCheckResult.Available,
+                                        onClick = {
+                                            controller.showUpdateSheet = true
+                                            controller.probeUpdateMirrors()
+                                            controller.checkForUpdates(force = true)
+                                        },
+                                    )
+                                }
+
+                                SmallTitle(s.sectionDebug)
+                                Card(modifier = cardModifier, cornerRadius = 16.dp, colors = cardColors) {
+                                    DualSwitchRow(
+                                        engine = UiEngine.MIUIX,
+                                        title = s.usageDiagnosticsTitle,
+                                        summary = s.usageDiagnosticsSummary,
+                                        checked = config.usageDiagnosticsEnabled,
+                                        onCheckedChange = controller::setUsageDiagnosticsEnabled,
+                                    )
+                                    DualSwitchRow(
+                                        engine = UiEngine.MIUIX,
+                                        title = s.saveLogsTitle,
+                                        summary = s.saveLogsSummary,
+                                        checked = config.enableFileLogging,
+                                        onCheckedChange = controller::setEnableFileLogging,
+                                    )
+                                    AnimatedVisibility(
+                                        visible = config.enableFileLogging,
+                                        enter = fadeIn() + expandVertically(),
+                                        exit = fadeOut() + shrinkVertically(),
+                                    ) {
+                                        DualArrowRow(
+                                            engine = UiEngine.MIUIX,
+                                            title = s.exportLogsTitle,
+                                            summary = s.exportLogsSummary,
+                                            onClick = onExportLogsClick,
+                                        )
+                                    }
+                                }
+                            } else {
+                                CompositionLocalProvider(LocalOnRaisedSheet provides false) {
+                                    DualSectionTitle(engine = engine, text = s.aboutHeaderSection)
+                                    DualGroupCard(engine = engine) {
+                                        DualArrowRow(
+                                            engine = engine,
+                                            title = s.aboutSourceTitle,
+                                            summary = s.aboutSourceSummary,
+                                            onClick = { controller.openUrl("https://github.com/ShintoKosei/Opusetta") },
+                                        )
+                                        DualArrowRow(
+                                            engine = engine,
+                                            title = s.aboutTranslateTitle,
+                                            summary = s.aboutTranslateSummary,
+                                            onClick = { controller.openUrl(AppLocales.WEBLATE_ENGAGE_URL) },
+                                        )
+                                        DualArrowRow(
+                                            engine = engine,
+                                            title = s.aboutLicensesTitle,
+                                            summary = s.aboutLicensesSummary,
+                                            onClick = onOpenLicenses,
+                                        )
+                                        DualSwitchRow(
+                                            engine = engine,
+                                            title = s.autoCheckUpdatesTitle,
+                                            summary = s.autoCheckUpdatesSummary,
+                                            checked = config.autoCheckUpdates,
+                                            onCheckedChange = controller::setAutoCheckUpdates,
+                                        )
+                                        DualArrowRow(
+                                            engine = engine,
+                                            title = s.aboutReleasesTitle,
+                                            summary = updateSummary,
+                                            showDotBadge = controller.updateResult is UpdateCheckResult.Available,
+                                            onClick = {
+                                                controller.showUpdateSheet = true
+                                                controller.probeUpdateMirrors()
+                                                controller.checkForUpdates(force = true)
+                                            },
+                                        )
+                                    }
+
+                                    DualSectionTitle(engine = engine, text = s.sectionDebug)
+                                    DualGroupCard(engine = engine) {
+                                        DualSwitchRow(
+                                            engine = engine,
+                                            title = s.usageDiagnosticsTitle,
+                                            summary = s.usageDiagnosticsSummary,
+                                            checked = config.usageDiagnosticsEnabled,
+                                            onCheckedChange = controller::setUsageDiagnosticsEnabled,
+                                        )
+                                        DualSwitchRow(
+                                            engine = engine,
+                                            title = s.saveLogsTitle,
+                                            summary = s.saveLogsSummary,
+                                            checked = config.enableFileLogging,
+                                            onCheckedChange = controller::setEnableFileLogging,
+                                        )
+                                        AnimatedVisibility(
+                                            visible = config.enableFileLogging,
+                                            enter = fadeIn() + expandVertically(),
+                                            exit = fadeOut() + shrinkVertically(),
+                                        ) {
+                                            DualArrowRow(
+                                                engine = engine,
+                                                title = s.exportLogsTitle,
+                                                summary = s.exportLogsSummary,
+                                                onClick = onExportLogsClick,
+                                            )
+                                        }
+                                    }
                                 }
                             }
                             Spacer(modifier = Modifier.height(12.dp))
@@ -1565,13 +1727,15 @@ fun SettingsAboutPage(
                     }
                 }
 
-                VerticalScrollBar(
-                    adapter = rememberScrollBarAdapter(lazyListState),
-                    modifier = Modifier
-                        .align(Alignment.CenterEnd)
-                        .fillMaxHeight(),
-                    trackPadding = listContentPadding,
-                )
+                if (engine == UiEngine.MIUIX) {
+                    VerticalScrollBar(
+                        adapter = rememberScrollBarAdapter(lazyListState),
+                        modifier = Modifier
+                            .align(Alignment.CenterEnd)
+                            .fillMaxHeight(),
+                        trackPadding = listContentPadding,
+                    )
+                }
             }
         }
     }
@@ -1640,28 +1804,39 @@ internal fun AboutUpdateDialog(
                     .background(statusColors.warnContainer)
                     .padding(horizontal = 12.dp, vertical = 10.dp),
             ) {
-                M3Text(
-                    text = s.updateForceBanner,
-                    fontSize = 12.5.sp,
-                    lineHeight = 17.sp,
-                    fontWeight = FontWeight.Medium,
-                    color = statusColors.warn,
-                )
+                if (engine == UiEngine.MIUIX) {
+                    Text(
+                        text = s.updateForceBanner,
+                        fontSize = 12.5.sp,
+                        lineHeight = 17.sp,
+                        fontWeight = FontWeight.Medium,
+                        color = statusColors.warn,
+                    )
+                } else {
+                    OpuixText(
+                        text = s.updateForceBanner,
+                        fontSize = 12.5.sp,
+                        lineHeight = 17.sp,
+                        fontWeight = FontWeight.Medium,
+                        color = statusColors.warn,
+                    )
+                }
             }
         }
         val statusBg = when {
-            checking -> if (engine == UiEngine.MIUIX) MiuixTheme.colorScheme.secondaryVariant else MaterialTheme.colorScheme.surfaceContainerHighest
+            checking -> if (engine == UiEngine.MIUIX) MiuixTheme.colorScheme.secondaryVariant else OpuixTheme.colors.surfaceControl
             result is UpdateCheckResult.Available -> statusColors.okContainer
-            result is UpdateCheckResult.UpToDate -> if (engine == UiEngine.MIUIX) MiuixTheme.colorScheme.secondaryVariant else MaterialTheme.colorScheme.surfaceContainerHighest
+            result is UpdateCheckResult.UpToDate -> if (engine == UiEngine.MIUIX) MiuixTheme.colorScheme.secondaryVariant else OpuixTheme.colors.surfaceControl
             result is UpdateCheckResult.Error -> statusColors.warnContainer
-            else -> if (engine == UiEngine.MIUIX) MiuixTheme.colorScheme.secondaryVariant else MaterialTheme.colorScheme.surfaceContainerHighest
+            else -> if (engine == UiEngine.MIUIX) MiuixTheme.colorScheme.secondaryVariant else OpuixTheme.colors.surfaceControl
         }
         val statusFg = when {
-            checking -> if (engine == UiEngine.MIUIX) MiuixTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurface
+            checking -> if (engine == UiEngine.MIUIX) MiuixTheme.colorScheme.onSurface else OpuixTheme.colors.textPrimary
             result is UpdateCheckResult.Available -> statusColors.ok
             result is UpdateCheckResult.Error -> statusColors.warn
-            else -> if (engine == UiEngine.MIUIX) MiuixTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurface
+            else -> if (engine == UiEngine.MIUIX) MiuixTheme.colorScheme.onSurface else OpuixTheme.colors.textPrimary
         }
+        val primaryTint = if (engine == UiEngine.MIUIX) MiuixTheme.colorScheme.primary else OpuixTheme.colors.accent
         Column(
             modifier = Modifier
                 .fillMaxWidth()
@@ -1676,10 +1851,11 @@ internal fun AboutUpdateDialog(
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 if (checking) {
-                    CircularProgressIndicator(
-                        modifier = Modifier.size(16.dp),
+                    OpuixCircularProgress(
+                        size = 16.dp,
                         strokeWidth = 2.dp,
-                        color = if (engine == UiEngine.MIUIX) MiuixTheme.colorScheme.primary else MaterialTheme.colorScheme.primary,
+                        color = primaryTint,
+                        trackColor = primaryTint.copy(alpha = 0.20f),
                     )
                 }
                 val headline = when {
@@ -1692,12 +1868,21 @@ internal fun AboutUpdateDialog(
                     result is UpdateCheckResult.Error -> s.updateFailed(result.message)
                     else -> "v${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})"
                 }
-                M3Text(
-                    text = headline,
-                    fontSize = 13.sp,
-                    fontWeight = FontWeight.Medium,
-                    color = statusFg,
-                )
+                if (engine == UiEngine.MIUIX) {
+                    Text(
+                        text = headline,
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.Medium,
+                        color = statusFg,
+                    )
+                } else {
+                    OpuixText(
+                        text = headline,
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.Medium,
+                        color = statusFg,
+                    )
+                }
             }
             if (!checking && result is UpdateCheckResult.Available && result.notes.isNotBlank()) {
                 val notesScroll = rememberScrollState()
@@ -1707,12 +1892,21 @@ internal fun AboutUpdateDialog(
                         .heightIn(max = 100.dp)
                         .verticalScroll(notesScroll),
                 ) {
-                    M3Text(
-                        text = result.notes,
-                        fontSize = 12.sp,
-                        lineHeight = 17.sp,
-                        color = if (engine == UiEngine.MIUIX) MiuixTheme.colorScheme.onSurfaceVariantSummary else MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
+                    if (engine == UiEngine.MIUIX) {
+                        Text(
+                            text = result.notes,
+                            fontSize = 12.sp,
+                            lineHeight = 17.sp,
+                            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                        )
+                    } else {
+                        OpuixText(
+                            text = result.notes,
+                            fontSize = 12.sp,
+                            lineHeight = 17.sp,
+                            color = OpuixTheme.colors.textSecondary,
+                        )
+                    }
                 }
             }
         }
@@ -1720,10 +1914,10 @@ internal fun AboutUpdateDialog(
 
     @Composable
     fun MirrorSelectorSection() {
-        val labelInk = if (engine == UiEngine.MIUIX) MiuixTheme.colorScheme.onSurfaceVariantSummary else MaterialTheme.colorScheme.onSurfaceVariant
-        val primaryInk = if (engine == UiEngine.MIUIX) MiuixTheme.colorScheme.primary else MaterialTheme.colorScheme.primary
-        val rowBg = if (engine == UiEngine.MIUIX) MiuixTheme.colorScheme.secondaryVariant else MaterialTheme.colorScheme.surfaceContainerHighest
-        val onInk = if (engine == UiEngine.MIUIX) MiuixTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurface
+        val labelInk = if (engine == UiEngine.MIUIX) MiuixTheme.colorScheme.onSurfaceVariantSummary else OpuixTheme.colors.textSecondary
+        val primaryInk = if (engine == UiEngine.MIUIX) MiuixTheme.colorScheme.primary else OpuixTheme.colors.accent
+        val rowBg = if (engine == UiEngine.MIUIX) MiuixTheme.colorScheme.secondaryVariant else OpuixTheme.colors.surfaceControl
+        val onInk = if (engine == UiEngine.MIUIX) MiuixTheme.colorScheme.onSurface else OpuixTheme.colors.textPrimary
 
         Column(
             modifier = Modifier
@@ -1739,12 +1933,21 @@ internal fun AboutUpdateDialog(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                M3Text(
-                    text = "${s.updateMirrorsTitle} · ${mirrorDisplayName(effectiveMirror)}",
-                    fontSize = 12.5.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    color = labelInk,
-                )
+                if (engine == UiEngine.MIUIX) {
+                    Text(
+                        text = "${s.updateMirrorsTitle} · ${mirrorDisplayName(effectiveMirror)}",
+                        fontSize = 12.5.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = labelInk,
+                    )
+                } else {
+                    OpuixText(
+                        text = "${s.updateMirrorsTitle} · ${mirrorDisplayName(effectiveMirror)}",
+                        fontSize = 12.5.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = labelInk,
+                    )
+                }
                 Row(
                     modifier = Modifier
                         .clip(RoundedCornerShape(8.dp))
@@ -1753,17 +1956,34 @@ internal fun AboutUpdateDialog(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(4.dp),
                 ) {
-                    M3Icon(
-                        imageVector = Icons.Rounded.Refresh,
-                        contentDescription = s.updateMirrorRetest,
-                        tint = primaryInk,
-                        modifier = Modifier.size(14.dp),
-                    )
-                    M3Text(
-                        text = s.updateMirrorRetest,
-                        fontSize = 12.sp,
-                        color = primaryInk,
-                    )
+                    if (engine == UiEngine.MIUIX) {
+                        Icon(
+                            imageVector = MiuixCompatIcons.Refresh,
+                            contentDescription = s.updateMirrorRetest,
+                            tint = primaryInk,
+                            modifier = Modifier.size(14.dp),
+                        )
+                    } else {
+                        OpuixIcon(
+                            imageVector = OpuixIcons.RefreshCw,
+                            contentDescription = s.updateMirrorRetest,
+                            tint = primaryInk,
+                            size = 14.dp,
+                        )
+                    }
+                    if (engine == UiEngine.MIUIX) {
+                        Text(
+                            text = s.updateMirrorRetest,
+                            fontSize = 12.sp,
+                            color = primaryInk,
+                        )
+                    } else {
+                        OpuixText(
+                            text = s.updateMirrorRetest,
+                            fontSize = 12.sp,
+                            color = primaryInk,
+                        )
+                    }
                 }
             }
             UpdateMirror.entries.forEach { mirror ->
@@ -1800,25 +2020,52 @@ internal fun AboutUpdateDialog(
                         horizontalArrangement = Arrangement.spacedBy(6.dp),
                     ) {
                         if (isSelected) {
-                            M3Icon(
-                                imageVector = Icons.Rounded.Check,
-                                contentDescription = null,
-                                tint = primaryInk,
-                                modifier = Modifier.size(15.dp),
+                            if (engine == UiEngine.MIUIX) {
+                                Icon(
+                                    imageVector = MiuixCompatIcons.Check,
+                                    contentDescription = null,
+                                    tint = primaryInk,
+                                    modifier = Modifier.size(15.dp),
+                                )
+                            } else {
+                                OpuixIcon(
+                                    imageVector = OpuixIcons.Check,
+                                    contentDescription = null,
+                                    tint = primaryInk,
+                                    size = 15.dp,
+                                )
+                            }
+                        }
+                        if (engine == UiEngine.MIUIX) {
+                            Text(
+                                text = mirrorDisplayName(mirror),
+                                fontSize = 12.5.sp,
+                                fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal,
+                                color = if (isSelected) primaryInk else onInk,
+                            )
+                        } else {
+                            OpuixText(
+                                text = mirrorDisplayName(mirror),
+                                fontSize = 12.5.sp,
+                                fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal,
+                                color = if (isSelected) primaryInk else onInk,
                             )
                         }
-                        M3Text(
-                            text = mirrorDisplayName(mirror),
-                            fontSize = 12.5.sp,
-                            fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal,
-                            color = if (isSelected) primaryInk else onInk,
+                    }
+                    if (engine == UiEngine.MIUIX) {
+                        Text(
+                            text = pingText,
+                            fontSize = 11.5.sp,
+                            color = pingColor,
+                        )
+                    } else {
+                        OpuixText(
+                            text = pingText,
+                            fontSize = 11.5.sp,
+                            tabularNums = true,
+                            color = pingColor,
                         )
                     }
-                    M3Text(
-                        text = pingText,
-                        fontSize = 11.5.sp,
-                        color = pingColor,
-                    )
                 }
             }
         }
@@ -1826,9 +2073,9 @@ internal fun AboutUpdateDialog(
 
     @Composable
     fun DownloadProgressSection() {
-        val primaryInk = if (engine == UiEngine.MIUIX) MiuixTheme.colorScheme.primary else MaterialTheme.colorScheme.primary
+        val primaryInk = if (engine == UiEngine.MIUIX) MiuixTheme.colorScheme.primary else OpuixTheme.colors.accent
         val trackInk = primaryInk.copy(alpha = 0.18f)
-        val labelInk = if (engine == UiEngine.MIUIX) MiuixTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurface
+        val labelInk = if (engine == UiEngine.MIUIX) MiuixTheme.colorScheme.onSurface else OpuixTheme.colors.textPrimary
         when (downloadState) {
             UpdateDownloadState.Idle -> Unit
             is UpdateDownloadState.Downloading -> {
@@ -1839,12 +2086,12 @@ internal fun AboutUpdateDialog(
                         .padding(bottom = 10.dp),
                     verticalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
-                    M3Text(
-                        text = "${s.updateDownloading} ($pct · ${mirrorDisplayName(downloadState.mirror)})",
-                        fontSize = 12.sp,
-                        color = labelInk,
-                    )
                     if (engine == UiEngine.MIUIX) {
+                        Text(
+                            text = "${s.updateDownloading} ($pct · ${mirrorDisplayName(downloadState.mirror)})",
+                            fontSize = 12.sp,
+                            color = labelInk,
+                        )
                         if (downloadState.progress != null) {
                             MiuixLinearProgressIndicator(
                                 progress = { downloadState.progress },
@@ -1856,20 +2103,18 @@ internal fun AboutUpdateDialog(
                                 modifier = Modifier.fillMaxWidth(),
                             )
                         }
-                    } else if (downloadState.progress != null) {
-                        LinearProgressIndicator(
-                            progress = { downloadState.progress },
-                            modifier = Modifier.fillMaxWidth(),
-                            color = primaryInk,
-                            trackColor = trackInk,
-                            strokeCap = StrokeCap.Round,
-                        )
                     } else {
-                        LinearProgressIndicator(
+                        OpuixText(
+                            text = "${s.updateDownloading} ($pct · ${mirrorDisplayName(downloadState.mirror)})",
+                            fontSize = 12.sp,
+                            tabularNums = true,
+                            color = labelInk,
+                        )
+                        OpuixLinearProgress(
+                            progress = downloadState.progress,
                             modifier = Modifier.fillMaxWidth(),
                             color = primaryInk,
                             trackColor = trackInk,
-                            strokeCap = StrokeCap.Round,
                         )
                     }
                 }
@@ -1881,39 +2126,60 @@ internal fun AboutUpdateDialog(
                         .padding(bottom = 10.dp),
                     verticalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
-                    M3Text(text = s.updateVerifyingSha, fontSize = 12.sp, color = labelInk)
                     if (engine == UiEngine.MIUIX) {
+                        Text(text = s.updateVerifyingSha, fontSize = 12.sp, color = labelInk)
                         MiuixLinearProgressIndicator(
                             progress = null,
                             modifier = Modifier.fillMaxWidth(),
                         )
                     } else {
-                        LinearProgressIndicator(
+                        OpuixText(text = s.updateVerifyingSha, fontSize = 12.sp, color = labelInk)
+                        OpuixLinearProgress(
+                            progress = null,
                             modifier = Modifier.fillMaxWidth(),
                             color = primaryInk,
                             trackColor = trackInk,
-                            strokeCap = StrokeCap.Round,
                         )
                     }
                 }
             }
             is UpdateDownloadState.ReadyToInstall -> {
-                M3Text(
-                    text = if (downloadState.sha256Verified) s.updateReadyInstallVerified else s.updateReadyInstall,
-                    fontSize = 12.5.sp,
-                    fontWeight = FontWeight.Medium,
-                    color = statusColors.ok,
-                    modifier = Modifier.padding(bottom = 10.dp),
-                )
+                val readyMsg = if (downloadState.sha256Verified) s.updateReadyInstallVerified else s.updateReadyInstall
+                if (engine == UiEngine.MIUIX) {
+                    Text(
+                        text = readyMsg,
+                        fontSize = 12.5.sp,
+                        fontWeight = FontWeight.Medium,
+                        color = statusColors.ok,
+                        modifier = Modifier.padding(bottom = 10.dp),
+                    )
+                } else {
+                    OpuixText(
+                        text = readyMsg,
+                        fontSize = 12.5.sp,
+                        fontWeight = FontWeight.Medium,
+                        color = statusColors.ok,
+                        modifier = Modifier.padding(bottom = 10.dp),
+                    )
+                }
             }
             is UpdateDownloadState.Failed -> {
                 val msg = if (downloadState.message == "SHA256_MISMATCH") s.updateShaMismatch else s.updateFailed(downloadState.message)
-                M3Text(
-                    text = msg,
-                    fontSize = 12.5.sp,
-                    color = statusColors.warn,
-                    modifier = Modifier.padding(bottom = 10.dp),
-                )
+                if (engine == UiEngine.MIUIX) {
+                    Text(
+                        text = msg,
+                        fontSize = 12.5.sp,
+                        color = statusColors.warn,
+                        modifier = Modifier.padding(bottom = 10.dp),
+                    )
+                } else {
+                    OpuixText(
+                        text = msg,
+                        fontSize = 12.5.sp,
+                        color = statusColors.warn,
+                        modifier = Modifier.padding(bottom = 10.dp),
+                    )
+                }
             }
         }
     }
@@ -1923,8 +2189,8 @@ internal fun AboutUpdateDialog(
 
     @Composable
     fun RecheckCircleButton() {
-        val btnBg = if (engine == UiEngine.MIUIX) MiuixTheme.colorScheme.secondaryVariant else MaterialTheme.colorScheme.surfaceContainerHighest
-        val btnTint = if (engine == UiEngine.MIUIX) MiuixTheme.colorScheme.primary else MaterialTheme.colorScheme.primary
+        val btnBg = if (engine == UiEngine.MIUIX) MiuixTheme.colorScheme.secondaryVariant else OpuixTheme.colors.surfaceControl
+        val btnTint = if (engine == UiEngine.MIUIX) MiuixTheme.colorScheme.primary else OpuixTheme.colors.accent
         Box(
             modifier = Modifier
                 .size(34.dp)
@@ -1934,10 +2200,11 @@ internal fun AboutUpdateDialog(
             contentAlignment = Alignment.Center,
         ) {
             if (checking) {
-                CircularProgressIndicator(
-                    modifier = Modifier.size(16.dp),
+                OpuixCircularProgress(
+                    size = 16.dp,
                     strokeWidth = 2.dp,
                     color = btnTint,
+                    trackColor = btnTint.copy(alpha = 0.20f),
                 )
             } else if (engine == UiEngine.MIUIX) {
                 Icon(
@@ -1947,11 +2214,11 @@ internal fun AboutUpdateDialog(
                     modifier = Modifier.size(18.dp),
                 )
             } else {
-                M3Icon(
-                    imageVector = Icons.Rounded.Refresh,
+                OpuixIcon(
+                    imageVector = OpuixIcons.RefreshCw,
                     contentDescription = s.updateRecheck,
                     tint = btnTint,
-                    modifier = Modifier.size(18.dp),
+                    size = 17.dp,
                 )
             }
         }
@@ -1959,8 +2226,8 @@ internal fun AboutUpdateDialog(
 
     @Composable
     fun CloseCircleButton(onClick: () -> Unit) {
-        val btnBg = if (engine == UiEngine.MIUIX) MiuixTheme.colorScheme.secondaryVariant else MaterialTheme.colorScheme.surfaceContainerHighest
-        val btnTint = if (engine == UiEngine.MIUIX) MiuixTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant
+        val btnBg = if (engine == UiEngine.MIUIX) MiuixTheme.colorScheme.secondaryVariant else OpuixTheme.colors.surfaceControl
+        val btnTint = if (engine == UiEngine.MIUIX) MiuixTheme.colorScheme.onSurface else OpuixTheme.colors.textPrimary
         Box(
             modifier = Modifier
                 .size(34.dp)
@@ -1977,11 +2244,11 @@ internal fun AboutUpdateDialog(
                     modifier = Modifier.size(18.dp),
                 )
             } else {
-                M3Icon(
-                    imageVector = Icons.Rounded.Close,
+                OpuixIcon(
+                    imageVector = OpuixIcons.Close,
                     contentDescription = s.close,
                     tint = btnTint,
-                    modifier = Modifier.size(18.dp),
+                    size = 17.dp,
                 )
             }
         }
@@ -2007,7 +2274,7 @@ internal fun AboutUpdateDialog(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween,
                 ) {
-                    M3Text(
+                    Text(
                         text = dialogTitle,
                         fontSize = 19.sp,
                         fontWeight = FontWeight.SemiBold,
@@ -2046,11 +2313,11 @@ internal fun AboutUpdateDialog(
                                 if (!forceUpdate) dismiss?.invoke() ?: onDismiss()
                             },
                             endActions = {
-                                M3Icon(
-                                    imageVector = Icons.Rounded.Link,
+                                Icon(
+                                    imageVector = MiuixCompatIcons.Link,
                                     contentDescription = "GitHub",
                                     tint = MiuixTheme.colorScheme.onSurfaceVariantActions,
-                                    modifier = Modifier.size(20.dp),
+                                    modifier = Modifier.size(18.dp),
                                 )
                             },
                         )
@@ -2061,11 +2328,11 @@ internal fun AboutUpdateDialog(
                                 if (!forceUpdate) dismiss?.invoke() ?: onDismiss()
                             },
                             endActions = {
-                                M3Icon(
-                                    imageVector = Icons.Rounded.Link,
+                                Icon(
+                                    imageVector = MiuixCompatIcons.Link,
                                     contentDescription = "Telegram",
                                     tint = MiuixTheme.colorScheme.onSurfaceVariantActions,
-                                    modifier = Modifier.size(20.dp),
+                                    modifier = Modifier.size(18.dp),
                                 )
                             },
                         )
@@ -2097,26 +2364,39 @@ internal fun AboutUpdateDialog(
                 }
             }
         }
-    } else if (show) {
-        AlertDialog(
+    } else {
+        SuperBottomSheet(
+            visible = show,
             onDismissRequest = { if (!forceUpdate) onDismiss() },
-            properties = androidx.compose.ui.window.DialogProperties(
-                dismissOnBackPress = !forceUpdate,
-                dismissOnClickOutside = !forceUpdate,
-            ),
-            shape = RoundedCornerShape(28.dp),
-            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-            title = {
+            title = null,
+            dismissOnBackPress = !forceUpdate,
+            dismissOnClickOutside = !forceUpdate,
+            showDragHandle = !forceUpdate,
+            maxHeightFraction = 0.90f,
+            scrollableContent = false,
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(max = 560.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
                 Row(
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(bottom = 4.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween,
                 ) {
-                    M3Text(
+                    OpuixText(
                         text = dialogTitle,
-                        style = MaterialTheme.typography.headlineSmall,
+                        style = OpuixTheme.typography.headline,
+                        color = OpuixTheme.colors.textPrimary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.weight(1f),
                     )
+                    Spacer(Modifier.width(12.dp))
                     Row(
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                         verticalAlignment = Alignment.CenterVertically,
@@ -2127,73 +2407,67 @@ internal fun AboutUpdateDialog(
                         }
                     }
                 }
-            },
-            text = {
                 Column(
-                    modifier = Modifier.heightIn(max = 520.dp),
+                    modifier = Modifier
+                        .weight(1f, fill = false)
+                        .verticalScroll(rememberScrollState()),
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
+                    UpdateStatusSection()
+                    MirrorSelectorSection()
+                    DownloadProgressSection()
+                    val linkShape = RoundedCornerShape(16.dp)
                     Column(
                         modifier = Modifier
-                            .weight(1f, fill = false)
-                            .verticalScroll(rememberScrollState()),
+                            .fillMaxWidth()
+                            .clip(linkShape)
+                            .background(OpuixTheme.colors.surfaceControl, linkShape)
+                            .border(1.dp, OpuixTheme.colors.border, linkShape),
+                    ) {
+                        UpdateLinkRow(
+                            title = "GitHub",
+                            onClick = {
+                                onOpenUrl(githubUrl)
+                                if (!forceUpdate) onDismiss()
+                            },
+                        )
+                        UpdateLinkRow(
+                            title = "Telegram",
+                            onClick = {
+                                onOpenUrl("https://t.me/NL8525")
+                                if (!forceUpdate) onDismiss()
+                            },
+                        )
+                    }
+                }
+                if (apkDownloadUrl != null || forceUpdate) {
+                    Column(
+                        modifier = Modifier.fillMaxWidth(),
                         verticalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
-                        UpdateStatusSection()
-                        MirrorSelectorSection()
-                        DownloadProgressSection()
-                        M3Card(
-                            shape = RoundedCornerShape(18.dp),
-                            colors = M3CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHighest),
-                        ) {
-                            Column {
-                                UpdateLinkRow(
-                                    title = "GitHub",
-                                    onClick = {
-                                        onOpenUrl(githubUrl)
-                                        if (!forceUpdate) onDismiss()
-                                    },
-                                )
-                                UpdateLinkRow(
-                                    title = "Telegram",
-                                    onClick = {
-                                        onOpenUrl("https://t.me/NL8525")
-                                        if (!forceUpdate) onDismiss()
-                                    },
-                                )
-                            }
+                        if (apkDownloadUrl != null) {
+                            DualActionButton(
+                                engine = engine,
+                                text = downloadBtnText,
+                                primary = true,
+                                enabled = !isDownloadingOrVerifying,
+                                modifier = Modifier.fillMaxWidth(),
+                                onClick = onDownloadOrInstall,
+                            )
                         }
-                    }
-                    if (apkDownloadUrl != null || forceUpdate) {
-                        Column(
-                            modifier = Modifier.fillMaxWidth(),
-                            verticalArrangement = Arrangement.spacedBy(8.dp),
-                        ) {
-                            if (apkDownloadUrl != null) {
-                                DualActionButton(
-                                    engine = engine,
-                                    text = downloadBtnText,
-                                    primary = true,
-                                    enabled = !isDownloadingOrVerifying,
-                                    modifier = Modifier.fillMaxWidth(),
-                                    onClick = onDownloadOrInstall,
-                                )
-                            }
-                            if (forceUpdate) {
-                                DualActionButton(
-                                    engine = engine,
-                                    text = s.updateExitApp,
-                                    primary = apkDownloadUrl == null,
-                                    modifier = Modifier.fillMaxWidth(),
-                                    onClick = onExitApp,
-                                )
-                            }
+                        if (forceUpdate) {
+                            DualActionButton(
+                                engine = engine,
+                                text = s.updateExitApp,
+                                primary = apkDownloadUrl == null,
+                                modifier = Modifier.fillMaxWidth(),
+                                onClick = onExitApp,
+                            )
                         }
                     }
                 }
-            },
-            confirmButton = {},
-        )
+            }
+        }
     }
 }
 
@@ -2203,21 +2477,21 @@ private fun UpdateLinkRow(title: String, onClick: () -> Unit) {
         modifier = Modifier
             .fillMaxWidth()
             .clickable(onClick = onClick)
-            .padding(horizontal = 18.dp, vertical = 15.dp),
+            .padding(horizontal = 18.dp, vertical = 14.dp),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        M3Text(
+        OpuixText(
             text = title,
-            style = MaterialTheme.typography.titleMedium,
+            style = OpuixTheme.typography.bodyLargeEmphasized,
             fontWeight = FontWeight.Medium,
-            color = MaterialTheme.colorScheme.onSurface,
+            color = OpuixTheme.colors.textPrimary,
         )
-        M3Icon(
-            imageVector = Icons.Rounded.Link,
+        OpuixIcon(
+            imageVector = OpuixIcons.ExternalLink,
             contentDescription = title,
-            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.size(20.dp),
+            tint = OpuixTheme.colors.textSecondary,
+            size = 18.dp,
         )
     }
 }
@@ -2355,7 +2629,16 @@ private val OSS_LIBRARIES = listOf(
         licenseText = APACHE_2_0_FULL_TEXT,
     ),
     OssLibraryItem(
-        name = "AndroidX Jetpack Compose & Material 3",
+        name = "Opuix (Warm-Paper Editorial UI)",
+        version = "0.1.0",
+        author = "ShintoKosei (NL8526)",
+        licenseName = "Apache License 2.0",
+        licenseUrl = "https://www.apache.org/licenses/LICENSE-2.0",
+        homepage = "https://github.com/ShintoKosei/Opuix",
+        licenseText = APACHE_2_0_FULL_TEXT,
+    ),
+    OssLibraryItem(
+        name = "AndroidX Jetpack Compose",
         version = "2026.02.01",
         author = "The Android Open Source Project",
         licenseName = "Apache License 2.0",
@@ -2371,15 +2654,6 @@ private val OSS_LIBRARIES = listOf(
         licenseUrl = "https://www.apache.org/licenses/LICENSE-2.0",
         homepage = "https://github.com/Kotlin/kotlinx.coroutines",
         licenseText = APACHE_2_0_FULL_TEXT,
-    ),
-    OssLibraryItem(
-        name = "Material Kolor (HCT Dynamic Color)",
-        version = "6.1.0",
-        author = "Jordon de Hoog",
-        licenseName = "MIT License",
-        licenseUrl = "https://opensource.org/licenses/MIT",
-        homepage = "https://github.com/jordond/MaterialKolor",
-        licenseText = MIT_FULL_TEXT,
     ),
     OssLibraryItem(
         name = "Twemoji Mozilla Flag Font",
@@ -2497,82 +2771,46 @@ fun OpenSourceLicensesPage(
                     }
                 }
             }
-        } else if (showLicenseDialog) {
-            AlertDialog(
-                onDismissRequest = {
-                    showLicenseDialog = false
-                    selectedLib = null
-                },
-                shape = RoundedCornerShape(28.dp),
-                containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-                title = {
-                    Column {
-                        M3Text(lib.name, style = MaterialTheme.typography.headlineSmall)
-                        Spacer(Modifier.height(4.dp))
-                        M3Text(
-                            text = "${s.licenseLabel}${lib.licenseName}",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        } else {
+            SuperBottomSheet(
+                visible = showLicenseDialog,
+                onDismissRequest = { showLicenseDialog = false },
+                onExitComplete = { selectedLib = null },
+                title = lib.name,
+                description = "${s.licenseLabel}${lib.licenseName}",
+                primaryActionText = s.close,
+                onPrimaryAction = { showLicenseDialog = false },
+                secondaryActionText = s.visitHomepage,
+                onSecondaryAction = { controller.openUrl(lib.homepage) },
+                maxHeightFraction = 0.85f,
+                scrollableContent = false,
+            ) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(max = 380.dp)
+                        .clip(RoundedCornerShape(16.dp))
+                        .background(OpuixTheme.colors.surfaceControl)
+                        .border(1.dp, OpuixTheme.colors.border, RoundedCornerShape(16.dp))
+                        .verticalScroll(rememberScrollState())
+                        .padding(14.dp),
+                ) {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        OpuixText(
+                            text = lib.licenseName,
+                            style = OpuixTheme.typography.bodyLargeEmphasized,
+                            fontWeight = FontWeight.SemiBold,
+                            color = OpuixTheme.colors.accent,
+                            modifier = Modifier.clickable { controller.openUrl(lib.licenseUrl) },
+                        )
+                        OpuixText(
+                            text = lib.licenseText,
+                            style = OpuixTheme.typography.bodySmall,
+                            color = OpuixTheme.colors.textPrimary,
                         )
                     }
-                },
-                text = {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .heightIn(max = 420.dp),
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .weight(1f, fill = false)
-                                .clip(RoundedCornerShape(16.dp))
-                                .background(MaterialTheme.colorScheme.surfaceContainerHighest)
-                                .verticalScroll(rememberScrollState())
-                                .padding(14.dp),
-                        ) {
-                            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                M3Text(
-                                    text = lib.licenseName,
-                                    style = MaterialTheme.typography.titleSmall,
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = MaterialTheme.colorScheme.primary,
-                                    modifier = Modifier.clickable { controller.openUrl(lib.licenseUrl) },
-                                )
-                                M3Text(
-                                    text = lib.licenseText,
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurface,
-                                )
-                            }
-                        }
-                        Spacer(Modifier.height(16.dp))
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(10.dp),
-                        ) {
-                            DualActionButton(
-                                engine = engine,
-                                text = s.visitHomepage,
-                                primary = false,
-                                modifier = Modifier.weight(1f),
-                                onClick = { controller.openUrl(lib.homepage) },
-                            )
-                            DualActionButton(
-                                engine = engine,
-                                text = s.close,
-                                primary = true,
-                                modifier = Modifier.weight(1f),
-                                onClick = {
-                                    showLicenseDialog = false
-                                    selectedLib = null
-                                },
-                            )
-                        }
-                    }
-                },
-                confirmButton = {},
-            )
+                }
+            }
         }
     }
 }
@@ -2639,53 +2877,53 @@ private fun OssLibraryCard(
             }
         }
     } else {
-        M3Card(
-            onClick = onClick,
+        val cardShape = RoundedCornerShape(16.dp)
+        Column(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = 16.dp)
-                .padding(bottom = 12.dp),
-            shape = RoundedCornerShape(24.dp),
-            colors = M3CardDefaults.cardColors(
-                containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-            ),
+                .padding(bottom = 12.dp)
+                .clip(cardShape)
+                .background(opuixCardSurfaceColor(), cardShape)
+                .border(1.dp, OpuixTheme.colors.border, cardShape)
+                .clickable(onClick = onClick)
+                .padding(16.dp),
         ) {
-            Column(modifier = Modifier.padding(16.dp)) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    M3Text(
-                        text = lib.name,
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.SemiBold,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier
-                            .weight(1f)
-                            .padding(end = 8.dp),
-                    )
-                    M3Text(
-                        text = lib.version,
-                        style = MaterialTheme.typography.labelLarge,
-                        color = MaterialTheme.colorScheme.secondary,
-                    )
-                }
-                Spacer(Modifier.height(6.dp))
-                M3Text(
-                    text = lib.author,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                OpuixText(
+                    text = lib.name,
+                    style = OpuixTheme.typography.titleMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    color = OpuixTheme.colors.textPrimary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier
+                        .weight(1f)
+                        .padding(end = 8.dp),
                 )
-                Spacer(Modifier.height(10.dp))
-                DualBadge(
-                    engine = engine,
-                    text = lib.licenseName,
-                    containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.65f),
-                    contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                OpuixText(
+                    text = lib.version,
+                    style = OpuixTheme.typography.code.copy(fontSize = 12.sp),
+                    color = OpuixTheme.colors.textSecondary,
                 )
             }
+            Spacer(Modifier.height(6.dp))
+            OpuixText(
+                text = lib.author,
+                style = OpuixTheme.typography.bodyMedium,
+                color = OpuixTheme.colors.textSecondary,
+            )
+            Spacer(Modifier.height(10.dp))
+            DualBadge(
+                engine = engine,
+                text = lib.licenseName,
+                containerColor = OpuixTheme.colors.accentContainer,
+                contentColor = OpuixTheme.colors.accent,
+            )
         }
     }
 }

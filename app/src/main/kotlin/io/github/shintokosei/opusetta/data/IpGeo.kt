@@ -226,6 +226,8 @@ object IpGeo {
     @Volatile var lastError: String? = null
         private set
 
+    private const val CF_TRACE_HOST_URL = "https://www.cloudflare.com/cdn-cgi/trace"
+
     fun query(includeReputation: Boolean = true, onBasic: ((Result) -> Unit)? = null): Result? =
         queryWithBudget(
             includeReputation = includeReputation,
@@ -256,12 +258,60 @@ object IpGeo {
             return base
         }
 
+        val merged = fetchReputationChain(base, repTimeoutMs)
+        last = merged
+        lastAt = System.currentTimeMillis()
+        lastError = null
+        Log.i(TAG, "IpGeo: ${merged.ip} ${merged.country} ${merged.colo} ${merged.kindLabel(true)} ${merged.isp}")
+        return merged
+    }
+
+    /**
+     * Tier-0 stealth exit-IP probe: sends a single request to CF_TRACE_HOST_URL first.
+     * Short-circuits immediately on mismatch/block or when reputation isn't required so
+     * secondary GeoIP domains are never contacted unnecessarily.
+     */
+    fun queryStealthTier0(
+        includeReputation: Boolean,
+        shouldShortCircuit: (Result) -> Boolean,
+        tier0TimeoutMs: Int = 2_400,
+        fallbackRaceTimeoutMs: Long = 2_800L,
+        repTimeoutMs: Int = 2_000,
+        tier0Fetcher: (Int) -> Result? = { timeoutMs -> fetchCloudflareTrace(CF_TRACE_HOST_URL, timeoutMs) },
+        fallbackRaceFetcher: (Long) -> Result? = { timeoutMs -> fetchBasicRace(timeoutMs) },
+        reputationFetcher: (Result, Int) -> Result = { b, timeoutMs -> fetchReputationChain(b, timeoutMs) },
+    ): Result? {
+        val t0 = tier0Fetcher(tier0TimeoutMs)
+        val base = if (t0 != null) {
+            t0
+        } else {
+            if (Thread.currentThread().isInterrupted) return null
+            fallbackRaceFetcher(fallbackRaceTimeoutMs)
+        }
+        if (base == null) {
+            lastError = "Network unreachable"
+            return null
+        }
+        last = base
+        if (!includeReputation || shouldShortCircuit(base) || Thread.currentThread().isInterrupted) {
+            lastAt = System.currentTimeMillis()
+            lastError = null
+            return base
+        }
+        val merged = reputationFetcher(base, repTimeoutMs)
+        last = merged
+        lastAt = System.currentTimeMillis()
+        lastError = null
+        return merged
+    }
+
+    private fun fetchReputationChain(base: Result, repTimeoutMs: Int): Result {
         val rt = repTimeoutMs.coerceIn(1000, 4500)
         val rep = fetchIpPureInfo(rt)
             ?: (if (Thread.currentThread().isInterrupted) null else fetchIpInfo(rt))
             ?: (if (Thread.currentThread().isInterrupted) null else fetchIpWhoIs(base.ip, rt))
             ?: (if (Thread.currentThread().isInterrupted) null else fetchIpApiIs(rt))
-        val merged = if (rep != null) {
+        return if (rep != null) {
             base.copy(
                 country = rep.country.ifBlank { base.country },
                 isp = rep.isp.ifBlank { base.isp },
@@ -286,12 +336,6 @@ object IpGeo {
         } else {
             base
         }
-
-        last = merged
-        lastAt = System.currentTimeMillis()
-        lastError = null
-        Log.i(TAG, "IpGeo: ${merged.ip} ${merged.country} ${merged.colo} ${merged.kindLabel(true)} ${merged.isp}")
-        return merged
     }
 
     private fun fetchBasicRace(raceTimeoutMs: Long = 6000L): Result? {
@@ -307,7 +351,7 @@ object IpGeo {
                         ?: throw IllegalStateException()
                 },
                 Callable {
-                    fetchCloudflareTrace("https://www.cloudflare.com/cdn-cgi/trace", reqTimeout)
+                    fetchCloudflareTrace(CF_TRACE_HOST_URL, reqTimeout)
                         ?: throw IllegalStateException()
                 },
                 Callable {

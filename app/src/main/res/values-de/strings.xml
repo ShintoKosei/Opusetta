@@ -172,7 +172,7 @@
     <string name="guard_system_title">Systemsignal-Lecks blockieren</string>
     <string name="guard_system_summary">Blockiert bei unmaskierter CN/HK/MO-SIM, MCC 460/454/455, Zeitzone, Sprache oder ROM-Region</string>
     <string name="guard_strict_raw_title">Strenge Rohgeräte-Prüfung</string>
-    <string name="guard_strict_raw_summary">Blockiert, wenn echte Hardware-/OS-Signale gesperrten Ländern entsprechen, auch bei aktivem Spoofing</string>
+    <string name="guard_strict_raw_summary">Umgeht das Spoofing und prüft die echte Geräte-Basis: Neben SIM/Zeitzone/Sprache/ROM-Region blockieren auch boot_count &gt; 1 sowie Abweichungen bei Fingerprint/Build ID und getprop. Auf CN-ROM- oder Alltagsgeräten nicht aktivieren</string>
     <string name="guard_exit_ip_title">Exit-IP vor dem Start prüfen</string>
     <string name="guard_exit_ip_summary">Pausiert App-Netzwerk bis zur Prüfung; blockiert bei gesperrter oder unerreichbarer IP</string>
     <string name="guard_risky_ip_title">Auch riskante IPs blockieren</string>
@@ -396,4 +396,11 @@
     <string name="env_passthrough">Durchreichen</string>
     <string name="update_later">Später</string>
     <string name="update_now">Jetzt aktualisieren</string>
+    <string name="scope_version_too_new_badge">Unangepasst</string>
+    <string name="scope_local_version_line">Lokal v%1$s</string>
+    <string name="scope_adapted_version_line">Lokal v%1$s · Angepasst v%2$s</string>
+    <string name="scope_unadapted_card_title">Unangepasste App-Version</string>
+    <string name="scope_unadapted_card_note">Diese lokale Version wurde noch nicht verifiziert; einige Spoofing- oder Schutzregeln könnten eingeschränkt sein.</string>
+    <string name="scope_version_too_new_banner_single">%1$s (lokal v%2$s) ist noch nicht angepasst (getestet bis v%3$s). Einige Hooks oder Schutzmechanismen funktionieren möglicherweise unerwartet; bitte vorsichtig verwenden oder auf ein Kompatibilitätsupdate von Opusetta warten.</string>
+    <string name="scope_version_too_new_banner_multi">Unangepasste Ziel-App-Versionen erkannt: %1$s. Einige Hooks oder Schutzmechanismen können Kompatibilitätsprobleme verursachen; bitte vorsichtig verwenden oder auf ein Update warten.</string>
 </resources>

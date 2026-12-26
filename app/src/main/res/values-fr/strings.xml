@@ -172,7 +172,7 @@
     <string name="guard_system_title">Bloquer les fuites de signaux système</string>
     <string name="guard_system_summary">Bloque en cas de fuite SIM CN/HK/MO, MCC 460/454/455, fuseau, langue ou région ROM</string>
     <string name="guard_strict_raw_title">Vérification stricte du matériel réel</string>
-    <string name="guard_strict_raw_summary">Bloque dès que les vrais signaux matériel/OS correspondent aux pays restreints, même simulés</string>
+    <string name="guard_strict_raw_summary">Contourne la simulation pour vérifier le matériel réel : outre SIM/fuseau/langue/ROM, boot_count &gt; 1 ainsi que les écarts d\'empreinte/Build ID ou getprop bloquent aussi. Ne pas activer sur un appareil CN-ROM ou principal</string>
     <string name="guard_exit_ip_title">Vérifier l\'IP de sortie avant lancement</string>
     <string name="guard_exit_ip_summary">Suspend le réseau jusqu\'à vérification ; bloque si l\'IP est restreinte ou injoignable</string>
     <string name="guard_risky_ip_title">Bloquer aussi les IP à risque</string>
@@ -396,4 +396,11 @@
     <string name="env_passthrough">Direct</string>
     <string name="update_later">Plus tard</string>
     <string name="update_now">Mettre à jour</string>
+    <string name="scope_version_too_new_badge">Non adaptée</string>
+    <string name="scope_local_version_line">Locale v%1$s</string>
+    <string name="scope_adapted_version_line">Locale v%1$s · Adaptée v%2$s</string>
+    <string name="scope_unadapted_card_title">Version non adaptée détectée</string>
+    <string name="scope_unadapted_card_note">Cette version locale n\'a pas encore été vérifiée ; certaines règles peuvent présenter des risques de compatibilité.</string>
+    <string name="scope_version_too_new_banner_single">La version locale de %1$s (v%2$s) n\'est pas encore adaptée (testée jusqu\'à v%3$s). Certains hooks ou garde-fous peuvent mal fonctionner ; utilisez avec prudence ou attendez une mise à jour de compatibilité d\'Opusetta.</string>
+    <string name="scope_version_too_new_banner_multi">Versions cibles non adaptées détectées : %1$s. Certains hooks ou garde-fous peuvent présenter des risques de compatibilité ; utilisez avec prudence ou attendez une mise à jour.</string>
 </resources>

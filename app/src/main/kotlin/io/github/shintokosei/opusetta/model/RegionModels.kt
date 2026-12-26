@@ -11,8 +11,14 @@
 
 package io.github.shintokosei.opusetta.model
 
+import java.security.SecureRandom
 import java.time.ZoneId
 import java.util.Locale
+import kotlin.math.PI
+import kotlin.math.cos
+import kotlin.math.roundToLong
+import kotlin.math.sin
+import kotlin.math.sqrt
 
 data class RegionPreset(
     val id: String,
@@ -113,7 +119,7 @@ data class AppOverride(
     val guard: PreLaunchGuardConfig? = null,
 )
 
-enum class UiEngine { MIUIX, M3E }
+enum class UiEngine { MIUIX, OPUIX }
 enum class ThemeMode { SYSTEM, LIGHT, DARK }
 enum class UiLanguage { ZH, EN }
 enum class PredictiveBackStyle { NONE, AOSP, MIUIX, SCALE, CLASSIC }
@@ -130,14 +136,15 @@ data class ModuleConfig(
     val guard: PreLaunchGuardConfig = PreLaunchGuardConfig(),
     val customRegions: List<RegionPreset> = emptyList(),
     val regionOverrides: Map<String, RegionPreset> = emptyMap(),
+    val spotCoords: Map<String, Pair<Double, Double>> = emptyMap(),
     val pinnedRegionIds: List<String> = emptyList(),
     val customDevices: List<BuildFingerprint> = emptyList(),
     val appOverrides: Map<String, AppOverride> = emptyMap(),
-    val uiEngine: UiEngine = UiEngine.MIUIX,
+    val uiEngine: UiEngine = UiEngine.OPUIX,
     val liquidGlassEnabled: Boolean = true,
     val glassBlurEnabled: Boolean = true,
     val showNavBadge: Boolean = true,
-    val monetEnabled: Boolean = true,
+    val monetEnabled: Boolean = false,
     val seedColorIndex: Int = 0,
     val paletteStyleIndex: Int = 0,
     val colorSpecIndex: Int = 1,
@@ -172,11 +179,23 @@ data class ModuleConfig(
     val allDevices: List<BuildFingerprint>
         get() = BuiltInDevices.DEVICES + customDevices
 
-    fun findRegion(id: String?): RegionPreset {
+    fun baseRegion(id: String?): RegionPreset {
         if (!id.isNullOrBlank()) {
             allRegions.firstOrNull { it.id == id }?.let { return it }
         }
         return allRegions.firstOrNull { it.id == activeRegionId } ?: BuiltInPresets.REGIONS.first()
+    }
+
+    fun hasCustomCoordOverride(id: String): Boolean {
+        val ov = regionOverrides[id] ?: return false
+        val def = builtInDefault(id) ?: return false
+        return ov.lat != def.lat || ov.lon != def.lon
+    }
+
+    fun findRegion(id: String?): RegionPreset {
+        val base = baseRegion(id)
+        val spot = spotCoords[base.id]
+        return if (spot != null) base.copy(lat = spot.first, lon = spot.second) else base
     }
 
     fun findRegionByIso(iso: String?): RegionPreset? {
@@ -253,9 +272,24 @@ data class ModuleConfig(
         const val RECOMMENDED_PACKAGE = "com.anthropic.claude"
         const val RECOMMENDED_DUET_PACKAGE = "com.anthropic.aibo"
         val RECOMMENDED_PACKAGES: Set<String> = setOf(RECOMMENDED_PACKAGE, RECOMMENDED_DUET_PACKAGE)
+        const val ADAPTED_CLAUDE_VERSION = "1.261225.19"
+        const val ADAPTED_DUET_VERSION = "1.261225.17"
+        val ADAPTED_TARGET_VERSIONS: Map<String, String> = mapOf(
+            RECOMMENDED_PACKAGE to ADAPTED_CLAUDE_VERSION,
+            RECOMMENDED_DUET_PACKAGE to ADAPTED_DUET_VERSION,
+        )
         const val PREFS_NAME = "opusetta_prefs"
         const val CONFIG_KEY = "config_json_v1"
         const val REMOTE_FILE_NAME = "config_v1.json"
+
+        fun adaptedVersionFor(packageName: String): String? = ADAPTED_TARGET_VERSIONS[packageName]
+
+        fun isVersionNewerThanAdapted(packageName: String, installedVersionName: String?): Boolean {
+            val adapted = adaptedVersionFor(packageName) ?: return false
+            val installed = installedVersionName?.trim().orEmpty()
+            if (installed.isEmpty() || installed.none { it.isDigit() }) return false
+            return io.github.shintokosei.opusetta.data.UpdateChecker.isNewerVersion(installed, adapted)
+        }
     }
 }
 
@@ -540,6 +574,146 @@ object BuiltInPresets {
         "jp", "kr", "sg", "tw", "my", "th", "au", "nz" -> Area.APAC
         "cn", "hk", "mo" -> Area.GUARDED
         else -> Area.ALL
+    }
+}
+
+/**
+ * Picks a fresh, realistic urban dry-land coordinate inside a region whenever a region is selected
+ * or initialized, preventing every device from clustering on a single static city-hall landmark.
+ */
+object RegionSpotRandomizer {
+    private const val METERS_PER_LAT_DEG = 111_320.0
+    private val rng = SecureRandom()
+
+    private data class UrbanZone(
+        val lat: Double,
+        val lon: Double,
+        val radiusMeters: Double,
+    )
+
+    // Verified dry-land inland urban anchors & radii for coastal/harbor/peninsula built-in presets.
+    private val LAND_SAFE_ZONES: Map<String, UrbanZone> = mapOf(
+        "us_ny" to UrbanZone(40.7540, -73.9840, 850.0),
+        "us_la" to UrbanZone(34.0580, -118.2900, 1800.0),
+        "us_sj" to UrbanZone(37.3350, -121.9050, 1600.0),
+        "us_sea" to UrbanZone(47.6205, -122.3210, 850.0),
+        "us_chi" to UrbanZone(41.8810, -87.6480, 1100.0),
+        "us_bos" to UrbanZone(42.3495, -71.0810, 700.0),
+        "ca_tor" to UrbanZone(43.6660, -79.3950, 1300.0),
+        "ca_van" to UrbanZone(49.2635, -123.1010, 1000.0),
+        "ca_mtl" to UrbanZone(45.5220, -73.5820, 1100.0),
+        "gb_lon" to UrbanZone(51.5180, -0.1350, 1400.0),
+        "gb_edi" to UrbanZone(55.9480, -3.1950, 900.0),
+        "ie_dub" to UrbanZone(53.3360, -6.2590, 1000.0),
+        "ie_cor" to UrbanZone(51.8960, -8.4820, 750.0),
+        "nl_ams" to UrbanZone(52.3580, 4.8780, 1000.0),
+        "nl_rtm" to UrbanZone(51.9220, 4.4680, 900.0),
+        "ch_gva" to UrbanZone(46.1970, 6.1420, 650.0),
+        "dk_cph" to UrbanZone(55.6710, 12.5510, 700.0),
+        "se_sto" to UrbanZone(59.3420, 18.0520, 800.0),
+        "se_got" to UrbanZone(57.6940, 11.9780, 850.0),
+        "fi_hel" to UrbanZone(60.1750, 24.9260, 650.0),
+        "no_osl" to UrbanZone(59.9240, 10.7560, 950.0),
+        "is_rek" to UrbanZone(64.1360, -21.9150, 800.0),
+        "pt_lis" to UrbanZone(38.7360, -9.1460, 1000.0),
+        "ee_tll" to UrbanZone(59.4270, 24.7380, 850.0),
+        "jp_tyo" to UrbanZone(35.6760, 139.6990, 2000.0),
+        "jp_osa" to UrbanZone(34.6820, 135.5020, 1400.0),
+        "jp_fuk" to UrbanZone(33.5860, 130.4080, 1000.0),
+        "kr_sel" to UrbanZone(37.5550, 126.9880, 1600.0),
+        "kr_pus" to UrbanZone(35.1578, 129.0600, 1200.0),
+        "sg_sg" to UrbanZone(1.3400, 103.8450, 1600.0),
+        "sg_st" to UrbanZone(1.3060, 103.8280, 1000.0),
+        "tw_tpe" to UrbanZone(25.0280, 121.5430, 1300.0),
+        "tw_khh" to UrbanZone(22.6280, 120.3120, 1000.0),
+        "au_syd" to UrbanZone(-33.8860, 151.2090, 850.0),
+        "au_mel" to UrbanZone(-37.8060, 144.9660, 1100.0),
+        "nz_akl" to UrbanZone(-36.8680, 174.7640, 1000.0),
+        "ae_dxb" to UrbanZone(25.1950, 55.2780, 1300.0),
+        "il_tlv" to UrbanZone(32.0730, 34.7860, 800.0),
+        "cn_sh" to UrbanZone(31.2270, 121.4520, 1500.0),
+        "cn_sz" to UrbanZone(22.5430, 114.0580, 1200.0),
+        "hk_csl" to UrbanZone(22.3193, 114.1710, 700.0),
+        "hk_3hk" to UrbanZone(22.3070, 114.1725, 420.0),
+        "mo_ctm" to UrbanZone(22.1995, 113.5460, 400.0),
+    )
+
+    private fun resolveZone(basePreset: RegionPreset, useSafeZone: Boolean): UrbanZone {
+        if (useSafeZone) {
+            LAND_SAFE_ZONES[basePreset.id]?.let { return it }
+            return UrbanZone(basePreset.lat, basePreset.lon, 1400.0)
+        }
+        return UrbanZone(basePreset.lat, basePreset.lon, 1200.0)
+    }
+
+    internal fun approxMetersBetween(lat1: Double, lon1: Double, lat2: Double, lon2: Double): Double {
+        val dLat = (lat2 - lat1) * METERS_PER_LAT_DEG
+        val cosMid = cos(Math.toRadians((lat1 + lat2) * 0.5)).coerceAtLeast(0.05)
+        val dLon = (lon2 - lon1) * METERS_PER_LAT_DEG * cosMid
+        return sqrt(dLat * dLat + dLon * dLon)
+    }
+
+    internal fun zoneAnchorFor(basePreset: RegionPreset, useSafeZone: Boolean = !basePreset.custom): Triple<Double, Double, Double> {
+        val z = resolveZone(basePreset, useSafeZone)
+        return Triple(z.lat, z.lon, z.radiusMeters)
+    }
+
+    private fun round5(v: Double): Double = (v * 100_000.0).roundToLong() / 100_000.0
+
+    fun rollSpot(
+        basePreset: RegionPreset,
+        previous: Pair<Double, Double>? = null,
+        useSafeZone: Boolean = !basePreset.custom,
+    ): Pair<Double, Double> {
+        val zone = resolveZone(basePreset, useSafeZone)
+        val maxR = zone.radiusMeters.coerceAtLeast(150.0)
+        val minR = minOf(90.0, maxR * 0.25)
+        val cosLat = cos(Math.toRadians(zone.lat)).coerceAtLeast(0.05)
+        var best: Pair<Double, Double>? = null
+        var bestDist = -1.0
+        for (attempt in 0 until 8) {
+            val u = rng.nextDouble()
+            val theta = rng.nextDouble() * 2.0 * PI
+            val r = sqrt(minR * minR + u * (maxR * maxR - minR * minR))
+            val candLat = round5((zone.lat + (r * cos(theta)) / METERS_PER_LAT_DEG).coerceIn(-89.99999, 89.99999))
+            val candLon = round5((zone.lon + (r * sin(theta)) / (METERS_PER_LAT_DEG * cosLat)).coerceIn(-179.99999, 179.99999))
+            val distFromBase = approxMetersBetween(candLat, candLon, basePreset.lat, basePreset.lon)
+            if (distFromBase < 25.0) continue
+            val distFromPrev = previous?.let { approxMetersBetween(candLat, candLon, it.first, it.second) } ?: Double.MAX_VALUE
+            if (distFromPrev >= 60.0) {
+                return candLat to candLon
+            }
+            if (distFromPrev > bestDist) {
+                bestDist = distFromPrev
+                best = candLat to candLon
+            }
+        }
+        return best ?: (round5(zone.lat + minR / METERS_PER_LAT_DEG) to round5(zone.lon))
+    }
+
+    fun ensureActiveSpots(config: ModuleConfig): ModuleConfig {
+        val neededIds = linkedSetOf(config.activeRegionId)
+        config.appOverrides.values.forEach { ov ->
+            if (!ov.inheritGlobal && !ov.regionId.isNullOrBlank()) {
+                neededIds += ov.regionId
+            }
+        }
+        var nextSpots: MutableMap<String, Pair<Double, Double>>? = null
+        for (id in neededIds) {
+            val base = config.baseRegion(id)
+            val existing = config.spotCoords[base.id]
+            val def = config.builtInDefault(base.id)
+            val isStaticBuiltIn = existing == null || (def != null && existing.first == def.lat && existing.second == def.lon)
+            if (isStaticBuiltIn) {
+                if (nextSpots == null) nextSpots = config.spotCoords.toMutableMap()
+                nextSpots[base.id] = rollSpot(
+                    basePreset = base,
+                    previous = existing,
+                    useSafeZone = !base.custom && !config.hasCustomCoordOverride(base.id),
+                )
+            }
+        }
+        return if (nextSpots != null) config.copy(spotCoords = nextSpots) else config
     }
 }
 

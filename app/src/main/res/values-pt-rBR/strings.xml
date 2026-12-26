@@ -172,7 +172,7 @@
     <string name="guard_system_title">Bloquear vazamento de sinais do sistema</string>
     <string name="guard_system_summary">Bloqueia se vazar SIM CN/HK/MO, MCC 460/454/455, fuso, idioma ou região ROM</string>
     <string name="guard_strict_raw_title">Verificação estrita do hardware real</string>
-    <string name="guard_strict_raw_summary">Bloqueia sempre que os sinais reais de hardware/OS baterem com países restritos, mesmo simulado</string>
+    <string name="guard_strict_raw_summary">Ignora a simulação e valida a base física real: além de SIM/fuso/idioma/ROM, boot_count &gt; 1 e divergências de fingerprint/Build ID ou getprop também bloqueiam. Não ative em aparelhos CN-ROM ou de uso diário</string>
     <string name="guard_exit_ip_title">Verificar IP de saída antes de abrir</string>
     <string name="guard_exit_ip_summary">Pausa a rede do app até verificar; bloqueia se o IP for restrito ou inacessível</string>
     <string name="guard_risky_ip_title">Bloquear também IPs de risco</string>
@@ -396,4 +396,11 @@
     <string name="env_passthrough">Direto</string>
     <string name="update_later">Mais tarde</string>
     <string name="update_now">Atualizar agora</string>
+    <string name="scope_version_too_new_badge">Não adaptada</string>
+    <string name="scope_local_version_line">Local v%1$s</string>
+    <string name="scope_adapted_version_line">Local v%1$s · Adaptada v%2$s</string>
+    <string name="scope_unadapted_card_title">Versão não adaptada detectada</string>
+    <string name="scope_unadapted_card_note">Esta versão local ainda não foi verificada; algumas regras podem apresentar riscos de compatibilidade.</string>
+    <string name="scope_version_too_new_banner_single">A versão local de %1$s (v%2$s) ainda não foi adaptada (testada até v%3$s). Alguns hooks ou proteções podem falhar ou apresentar incompatibilidades; use com cautela ou aguarde uma atualização do Opusetta.</string>
+    <string name="scope_version_too_new_banner_multi">Versões de apps alvo não adaptadas detectadas: %1$s. Alguns hooks ou proteções podem apresentar riscos de compatibilidade; use com cautela ou aguarde uma atualização.</string>
 </resources>

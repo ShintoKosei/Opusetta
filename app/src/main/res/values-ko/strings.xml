@@ -172,7 +172,7 @@
     <string name="guard_system_title">제한 지역 시스템 정보 유출 차단</string>
     <string name="guard_system_summary">스푸핑이 꺼졌거나 미적용 시 CN/HK/MO SIM, MCC 460, 시간대, 언어 감지 즉시 차단</string>
     <string name="guard_strict_raw_title">실제 기기 원본 정보 엄격 검사</string>
-    <string name="guard_strict_raw_summary">스푸핑이 켜져 있어도 기기 원본 SIM/시간대/언어/ROM 지역이 차단 목록에 해당하면 실행 차단</string>
+    <string name="guard_strict_raw_summary">스푸핑을 우회해 실제 기기 원본 기준선을 직접 검사합니다. SIM/시간대/언어/ROM 지역 외에 boot_count &gt; 1, 순정 지문/Build ID 및 getprop 불일치도 강제 차단하므로 중국판·일상 주력 기기에서는 켜지 마세요</string>
     <string name="guard_exit_ip_title">실행 전 출구 IP 필수 검증</string>
     <string name="guard_exit_ip_summary">검증 완료 전까지 앱 네트워크를 일시 중지하며, 제한 지역이거나 검증 불가 시 차단</string>
     <string name="guard_risky_ip_title">고위험 IP도 함께 차단</string>
@@ -396,4 +396,11 @@
     <string name="env_passthrough">패스스루</string>
     <string name="update_later">나중에</string>
     <string name="update_now">지금 업데이트</string>
+    <string name="scope_version_too_new_badge">미지원</string>
+    <string name="scope_local_version_line">로컬 v%1$s</string>
+    <string name="scope_adapted_version_line">로컬 v%1$s · 지원 v%2$s</string>
+    <string name="scope_unadapted_card_title">미지원 앱 버전 감지</string>
+    <string name="scope_unadapted_card_note">현재 로컬 버전은 아직 호환성 검증 전이므로 일부 위장 또는 가드 정책이 정상 동작하지 않을 수 있습니다.</string>
+    <string name="scope_version_too_new_banner_single">%1$s 로컬 버전(v%2$s)은 아직 미지원입니다(검증 버전 v%3$s). 일부 후킹 또는 가드가 예상대로 동작하지 않을 수 있으니 주의하거나 Opusetta 호환성 업데이트를 기다려 주세요.</string>
+    <string name="scope_version_too_new_banner_multi">미지원 대상 앱 버전이 감지되었습니다: %1$s. 일부 후킹 또는 가드에 호환성 문제가 있을 수 있으니 주의하거나 업데이트를 기다려 주세요.</string>
 </resources>

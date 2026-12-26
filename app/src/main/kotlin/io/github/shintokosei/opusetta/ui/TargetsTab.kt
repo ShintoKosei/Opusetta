@@ -13,6 +13,7 @@ package io.github.shintokosei.opusetta.ui
 
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -25,24 +26,11 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.rememberTextFieldState
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Android
-import androidx.compose.material.icons.rounded.ChevronRight
-import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material.icons.rounded.Search
-import androidx.compose.material3.Icon as M3Icon
-import androidx.compose.material3.IconButton as M3IconButton
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Surface as M3Surface
-import androidx.compose.material3.Text as M3Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -61,6 +49,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.nl8526.opuix.components.Icon as OpuixIcon
+import com.nl8526.opuix.components.Text as OpuixText
+import com.nl8526.opuix.icons.OpuixIcons
+import com.nl8526.opuix.theme.OpuixTheme
 import io.github.shintokosei.opusetta.data.AppIconCache
 import io.github.shintokosei.opusetta.data.HookState
 import io.github.shintokosei.opusetta.data.InstalledAppItem
@@ -128,6 +120,11 @@ fun TargetsTab(
 
     val gmsRiskActive = "com.google.android.gms" in hookState.scope ||
         config.appOverrides["com.google.android.gms"]?.enabled == true
+    val newerAdaptedApps = remember(controller.installedApps) {
+        controller.installedApps.filter {
+            ModuleConfig.isVersionNewerThanAdapted(it.packageName, it.versionName)
+        }
+    }
 
     val listState = rememberLazyListState()
     var visibleCount by remember(query, showSystem, hookState.scope) { mutableIntStateOf(30) }
@@ -152,12 +149,33 @@ fun TargetsTab(
     ) {
         if (gmsRiskActive) {
             item(key = "gms_scope_warn") {
-                Spacer(Modifier.height(6.dp))
+                val hPad = if (engine == UiEngine.MIUIX) 12.dp else 16.dp
                 DualBannerNote(
                     engine = engine,
                     text = s.gmsRiskWarningBanner,
                     accentColor = statusColors.warn,
                     containerColor = statusColors.warnContainer,
+                    modifier = Modifier
+                        .padding(horizontal = hPad)
+                        .padding(bottom = 10.dp),
+                )
+            }
+        }
+        if (newerAdaptedApps.isNotEmpty()) {
+            item(key = "adapted_version_scope_warn") {
+                val entries = newerAdaptedApps.map { item ->
+                    Triple(
+                        item.label,
+                        item.versionName,
+                        ModuleConfig.adaptedVersionFor(item.packageName).orEmpty(),
+                    )
+                }
+                ScopeUnadaptedNoticeCard(
+                    engine = engine,
+                    items = entries,
+                    packageNames = newerAdaptedApps.map { it.packageName },
+                    s = s,
+                    onClickApp = onOpenAppConfig,
                 )
             }
         }
@@ -176,12 +194,12 @@ fun TargetsTab(
                 inScope -> Triple(
                     s.scopedBadge,
                     activeHeroSurfaceColor(engine),
-                    if (engine == UiEngine.MIUIX) MiuixTheme.colorScheme.primary else MaterialTheme.colorScheme.primary,
+                    if (engine == UiEngine.MIUIX) MiuixTheme.colorScheme.primary else OpuixTheme.colors.accent,
                 )
                 override != null -> Triple(
                     s.overrideBadge,
-                    if (engine == UiEngine.MIUIX) MiuixTheme.colorScheme.surfaceContainerHigh else MaterialTheme.colorScheme.surfaceContainerHigh,
-                    if (engine == UiEngine.MIUIX) MiuixTheme.colorScheme.onSurfaceVariantSummary else MaterialTheme.colorScheme.onSurfaceVariant,
+                    if (engine == UiEngine.MIUIX) MiuixTheme.colorScheme.surfaceContainerHigh else OpuixTheme.colors.surfaceControl,
+                    if (engine == UiEngine.MIUIX) MiuixTheme.colorScheme.onSurfaceVariantSummary else OpuixTheme.colors.textSecondary,
                 )
                 else -> null
             }
@@ -190,6 +208,7 @@ fun TargetsTab(
                 engine = engine,
                 app = app,
                 badge = badgeSpec,
+                s = s,
                 onClick = { onOpenAppConfig(app.packageName) },
             )
         }
@@ -201,8 +220,12 @@ internal fun ScopeAppListRowCard(
     engine: UiEngine,
     app: InstalledAppItem,
     badge: Triple<String, androidx.compose.ui.graphics.Color, androidx.compose.ui.graphics.Color>?,
+    s: Strings,
     onClick: () -> Unit,
 ) {
+    val statusColors = LocalStatusColors.current
+    val adaptedVer = ModuleConfig.adaptedVersionFor(app.packageName)
+    val isTooNew = ModuleConfig.isVersionNewerThanAdapted(app.packageName, app.versionName)
     val rowContent: @Composable () -> Unit = {
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -235,32 +258,58 @@ internal fun ScopeAppListRowCard(
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
+                    if (adaptedVer != null && app.versionName.isNotBlank()) {
+                        Text(
+                            text = s.scopeLocalVersionLine(app.versionName),
+                            style = MiuixTheme.textStyles.footnote1,
+                            color = if (isTooNew) statusColors.warn else MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
                 } else {
-                    M3Text(
+                    OpuixText(
                         text = app.label,
-                        style = MaterialTheme.typography.titleSmall,
+                        style = OpuixTheme.typography.bodyLargeEmphasized,
                         fontWeight = FontWeight.SemiBold,
-                        color = MaterialTheme.colorScheme.onSurface,
+                        color = OpuixTheme.colors.textPrimary,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
-                    M3Text(
+                    OpuixText(
                         text = app.packageName,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        style = OpuixTheme.typography.bodySmall,
+                        color = OpuixTheme.colors.textSecondary,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
+                    if (adaptedVer != null && app.versionName.isNotBlank()) {
+                        OpuixText(
+                            text = s.scopeLocalVersionLine(app.versionName),
+                            style = OpuixTheme.typography.caption,
+                            color = if (isTooNew) statusColors.warn else OpuixTheme.colors.textSecondary,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
                 }
             }
 
             if (app.packageName == "com.google.android.gms") {
-                val warnColors = LocalStatusColors.current
                 DualBadge(
                     engine = engine,
-                    text = LocalContext.current.getString(io.github.shintokosei.opusetta.R.string.gms_not_recommended_badge),
-                    containerColor = warnColors.warnContainer,
-                    contentColor = warnColors.warn,
+                    text = s.gmsNotRecommendedBadge,
+                    containerColor = statusColors.warnContainer,
+                    contentColor = statusColors.warn,
+                )
+            }
+
+            if (isTooNew) {
+                DualBadge(
+                    engine = engine,
+                    text = s.scopeVersionTooNewBadge,
+                    containerColor = statusColors.warnContainer,
+                    contentColor = statusColors.warn,
                 )
             }
 
@@ -281,11 +330,11 @@ internal fun ScopeAppListRowCard(
                     modifier = Modifier.size(16.dp),
                 )
             } else {
-                M3Icon(
-                    imageVector = Icons.Rounded.ChevronRight,
+                OpuixIcon(
+                    imageVector = OpuixIcons.ChevronRight,
                     contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.size(20.dp),
+                    tint = OpuixTheme.colors.textTertiary,
+                    size = 18.dp,
                 )
             }
         }
@@ -305,19 +354,199 @@ internal fun ScopeAppListRowCard(
             rowContent()
         }
     } else {
-        M3Surface(
+        val rowShape = RoundedCornerShape(16.dp)
+        Box(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = 16.dp)
                 .padding(bottom = 10.dp)
-                .clip(RoundedCornerShape(22.dp))
-                .clickable(onClick = onClick),
-            shape = RoundedCornerShape(22.dp),
-            color = MaterialTheme.colorScheme.surfaceContainerLow,
+                .clip(rowShape)
+                .background(opuixCardSurfaceColor(), rowShape)
+                .border(1.dp, OpuixTheme.colors.border, rowShape)
+                .clickable(onClick = onClick)
+                .padding(horizontal = 14.dp, vertical = 12.dp),
         ) {
-            Box(modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp)) {
-                rowContent()
+            rowContent()
+        }
+    }
+}
+
+@Composable
+private fun ScopeUnadaptedNoticeCard(
+    engine: UiEngine,
+    items: List<Triple<String, String, String>>,
+    packageNames: List<String> = emptyList(),
+    s: Strings,
+    onClickApp: ((String) -> Unit)? = null,
+) {
+    val statusColors = LocalStatusColors.current
+    val cardContent: @Composable () -> Unit = {
+        Column(
+            modifier = Modifier.fillMaxWidth(),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(28.dp)
+                        .clip(RoundedCornerShape(8.dp))
+                        .background(statusColors.warnContainer),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    if (engine == UiEngine.MIUIX) {
+                        Icon(
+                            imageVector = MiuixCompatIcons.Warning,
+                            contentDescription = null,
+                            tint = statusColors.warn,
+                            modifier = Modifier.size(16.dp),
+                        )
+                    } else {
+                        OpuixIcon(
+                            imageVector = OpuixIcons.Warning,
+                            contentDescription = null,
+                            tint = statusColors.warn,
+                            size = 16.dp,
+                        )
+                    }
+                }
+                if (engine == UiEngine.MIUIX) {
+                    Text(
+                        text = s.scopeUnadaptedCardTitle,
+                        style = MiuixTheme.textStyles.body1,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MiuixTheme.colorScheme.onBackground,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f),
+                    )
+                } else {
+                    OpuixText(
+                        text = s.scopeUnadaptedCardTitle,
+                        style = OpuixTheme.typography.bodyMediumEmphasized,
+                        fontWeight = FontWeight.SemiBold,
+                        color = OpuixTheme.colors.textPrimary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f),
+                    )
+                }
+                DualBadge(
+                    engine = engine,
+                    text = s.scopeVersionTooNewBadge,
+                    containerColor = statusColors.warnContainer,
+                    contentColor = statusColors.warn,
+                )
             }
+
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                items.forEachIndexed { idx, (label, localVer, adaptedVer) ->
+                    val pkg = packageNames.getOrNull(idx).orEmpty()
+                    val pillBg = if (engine == UiEngine.MIUIX) {
+                        MiuixTheme.colorScheme.surfaceContainerHigh
+                    } else {
+                        OpuixTheme.colors.surfaceControl
+                    }
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(10.dp))
+                            .background(pillBg)
+                            .then(
+                                if (onClickApp != null && pkg.isNotBlank()) {
+                                    Modifier.clickable { onClickApp(pkg) }
+                                } else {
+                                    Modifier
+                                },
+                            )
+                            .padding(horizontal = 10.dp, vertical = 7.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        if (engine == UiEngine.MIUIX) {
+                            Text(
+                                text = label,
+                                style = MiuixTheme.textStyles.footnote1,
+                                fontWeight = FontWeight.SemiBold,
+                                color = MiuixTheme.colorScheme.onBackground,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                            Spacer(Modifier.weight(1f))
+                            Text(
+                                text = s.scopeAdaptedVersionLine(localVer, adaptedVer),
+                                style = MiuixTheme.textStyles.footnote1,
+                                color = statusColors.warn,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        } else {
+                            OpuixText(
+                                text = label,
+                                style = OpuixTheme.typography.caption,
+                                fontWeight = FontWeight.SemiBold,
+                                color = OpuixTheme.colors.textPrimary,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                            Spacer(Modifier.weight(1f))
+                            OpuixText(
+                                text = s.scopeAdaptedVersionLine(localVer, adaptedVer),
+                                style = OpuixTheme.typography.caption,
+                                tabularNums = true,
+                                color = statusColors.warn,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                    }
+                }
+            }
+
+            if (engine == UiEngine.MIUIX) {
+                Text(
+                    text = s.scopeUnadaptedCardNote,
+                    style = MiuixTheme.textStyles.footnote1,
+                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                )
+            } else {
+                OpuixText(
+                    text = s.scopeUnadaptedCardNote,
+                    style = OpuixTheme.typography.caption,
+                    color = OpuixTheme.colors.textSecondary,
+                )
+            }
+        }
+    }
+
+    if (engine == UiEngine.MIUIX) {
+        Card(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 12.dp)
+                .padding(bottom = 10.dp),
+            cornerRadius = 20.dp,
+            colors = CardDefaults.defaultColors(),
+            insideMargin = PaddingValues(horizontal = 14.dp, vertical = 12.dp),
+        ) {
+            cardContent()
+        }
+    } else {
+        val cardShape = RoundedCornerShape(16.dp)
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp)
+                .padding(bottom = 10.dp)
+                .clip(cardShape)
+                .background(opuixCardSurfaceColor(), cardShape)
+                .border(1.dp, statusColors.warn.copy(alpha = 0.28f), cardShape)
+                .padding(horizontal = 14.dp, vertical = 12.dp),
+        ) {
+            cardContent()
         }
     }
 }
@@ -344,6 +573,17 @@ fun AppConfigPage(
             }.getOrNull()?.takeIf { it.isNotBlank() }
             ?: resolveTargetDisplayName(packageName)
     }
+    val adaptedVersion = ModuleConfig.adaptedVersionFor(packageName)
+    val installedVersion = remember(packageName, controller.installedApps) {
+        controller.installedApps.firstOrNull { it.packageName == packageName }?.versionName?.takeIf { it.isNotBlank() }
+            ?: if (adaptedVersion != null) {
+                runCatching { context.packageManager.getPackageInfo(packageName, 0).versionName.orEmpty().trim() }
+                    .getOrDefault("")
+            } else {
+                ""
+            }
+    }
+    val isVersionTooNew = ModuleConfig.isVersionNewerThanAdapted(packageName, installedVersion)
 
     val inScope = packageName in hookState.scope
     val runningInfos = hookState.targetsFor(packageName)
@@ -409,13 +649,25 @@ fun AppConfigPage(
         LazyColumn(modifier = listModifier, contentPadding = cp) {
             if (packageName == "com.google.android.gms" && (inScope || enabled)) {
                 item(key = "gms_detail_warn") {
+                    val hPad = if (engine == UiEngine.MIUIX) 12.dp else 16.dp
                     DualBannerNote(
                         engine = engine,
                         text = s.gmsRiskWarningBanner,
                         accentColor = statusColors.warn,
                         containerColor = statusColors.warnContainer,
+                        modifier = Modifier
+                            .padding(horizontal = hPad)
+                            .padding(bottom = 10.dp),
                     )
-                    Spacer(Modifier.height(10.dp))
+                }
+            }
+            if (isVersionTooNew && adaptedVersion != null && installedVersion.isNotBlank()) {
+                item(key = "adapted_version_detail_warn") {
+                    ScopeUnadaptedNoticeCard(
+                        engine = engine,
+                        items = listOf(Triple(appLabel, installedVersion, adaptedVersion)),
+                        s = s,
+                    )
                 }
             }
             // 1. App Header + Hot Reload / Launch Actions
@@ -441,6 +693,25 @@ fun AppConfigPage(
                         ) {
                             DualHeadlineText(engine = engine, text = appLabel)
                             DualBodyText(engine = engine, text = packageName, secondary = true)
+                            if (adaptedVersion != null && installedVersion.isNotBlank()) {
+                                if (engine == UiEngine.MIUIX) {
+                                    Text(
+                                        text = s.scopeAdaptedVersionLine(installedVersion, adaptedVersion),
+                                        style = MiuixTheme.textStyles.footnote1,
+                                        color = if (isVersionTooNew) statusColors.warn else MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                } else {
+                                    OpuixText(
+                                        text = s.scopeAdaptedVersionLine(installedVersion, adaptedVersion),
+                                        style = OpuixTheme.typography.caption,
+                                        color = if (isVersionTooNew) statusColors.warn else OpuixTheme.colors.textSecondary,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                }
+                            }
                         }
                         when {
                             primaryTarget != null -> DualBadge(
@@ -453,7 +724,7 @@ fun AppConfigPage(
                                 engine,
                                 s.scopedBadge,
                                 activeHeroSurfaceColor(engine),
-                                if (engine == UiEngine.MIUIX) MiuixTheme.colorScheme.primary else MaterialTheme.colorScheme.primary,
+                                if (engine == UiEngine.MIUIX) MiuixTheme.colorScheme.primary else OpuixTheme.colors.accent,
                             )
                         }
                     }
@@ -519,8 +790,8 @@ fun AppConfigPage(
                     } else {
                         devices.getOrElse(deviceIdx - 1) { devices.first() }
                     }
-                    val secondaryColor = if (engine == UiEngine.MIUIX) MiuixTheme.colorScheme.onSurfaceVariantSummary else MaterialTheme.colorScheme.onSurfaceVariant
-                    val primaryTextColor = if (engine == UiEngine.MIUIX) MiuixTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurface
+                    val secondaryColor = if (engine == UiEngine.MIUIX) MiuixTheme.colorScheme.onSurfaceVariantSummary else OpuixTheme.colors.textSecondary
+                    val primaryTextColor = if (engine == UiEngine.MIUIX) MiuixTheme.colorScheme.onSurface else OpuixTheme.colors.textPrimary
                     Column {
                         // 3. Custom Region & Device
                         DualSectionTitle(engine = engine, text = s.sectionRegions)
@@ -720,12 +991,12 @@ private fun AppRealIcon(
         val placeholderBg = if (engine == UiEngine.MIUIX) {
             MiuixTheme.colorScheme.surfaceContainerHigh
         } else {
-            MaterialTheme.colorScheme.surfaceContainerHigh
+            OpuixTheme.colors.surfaceControl
         }
         val placeholderTint = if (engine == UiEngine.MIUIX) {
             MiuixTheme.colorScheme.onSurfaceVariantSummary
         } else {
-            MaterialTheme.colorScheme.onSurfaceVariant
+            OpuixTheme.colors.textSecondary
         }
         Box(
             modifier = Modifier
@@ -734,12 +1005,21 @@ private fun AppRealIcon(
                 .background(placeholderBg),
             contentAlignment = Alignment.Center,
         ) {
-            M3Icon(
-                imageVector = Icons.Rounded.Android,
-                contentDescription = contentDescription,
-                tint = placeholderTint,
-                modifier = Modifier.size(size * 0.56f),
-            )
+            if (engine == UiEngine.MIUIX) {
+                Icon(
+                    imageVector = MiuixCompatIcons.Android,
+                    contentDescription = contentDescription,
+                    tint = placeholderTint,
+                    modifier = Modifier.size(size * 0.56f),
+                )
+            } else {
+                OpuixIcon(
+                    imageVector = OpuixIcons.Apps,
+                    contentDescription = contentDescription,
+                    tint = placeholderTint,
+                    size = size * 0.56f,
+                )
+            }
         }
     }
 }

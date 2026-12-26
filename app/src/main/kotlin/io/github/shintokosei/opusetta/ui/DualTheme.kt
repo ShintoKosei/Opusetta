@@ -15,42 +15,42 @@ import android.app.Activity
 import android.app.WallpaperManager
 import android.content.Context
 import android.os.Build
+import android.view.ViewTreeObserver
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.isSystemInDarkTheme
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.ColorScheme
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Shapes
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.movableContentOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
-import androidx.compose.ui.unit.dp
 import androidx.core.view.WindowInsetsControllerCompat
-import com.materialkolor.dynamiccolor.ColorSpec
-import com.materialkolor.dynamiccolor.DynamicScheme
-import com.materialkolor.hct.Hct
-import com.materialkolor.scheme.SchemeCmf
-import com.materialkolor.scheme.SchemeContent
-import com.materialkolor.scheme.SchemeExpressive
-import com.materialkolor.scheme.SchemeFidelity
-import com.materialkolor.scheme.SchemeFruitSalad
-import com.materialkolor.scheme.SchemeMonochrome
-import com.materialkolor.scheme.SchemeNeutral
-import com.materialkolor.scheme.SchemeRainbow
-import com.materialkolor.scheme.SchemeTonalSpot
-import com.materialkolor.scheme.SchemeVibrant
+import com.nl8526.opuix.components.OpuixCircularRevealHost
+import com.nl8526.opuix.platform.OpuixSystemBarsEffect
+import com.nl8526.opuix.platform.rememberPlatformWallpaperSeedColor
+import com.nl8526.opuix.theme.OpuixColorSpec
+import com.nl8526.opuix.theme.OpuixPaletteStyle
+import com.nl8526.opuix.theme.OpuixTheme
+import com.nl8526.opuix.theme.opuixDarkColors
+import com.nl8526.opuix.theme.opuixLightColors
+import com.nl8526.opuix.theme.opuixMonetColors
+import com.nl8526.opuix.theme.opuixTypography
 import io.github.shintokosei.opusetta.model.ModuleConfig
 import io.github.shintokosei.opusetta.model.ThemeMode
+import io.github.shintokosei.opusetta.model.UiEngine
 import top.yukonga.miuix.kmp.blur.Backdrop
 import top.yukonga.miuix.kmp.material.GlassBlur
 import top.yukonga.miuix.kmp.material.GlassDefaults
@@ -65,8 +65,9 @@ import top.yukonga.miuix.kmp.theme.ThemePaletteStyle
 import top.yukonga.miuix.kmp.theme.darkColorScheme as miuixDarkColorScheme
 import top.yukonga.miuix.kmp.theme.lightColorScheme as miuixLightColorScheme
 
-val WarmTerracotta = Color(0xFFC96442)
+val WarmTerracotta = Color(0xFFD97757)
 val DefaultOceanBlue = Color(0xFF3482FF)
+private val SystemOpuixTypography = opuixTypography()
 
 val SeedPaletteColors: List<Color?> = listOf(
     null,                // 0: System Wallpaper (fallback OceanBlue/WarmTerracotta)
@@ -76,14 +77,6 @@ val SeedPaletteColors: List<Color?> = listOf(
     Color(0xFF6B5CE7),   // 4: Royal Violet
     Color(0xFFD98A1F),   // 5: Amber Gold
     Color(0xFF8F4A4C),   // 6: Dusty Rose (AwaCast Pink)
-)
-
-private val M3eShapes = Shapes(
-    extraSmall = RoundedCornerShape(8.dp),
-    small = RoundedCornerShape(14.dp),
-    medium = RoundedCornerShape(20.dp),
-    large = RoundedCornerShape(28.dp),
-    extraLarge = RoundedCornerShape(32.dp),
 )
 
 @Immutable
@@ -103,6 +96,16 @@ val LocalStatusColors = staticCompositionLocalOf {
     )
 }
 
+@Immutable
+data class ThemeRevealController(
+    val requestOrigin: (Offset?) -> Unit = {},
+)
+
+val LocalThemeRevealController = staticCompositionLocalOf { ThemeRevealController() }
+
+/** True when rendered inside Opuix's RaisedSheetScaffold so grouped cards pick surfaceAlt in light mode. */
+val LocalOnRaisedSheet = staticCompositionLocalOf { false }
+
 val LocalGlassBackdrop = staticCompositionLocalOf<Backdrop?> { null }
 
 @Immutable
@@ -113,7 +116,6 @@ data class GlassChromeConfig(
     val isDark: Boolean = false,
 ) {
     fun resolveGlassStyle(): GlassStyle {
-        // Match LSPosed / InstallerX-Revived official GlassDefaults.style(isDark) (ior=3.0f, edge=60/4/80/600)
         val base = GlassDefaults.style(isDark)
         return when {
             liquidGlass && gaussianBlur -> base.copy(
@@ -153,98 +155,33 @@ fun resolveWallpaperSeed(context: Context): Color {
 
 fun resolveEffectiveSeed(context: Context, monetEnabled: Boolean, seedIndex: Int): Color {
     if (!monetEnabled) {
-        return SeedPaletteColors.getOrNull(seedIndex) ?: DefaultOceanBlue
+        return SeedPaletteColors.getOrNull(seedIndex) ?: WarmTerracotta
     }
     val chosen = SeedPaletteColors.getOrNull(seedIndex)
     return chosen ?: resolveWallpaperSeed(context)
 }
 
-// Match AwaCast authentic HCT tonal spot / palette styles & Spec2021/2025/2026 so M3E & Miuix match seamlessly.
 fun resolvePaletteStyle(index: Int): ThemePaletteStyle =
     ThemePaletteStyle.entries.getOrElse(index) { ThemePaletteStyle.TonalSpot }
 
 fun resolveColorSpec(index: Int): ThemeColorSpec =
     if (index == 0) ThemeColorSpec.Spec2021 else ThemeColorSpec.Spec2025
 
-fun buildMaterial3SchemeFromSeed(
-    seed: Color,
-    isDark: Boolean,
-    paletteStyle: ThemePaletteStyle = ThemePaletteStyle.TonalSpot,
-    colorSpec: ThemeColorSpec = ThemeColorSpec.Spec2025,
-): ColorScheme {
-    val hct = Hct.fromInt(seed.toArgb())
-    val supports2025 = paletteStyle == ThemePaletteStyle.TonalSpot ||
-        paletteStyle == ThemePaletteStyle.Neutral ||
-        paletteStyle == ThemePaletteStyle.Vibrant ||
-        paletteStyle == ThemePaletteStyle.Expressive
-    val specVersion = when {
-        paletteStyle == ThemePaletteStyle.Cmf -> ColorSpec.SpecVersion.SPEC_2026
-        colorSpec == ThemeColorSpec.Spec2025 && supports2025 -> ColorSpec.SpecVersion.SPEC_2025
-        else -> ColorSpec.SpecVersion.SPEC_2021
-    }
-    val scheme: DynamicScheme = when (paletteStyle) {
-        ThemePaletteStyle.TonalSpot -> SchemeTonalSpot(hct, isDark, 0.0, specVersion)
-        ThemePaletteStyle.Neutral -> SchemeNeutral(hct, isDark, 0.0, specVersion)
-        ThemePaletteStyle.Vibrant -> SchemeVibrant(hct, isDark, 0.0, specVersion)
-        ThemePaletteStyle.Expressive -> SchemeExpressive(hct, isDark, 0.0, specVersion)
-        ThemePaletteStyle.Rainbow -> SchemeRainbow(hct, isDark, 0.0, specVersion)
-        ThemePaletteStyle.FruitSalad -> SchemeFruitSalad(hct, isDark, 0.0, specVersion)
-        ThemePaletteStyle.Monochrome -> SchemeMonochrome(hct, isDark, 0.0, specVersion)
-        ThemePaletteStyle.Fidelity -> SchemeFidelity(hct, isDark, 0.0, specVersion)
-        ThemePaletteStyle.Content -> SchemeContent(hct, isDark, 0.0, specVersion)
-        ThemePaletteStyle.Cmf -> SchemeCmf(hct, isDark, 0.0, specVersion)
-    }
-    return ColorScheme(
-        primary = Color(scheme.primary),
-        onPrimary = Color(scheme.onPrimary),
-        primaryContainer = Color(scheme.primaryContainer),
-        onPrimaryContainer = Color(scheme.onPrimaryContainer),
-        inversePrimary = Color(scheme.inversePrimary),
-        secondary = Color(scheme.secondary),
-        onSecondary = Color(scheme.onSecondary),
-        secondaryContainer = Color(scheme.secondaryContainer),
-        onSecondaryContainer = Color(scheme.onSecondaryContainer),
-        tertiary = Color(scheme.tertiary),
-        onTertiary = Color(scheme.onTertiary),
-        tertiaryContainer = Color(scheme.tertiaryContainer),
-        onTertiaryContainer = Color(scheme.onTertiaryContainer),
-        background = Color(scheme.background),
-        onBackground = Color(scheme.onBackground),
-        surface = Color(scheme.surface),
-        onSurface = Color(scheme.onSurface),
-        surfaceVariant = Color(scheme.surfaceVariant),
-        onSurfaceVariant = Color(scheme.onSurfaceVariant),
-        surfaceTint = Color(scheme.surfaceTint),
-        inverseSurface = Color(scheme.inverseSurface),
-        inverseOnSurface = Color(scheme.inverseOnSurface),
-        error = Color(scheme.error),
-        onError = Color(scheme.onError),
-        errorContainer = Color(scheme.errorContainer),
-        onErrorContainer = Color(scheme.onErrorContainer),
-        outline = Color(scheme.outline),
-        outlineVariant = Color(scheme.outlineVariant),
-        scrim = Color(scheme.scrim),
-        surfaceBright = Color(scheme.surfaceBright),
-        surfaceDim = Color(scheme.surfaceDim),
-        surfaceContainer = Color(scheme.surfaceContainer),
-        surfaceContainerHigh = Color(scheme.surfaceContainerHigh),
-        surfaceContainerHighest = Color(scheme.surfaceContainerHighest),
-        surfaceContainerLow = Color(scheme.surfaceContainerLow),
-        surfaceContainerLowest = Color(scheme.surfaceContainerLowest),
-        primaryFixed = Color(scheme.primaryFixed),
-        primaryFixedDim = Color(scheme.primaryFixedDim),
-        onPrimaryFixed = Color(scheme.onPrimaryFixed),
-        onPrimaryFixedVariant = Color(scheme.onPrimaryFixedVariant),
-        secondaryFixed = Color(scheme.secondaryFixed),
-        secondaryFixedDim = Color(scheme.secondaryFixedDim),
-        onSecondaryFixed = Color(scheme.onSecondaryFixed),
-        onSecondaryFixedVariant = Color(scheme.onSecondaryFixedVariant),
-        tertiaryFixed = Color(scheme.tertiaryFixed),
-        tertiaryFixedDim = Color(scheme.tertiaryFixedDim),
-        onTertiaryFixed = Color(scheme.onTertiaryFixed),
-        onTertiaryFixedVariant = Color(scheme.onTertiaryFixedVariant),
-    )
+fun resolveOpuixPaletteStyle(index: Int): OpuixPaletteStyle = when (index) {
+    0 -> OpuixPaletteStyle.TonalSpot
+    1 -> OpuixPaletteStyle.Neutral
+    2 -> OpuixPaletteStyle.Vibrant
+    3 -> OpuixPaletteStyle.Expressive
+    4 -> OpuixPaletteStyle.Rainbow
+    5 -> OpuixPaletteStyle.FruitSalad
+    6 -> OpuixPaletteStyle.Monochrome
+    7 -> OpuixPaletteStyle.Fidelity
+    8 -> OpuixPaletteStyle.Content
+    else -> OpuixPaletteStyle.TonalSpot
 }
+
+fun resolveOpuixColorSpec(index: Int): OpuixColorSpec =
+    if (index == 0) OpuixColorSpec.Spec2021 else OpuixColorSpec.Spec2025
 
 private val ThemeColorAnimSpec = tween<Color>(durationMillis = 320, easing = FastOutSlowInEasing)
 
@@ -295,45 +232,6 @@ private fun animateMiuixColors(target: Colors): Colors = target.copy(
 )
 
 @Composable
-private fun animateMaterial3ColorScheme(target: ColorScheme): ColorScheme = target.copy(
-    primary = animColor(target.primary),
-    onPrimary = animColor(target.onPrimary),
-    primaryContainer = animColor(target.primaryContainer),
-    onPrimaryContainer = animColor(target.onPrimaryContainer),
-    inversePrimary = animColor(target.inversePrimary),
-    secondary = animColor(target.secondary),
-    onSecondary = animColor(target.onSecondary),
-    secondaryContainer = animColor(target.secondaryContainer),
-    onSecondaryContainer = animColor(target.onSecondaryContainer),
-    tertiary = animColor(target.tertiary),
-    onTertiary = animColor(target.onTertiary),
-    tertiaryContainer = animColor(target.tertiaryContainer),
-    onTertiaryContainer = animColor(target.onTertiaryContainer),
-    background = animColor(target.background),
-    onBackground = animColor(target.onBackground),
-    surface = animColor(target.surface),
-    onSurface = animColor(target.onSurface),
-    surfaceVariant = animColor(target.surfaceVariant),
-    onSurfaceVariant = animColor(target.onSurfaceVariant),
-    surfaceTint = animColor(target.surfaceTint),
-    inverseSurface = animColor(target.inverseSurface),
-    inverseOnSurface = animColor(target.inverseOnSurface),
-    error = animColor(target.error),
-    onError = animColor(target.onError),
-    errorContainer = animColor(target.errorContainer),
-    onErrorContainer = animColor(target.onErrorContainer),
-    outline = animColor(target.outline),
-    outlineVariant = animColor(target.outlineVariant),
-    surfaceBright = animColor(target.surfaceBright),
-    surfaceDim = animColor(target.surfaceDim),
-    surfaceContainer = animColor(target.surfaceContainer),
-    surfaceContainerHigh = animColor(target.surfaceContainerHigh),
-    surfaceContainerHighest = animColor(target.surfaceContainerHighest),
-    surfaceContainerLow = animColor(target.surfaceContainerLow),
-    surfaceContainerLowest = animColor(target.surfaceContainerLowest),
-)
-
-@Composable
 fun OpusettaDualTheme(
     config: ModuleConfig,
     onResolvedDarkChange: (Boolean) -> Unit,
@@ -347,21 +245,44 @@ fun OpusettaDualTheme(
         ThemeMode.LIGHT -> false
         ThemeMode.DARK -> true
     }
-    onResolvedDarkChange(isDark)
 
-    if (!view.isInEditMode) {
-        SideEffect {
-            val window = (context as? Activity)?.window ?: return@SideEffect
-            WindowInsetsControllerCompat(window, view).apply {
-                isAppearanceLightStatusBars = !isDark
-                isAppearanceLightNavigationBars = !isDark
+    var pendingRevealOrigin by remember { mutableStateOf<Offset?>(null) }
+    val revealController = remember {
+        ThemeRevealController(requestOrigin = { origin -> pendingRevealOrigin = origin })
+    }
+    val currentContent by rememberUpdatedState(content)
+    val sharedContent = remember {
+        movableContentOf<Boolean> { activeDark ->
+            currentContent(activeDark)
+        }
+    }
+
+    if (config.uiEngine != UiEngine.OPUIX || pendingRevealOrigin == null) {
+        onResolvedDarkChange(isDark)
+    }
+    if (config.uiEngine != UiEngine.OPUIX) {
+        if (!view.isInEditMode) {
+            SideEffect {
+                val window = (context as? Activity)?.window ?: return@SideEffect
+                WindowInsetsControllerCompat(window, view).apply {
+                    isAppearanceLightStatusBars = !isDark
+                    isAppearanceLightNavigationBars = !isDark
+                }
             }
         }
     }
 
-    val useTinted = config.monetEnabled || config.seedColorIndex != 0
+    val useTinted = config.monetEnabled
     val effectiveSeed = remember(context, config.monetEnabled, config.seedColorIndex) {
         resolveEffectiveSeed(context, config.monetEnabled, config.seedColorIndex)
+    }
+    val platformSeed = rememberPlatformWallpaperSeedColor()
+    val opuixSeed = remember(config.monetEnabled, config.seedColorIndex, platformSeed, effectiveSeed) {
+        if (config.monetEnabled && config.seedColorIndex == 0) {
+            platformSeed ?: effectiveSeed
+        } else {
+            effectiveSeed
+        }
     }
     val effectivePaletteStyle = remember(useTinted, config.paletteStyleIndex) {
         if (useTinted) resolvePaletteStyle(config.paletteStyleIndex) else ThemePaletteStyle.TonalSpot
@@ -369,61 +290,136 @@ fun OpusettaDualTheme(
     val effectiveColorSpec = remember(useTinted, config.colorSpecIndex) {
         if (useTinted) resolveColorSpec(config.colorSpecIndex) else ThemeColorSpec.Spec2025
     }
-
-    val statusColors = remember(isDark) {
-        if (isDark) {
-            SemanticStatusColors(
-                ok = Color(0xFF56C490),
-                okContainer = Color(0x2956C490),
-                warn = Color(0xFFE87E56),
-                warnContainer = Color(0x29E87E56),
-            )
-        } else {
-            SemanticStatusColors(
-                ok = Color(0xFF2E7D5B),
-                okContainer = Color(0x1F2E7D5B),
-                warn = Color(0xFFB4451F),
-                warnContainer = Color(0x1FB4451F),
-            )
-        }
+    val opuixPaletteStyle = remember(useTinted, config.paletteStyleIndex) {
+        if (useTinted) resolveOpuixPaletteStyle(config.paletteStyleIndex) else OpuixPaletteStyle.TonalSpot
+    }
+    val opuixColorSpec = remember(useTinted, config.colorSpecIndex) {
+        if (useTinted) resolveOpuixColorSpec(config.colorSpecIndex) else OpuixColorSpec.Spec2025
     }
 
-    val m3Animated = animateMaterial3ColorScheme(
-        remember(effectiveSeed, isDark, effectivePaletteStyle, effectiveColorSpec) {
-            buildMaterial3SchemeFromSeed(
-                seed = effectiveSeed,
-                isDark = isDark,
-                paletteStyle = effectivePaletteStyle,
-                colorSpec = effectiveColorSpec,
-            )
-        },
-    )
-
-    val miuixController = remember(useTinted, effectiveSeed, isDark, effectivePaletteStyle, effectiveColorSpec) {
-        ThemeController(
-            colorSchemeMode = if (useTinted) {
-                if (isDark) ColorSchemeMode.MonetDark else ColorSchemeMode.MonetLight
+    @Composable
+    fun RenderThemedTree(activeDark: Boolean) {
+        val opuixColors = remember(useTinted, opuixSeed, activeDark, opuixPaletteStyle, opuixColorSpec) {
+            if (useTinted) {
+                opuixMonetColors(
+                    seedColor = opuixSeed,
+                    darkTheme = activeDark,
+                    paletteStyle = opuixPaletteStyle,
+                    colorSpec = opuixColorSpec,
+                )
             } else {
-                if (isDark) ColorSchemeMode.Dark else ColorSchemeMode.Light
-            },
-            lightColors = miuixLightColorScheme(),
-            darkColors = miuixDarkColorScheme(),
-            keyColor = if (useTinted) effectiveSeed else null,
-            colorSpec = effectiveColorSpec,
-            paletteStyle = effectivePaletteStyle,
-            isDark = isDark,
-        )
-    }
-    val miuixAnimated = animateMiuixColors(miuixController.currentColors())
-
-    CompositionLocalProvider(LocalStatusColors provides statusColors) {
-        MiuixTheme(colors = miuixAnimated) {
-            MaterialTheme(
-                colorScheme = m3Animated,
-                shapes = M3eShapes,
-            ) {
-                content(isDark)
+                val base = if (activeDark) opuixDarkColors() else opuixLightColors()
+                base.copy(
+                    interactive = base.accent,
+                    interactiveText = if (activeDark) base.accentSoft else base.terracottaDeep,
+                    interactiveContainer = base.accent.copy(alpha = if (activeDark) 0.22f else 0.14f),
+                    focusRing = base.accent,
+                    selectionHandle = base.accent,
+                    selection = base.accent.copy(alpha = 0.24f),
+                )
             }
         }
+
+        val statusColors = remember(config.uiEngine, activeDark, opuixColors) {
+            if (config.uiEngine == UiEngine.OPUIX) {
+                SemanticStatusColors(
+                    ok = opuixColors.success,
+                    okContainer = opuixColors.successContainer,
+                    warn = if (activeDark) opuixColors.accent else opuixColors.terracottaDeep,
+                    warnContainer = opuixColors.accentContainer,
+                )
+            } else if (activeDark) {
+                SemanticStatusColors(
+                    ok = Color(0xFF56C490),
+                    okContainer = Color(0x2956C490),
+                    warn = Color(0xFFE87E56),
+                    warnContainer = Color(0x29E87E56),
+                )
+            } else {
+                SemanticStatusColors(
+                    ok = Color(0xFF2E7D5B),
+                    okContainer = Color(0x1F2E7D5B),
+                    warn = Color(0xFFB4451F),
+                    warnContainer = Color(0x1FB4451F),
+                )
+            }
+        }
+
+        val miuixController = remember(useTinted, effectiveSeed, activeDark, effectivePaletteStyle, effectiveColorSpec) {
+            ThemeController(
+                colorSchemeMode = if (useTinted) {
+                    if (activeDark) ColorSchemeMode.MonetDark else ColorSchemeMode.MonetLight
+                } else {
+                    if (activeDark) ColorSchemeMode.Dark else ColorSchemeMode.Light
+                },
+                lightColors = miuixLightColorScheme(),
+                darkColors = miuixDarkColorScheme(),
+                keyColor = if (useTinted) effectiveSeed else null,
+                colorSpec = effectiveColorSpec,
+                paletteStyle = effectivePaletteStyle,
+                isDark = activeDark,
+            )
+        }
+        val miuixAnimated = animateMiuixColors(miuixController.currentColors())
+
+        if (!view.isInEditMode && pendingRevealOrigin == null) {
+            val activeBgArgb = (if (config.uiEngine == UiEngine.OPUIX) opuixColors.bg else miuixAnimated.surface).toArgb()
+            SideEffect {
+                (context as? Activity)?.window?.decorView?.setBackgroundColor(activeBgArgb)
+            }
+        }
+
+        CompositionLocalProvider(
+            LocalStatusColors provides statusColors,
+            LocalThemeRevealController provides revealController,
+        ) {
+            MiuixTheme(colors = miuixAnimated) {
+                OpuixTheme(
+                    darkTheme = activeDark,
+                    animateColors = pendingRevealOrigin == null,
+                    colors = opuixColors,
+                    typography = SystemOpuixTypography,
+                ) {
+                    if (config.uiEngine == UiEngine.OPUIX) {
+                        OpuixSystemBarsEffect(darkTheme = activeDark)
+                        if (!view.isInEditMode) {
+                            DisposableEffect(view, activeDark) {
+                                fun applySystemBarAppearance() {
+                                    val window = (context as? Activity)?.window ?: return
+                                    WindowInsetsControllerCompat(window, view).apply {
+                                        isAppearanceLightStatusBars = !activeDark
+                                        isAppearanceLightNavigationBars = !activeDark
+                                    }
+                                }
+                                applySystemBarAppearance()
+                                val focusListener = ViewTreeObserver.OnWindowFocusChangeListener { hasFocus ->
+                                    if (hasFocus) applySystemBarAppearance()
+                                }
+                                view.viewTreeObserver.addOnWindowFocusChangeListener(focusListener)
+                                onDispose {
+                                    if (view.viewTreeObserver.isAlive) {
+                                        view.viewTreeObserver.removeOnWindowFocusChangeListener(focusListener)
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    sharedContent(activeDark)
+                }
+            }
+        }
+    }
+
+    if (config.uiEngine == UiEngine.OPUIX) {
+        OpuixCircularRevealHost(
+            isDark = isDark,
+            revealOrigin = pendingRevealOrigin,
+            onRevealFinished = { pendingRevealOrigin = null },
+            onStatusBarWaveCrossed = { waveDark -> onResolvedDarkChange(waveDark) },
+        ) { waveDark ->
+            RenderThemedTree(activeDark = waveDark)
+        }
+    } else {
+        RenderThemedTree(activeDark = isDark)
     }
 }

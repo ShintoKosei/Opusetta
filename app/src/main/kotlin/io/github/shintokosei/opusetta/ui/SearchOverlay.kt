@@ -38,14 +38,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.rememberTextFieldState
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material.icons.rounded.Search
-import androidx.compose.material3.Icon as M3Icon
-import androidx.compose.material3.IconButton as M3IconButton
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Text as M3Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
@@ -53,8 +45,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.nl8526.opuix.components.SearchTopBar
+import com.nl8526.opuix.theme.OpuixTheme
 import io.github.shintokosei.opusetta.data.HookState
 import io.github.shintokosei.opusetta.data.MapTileLoader
 import io.github.shintokosei.opusetta.data.PlaceSearchResult
@@ -89,7 +82,7 @@ internal fun FullScreenSearchOverlay(
 ) {
     val searchState = rememberTextFieldState()
     val focusRequester = remember { FocusRequester() }
-    val surface = if (engine == UiEngine.MIUIX) MiuixTheme.colorScheme.surface else MaterialTheme.colorScheme.surface
+    val surface = if (engine == UiEngine.MIUIX) MiuixTheme.colorScheme.surface else OpuixTheme.colors.bg
 
     fun closeAndClear() {
         searchState.edit { replace(0, length, "") }
@@ -99,7 +92,7 @@ internal fun FullScreenSearchOverlay(
     BackHandler(enabled = show) { closeAndClear() }
 
     LaunchedEffect(show) {
-        if (show) {
+        if (show && engine == UiEngine.MIUIX) {
             runCatching { focusRequester.requestFocus() }
         }
     }
@@ -113,28 +106,28 @@ internal fun FullScreenSearchOverlay(
             modifier = Modifier
                 .fillMaxSize()
                 .background(surface)
-                .statusBarsPadding()
+                .then(if (engine == UiEngine.MIUIX) Modifier.statusBarsPadding() else Modifier)
                 .navigationBarsPadding(),
         ) {
-            AnimatedVisibility(
-                visible = show,
-                enter = slideInVertically(
-                    animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
-                    initialOffsetY = { -it },
-                ) + fadeIn(tween(180)),
-                exit = slideOutVertically(
-                    animationSpec = tween(160),
-                    targetOffsetY = { -it },
-                ) + fadeOut(tween(140)),
-            ) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 14.dp, vertical = 10.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+            if (engine == UiEngine.MIUIX) {
+                AnimatedVisibility(
+                    visible = show,
+                    enter = slideInVertically(
+                        animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
+                        initialOffsetY = { -it },
+                    ) + fadeIn(tween(180)),
+                    exit = slideOutVertically(
+                        animationSpec = tween(160),
+                        targetOffsetY = { -it },
+                    ) + fadeOut(tween(140)),
                 ) {
-                    if (engine == UiEngine.MIUIX) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 14.dp, vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
                         GlassTextField(
                             state = searchState,
                             label = hint,
@@ -160,28 +153,30 @@ internal fun FullScreenSearchOverlay(
                                 tint = MiuixTheme.colorScheme.onSurface,
                             )
                         }
-                    } else {
-                        OutlinedTextField(
-                            value = searchState.text.toString(),
-                            onValueChange = { txt -> searchState.edit { replace(0, length, txt) } },
-                            placeholder = { M3Text(hint) },
-                            singleLine = true,
-                            leadingIcon = { M3Icon(Icons.Rounded.Search, contentDescription = null) },
-                            trailingIcon = {
-                                M3IconButton(onClick = { closeAndClear() }) {
-                                    M3Icon(Icons.Rounded.Close, contentDescription = closeDesc)
-                                }
-                            },
-                            shape = RoundedCornerShape(28.dp),
-                            modifier = Modifier
-                                .weight(1f)
-                                .focusRequester(focusRequester),
-                        )
                     }
                 }
+            } else {
+                SearchTopBar(
+                    query = searchState.text.toString(),
+                    onQueryChange = { txt -> searchState.edit { replace(0, length, txt) } },
+                    onBackClick = { closeAndClear() },
+                    placeholder = hint,
+                    autoFocus = true,
+                    backgroundColor = OpuixTheme.colors.bg,
+                )
             }
 
-            Box(modifier = Modifier.fillMaxSize()) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .then(
+                        if (engine == UiEngine.OPUIX) {
+                            Modifier.background(OpuixTheme.colors.surfaceSheet, RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp))
+                        } else {
+                            Modifier
+                        },
+                    ),
+            ) {
                 resultsContent(searchState.text.toString().trim(), ::closeAndClear)
             }
         }
@@ -227,13 +222,14 @@ internal fun ScopeAndLocationSearchOverlays(
                     Triple(
                         s.scopedBadge,
                         activeHeroSurfaceColor(engine),
-                        if (engine == UiEngine.MIUIX) MiuixTheme.colorScheme.primary else MaterialTheme.colorScheme.primary,
+                        if (engine == UiEngine.MIUIX) MiuixTheme.colorScheme.primary else OpuixTheme.colors.accent,
                     )
                 } else null
                 ScopeAppListRowCard(
                     engine = engine,
                     app = app,
                     badge = badge,
+                    s = s,
                     onClick = {
                         closeAndClear()
                         onOpenAppConfig(app.packageName)
@@ -270,11 +266,17 @@ internal fun ScopeAndLocationSearchOverlays(
                 }
                 .take(6)
                 .map { r ->
+                    val base = config.baseRegion(r.id)
+                    val (rLat, rLon) = io.github.shintokosei.opusetta.model.RegionSpotRandomizer.rollSpot(
+                        basePreset = base,
+                        previous = config.spotCoords[base.id],
+                        useSafeZone = !base.custom && !config.hasCustomCoordOverride(base.id),
+                    )
                     PlaceSearchResult(
                         shortName = r.city.ifBlank { r.displayLabel(s.isEn) },
                         displayName = r.displayLabel(s.isEn),
-                        lat = r.lat,
-                        lon = r.lon,
+                        lat = rLat,
+                        lon = rLon,
                         badge = Identifiers.flagEmoji(r.iso),
                     )
                 }
@@ -309,18 +311,34 @@ internal fun ScopeAndLocationSearchOverlays(
                         modifier = Modifier
                             .fillMaxWidth()
                             .clickable {
-                                controller.pendingMapPick = Triple(region.lat, region.lon, region.city.ifBlank { region.displayLabel(s.isEn) })
+                                val base = config.baseRegion(region.id)
+                                val (rLat, rLon) = io.github.shintokosei.opusetta.model.RegionSpotRandomizer.rollSpot(
+                                    basePreset = base,
+                                    previous = config.spotCoords[base.id],
+                                    useSafeZone = !base.custom && !config.hasCustomCoordOverride(base.id),
+                                )
+                                controller.pendingMapPick = Triple(rLat, rLon, base.city.ifBlank { base.displayLabel(s.isEn) })
                                 closeAndClear()
                             }
                             .padding(horizontal = 12.dp, vertical = 10.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.SpaceBetween,
                     ) {
-                        DualBodyText(
-                            engine = engine,
-                            text = "${Identifiers.flagEmoji(region.iso)} ${region.displayLabel(s.isEn)} · ${region.city}",
+                        Row(
                             modifier = Modifier.weight(1f),
-                        )
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        ) {
+                            DualInlineFlag(
+                                engine = engine,
+                                flagEmoji = Identifiers.flagEmoji(region.iso),
+                                fontSizeSp = 15f,
+                            )
+                            DualBodyText(
+                                engine = engine,
+                                text = "${region.displayLabel(s.isEn)} · ${region.city}",
+                            )
+                        }
                         DualBodyText(engine = engine, text = region.iso.uppercase(), secondary = true)
                     }
                 }
@@ -338,10 +356,28 @@ internal fun ScopeAndLocationSearchOverlays(
                         horizontalArrangement = Arrangement.spacedBy(10.dp),
                     ) {
                         Column(modifier = Modifier.weight(1f)) {
-                            DualBodyText(
-                                engine = engine,
-                                text = listOfNotNull(place.badge?.takeIf { it.isNotBlank() }, place.shortName).joinToString(" "),
-                            )
+                            val badge = place.badge.trim()
+                            if (badge.isNotEmpty() && containsTwemojiFlag(badge)) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                ) {
+                                    DualInlineFlag(
+                                        engine = engine,
+                                        flagEmoji = badge,
+                                        fontSizeSp = 15f,
+                                    )
+                                    DualBodyText(
+                                        engine = engine,
+                                        text = place.shortName,
+                                    )
+                                }
+                            } else {
+                                DualBodyText(
+                                    engine = engine,
+                                    text = listOfNotNull(badge.takeIf { it.isNotEmpty() }, place.shortName).joinToString(" "),
+                                )
+                            }
                             if (place.displayName.isNotBlank() && place.displayName != place.shortName) {
                                 DualBodyText(engine = engine, text = place.displayName, secondary = true)
                             }
