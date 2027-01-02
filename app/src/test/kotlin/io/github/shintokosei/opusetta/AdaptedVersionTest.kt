@@ -22,35 +22,35 @@ class AdaptedVersionTest {
 
     @Test
     fun adaptedConstantsMatchOfficialPackages() {
-        assertEquals("1.261225.19", ModuleConfig.adaptedVersionFor(ModuleConfig.RECOMMENDED_PACKAGE))
-        assertEquals("1.261225.17", ModuleConfig.adaptedVersionFor(ModuleConfig.RECOMMENDED_DUET_PACKAGE))
+        assertEquals("1.261231.19", ModuleConfig.adaptedVersionFor(ModuleConfig.RECOMMENDED_PACKAGE))
+        assertEquals("1.261231.17", ModuleConfig.adaptedVersionFor(ModuleConfig.RECOMMENDED_DUET_PACKAGE))
         assertNull(ModuleConfig.adaptedVersionFor("com.example.unrelated"))
     }
 
     @Test
     fun detectsOnlyStrictlyNewerVersionsForAdaptedTargets() {
         // Claude
+        assertFalse(ModuleConfig.isVersionNewerThanAdapted(ModuleConfig.RECOMMENDED_PACKAGE, "1.261231.19"))
+        assertFalse(ModuleConfig.isVersionNewerThanAdapted(ModuleConfig.RECOMMENDED_PACKAGE, "1.261231.18"))
+        assertFalse(ModuleConfig.isVersionNewerThanAdapted(ModuleConfig.RECOMMENDED_PACKAGE, "1.261231.0"))
         assertFalse(ModuleConfig.isVersionNewerThanAdapted(ModuleConfig.RECOMMENDED_PACKAGE, "1.261225.19"))
-        assertFalse(ModuleConfig.isVersionNewerThanAdapted(ModuleConfig.RECOMMENDED_PACKAGE, "1.261225.18"))
-        assertFalse(ModuleConfig.isVersionNewerThanAdapted(ModuleConfig.RECOMMENDED_PACKAGE, "1.261225.0"))
-        assertFalse(ModuleConfig.isVersionNewerThanAdapted(ModuleConfig.RECOMMENDED_PACKAGE, "1.261224.19"))
-        assertFalse(ModuleConfig.isVersionNewerThanAdapted(ModuleConfig.RECOMMENDED_PACKAGE, "1.261225.19-beta"))
+        assertFalse(ModuleConfig.isVersionNewerThanAdapted(ModuleConfig.RECOMMENDED_PACKAGE, "1.261231.19-beta"))
         assertFalse(ModuleConfig.isVersionNewerThanAdapted(ModuleConfig.RECOMMENDED_PACKAGE, ""))
         assertFalse(ModuleConfig.isVersionNewerThanAdapted(ModuleConfig.RECOMMENDED_PACKAGE, null))
         assertFalse(ModuleConfig.isVersionNewerThanAdapted(ModuleConfig.RECOMMENDED_PACKAGE, "unknown"))
-        assertTrue(ModuleConfig.isVersionNewerThanAdapted(ModuleConfig.RECOMMENDED_PACKAGE, "1.261225.20"))
-        assertTrue(ModuleConfig.isVersionNewerThanAdapted(ModuleConfig.RECOMMENDED_PACKAGE, "1.261226.0"))
-        assertTrue(ModuleConfig.isVersionNewerThanAdapted(ModuleConfig.RECOMMENDED_PACKAGE, "1.261226.0-beta"))
+        assertTrue(ModuleConfig.isVersionNewerThanAdapted(ModuleConfig.RECOMMENDED_PACKAGE, "1.261231.20"))
+        assertTrue(ModuleConfig.isVersionNewerThanAdapted(ModuleConfig.RECOMMENDED_PACKAGE, "1.261232.0"))
+        assertTrue(ModuleConfig.isVersionNewerThanAdapted(ModuleConfig.RECOMMENDED_PACKAGE, "1.261232.0-beta"))
         assertTrue(ModuleConfig.isVersionNewerThanAdapted(ModuleConfig.RECOMMENDED_PACKAGE, "2.0.0"))
 
         // Claude Duet
+        assertFalse(ModuleConfig.isVersionNewerThanAdapted(ModuleConfig.RECOMMENDED_DUET_PACKAGE, "1.261231.17"))
+        assertFalse(ModuleConfig.isVersionNewerThanAdapted(ModuleConfig.RECOMMENDED_DUET_PACKAGE, "1.261231.16"))
+        assertFalse(ModuleConfig.isVersionNewerThanAdapted(ModuleConfig.RECOMMENDED_DUET_PACKAGE, "1.261230.99"))
         assertFalse(ModuleConfig.isVersionNewerThanAdapted(ModuleConfig.RECOMMENDED_DUET_PACKAGE, "1.261225.17"))
-        assertFalse(ModuleConfig.isVersionNewerThanAdapted(ModuleConfig.RECOMMENDED_DUET_PACKAGE, "1.261225.16"))
-        assertFalse(ModuleConfig.isVersionNewerThanAdapted(ModuleConfig.RECOMMENDED_DUET_PACKAGE, "1.261224.99"))
-        assertFalse(ModuleConfig.isVersionNewerThanAdapted(ModuleConfig.RECOMMENDED_DUET_PACKAGE, "1.261223.17"))
-        assertFalse(ModuleConfig.isVersionNewerThanAdapted(ModuleConfig.RECOMMENDED_DUET_PACKAGE, "1.261225.17-beta"))
-        assertTrue(ModuleConfig.isVersionNewerThanAdapted(ModuleConfig.RECOMMENDED_DUET_PACKAGE, "1.261225.18"))
-        assertTrue(ModuleConfig.isVersionNewerThanAdapted(ModuleConfig.RECOMMENDED_DUET_PACKAGE, "1.261226.1"))
+        assertFalse(ModuleConfig.isVersionNewerThanAdapted(ModuleConfig.RECOMMENDED_DUET_PACKAGE, "1.261231.17-beta"))
+        assertTrue(ModuleConfig.isVersionNewerThanAdapted(ModuleConfig.RECOMMENDED_DUET_PACKAGE, "1.261231.18"))
+        assertTrue(ModuleConfig.isVersionNewerThanAdapted(ModuleConfig.RECOMMENDED_DUET_PACKAGE, "1.261232.1"))
 
         // Unrelated package is never flagged
         assertFalse(ModuleConfig.isVersionNewerThanAdapted("com.example.other", "99.99.99"))

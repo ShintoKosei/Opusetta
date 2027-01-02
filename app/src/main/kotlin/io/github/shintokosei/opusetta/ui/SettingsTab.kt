@@ -531,6 +531,14 @@ fun SettingsHooksPage(
                     )
                     DualSwitchRow(
                         engine = engine,
+                        title = s.hookLocaleTitle,
+                        summary = s.hookLocaleSummary,
+                        checked = features.locale,
+                        enabled = config.masterEnabled,
+                        onCheckedChange = { v -> controller.updateFeatures { it.copy(locale = v) } },
+                    )
+                    DualSwitchRow(
+                        engine = engine,
                         title = s.hookLocationTitle,
                         summary = s.hookLocationSummary,
                         checked = features.location,

@@ -272,8 +272,8 @@ data class ModuleConfig(
         const val RECOMMENDED_PACKAGE = "com.anthropic.claude"
         const val RECOMMENDED_DUET_PACKAGE = "com.anthropic.aibo"
         val RECOMMENDED_PACKAGES: Set<String> = setOf(RECOMMENDED_PACKAGE, RECOMMENDED_DUET_PACKAGE)
-        const val ADAPTED_CLAUDE_VERSION = "1.261225.19"
-        const val ADAPTED_DUET_VERSION = "1.261225.17"
+        const val ADAPTED_CLAUDE_VERSION = "1.261231.19"
+        const val ADAPTED_DUET_VERSION = "1.261231.17"
         val ADAPTED_TARGET_VERSIONS: Map<String, String> = mapOf(
             RECOMMENDED_PACKAGE to ADAPTED_CLAUDE_VERSION,
             RECOMMENDED_DUET_PACKAGE to ADAPTED_DUET_VERSION,
